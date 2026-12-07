@@ -88,8 +88,8 @@ L'app web appelle Flask sur sa propre origine (`SERVICES_URL` vide dans l'image)
 
 | Composant | Conteneur | Image / version | Rôle | Port interne | Exposé |
 |---|---|---|---|---|---|
-| Caddy + app web | `clockifai-web` | construite par `app/Dockerfile` (Flutter 3.47.0, puis `caddy:2-alpine`) | TLS (ou HTTP derrière `~/edge`), routage par hôte, fichiers du build web et du guide | 80, 443 | profil prod : 80/443 sur l'hôte, ou réseau `edge` |
-| Kong | `supabase-kong` | `kong/kong:3.9.3` | passerelle des API Supabase (clés `anon` / `service_role`) ; en local, Studio sur `/` en basic auth | 8000, 8443 | local : 8000, 8443 |
+| Caddy + app web | `clockifai-web` | `caddy:2-alpine` ; app web compilée sur le poste par `make deploy`, montée depuis `app/build/web-prod` | TLS (ou HTTP derrière `~/edge`), routage par hôte, fichiers du build web et du guide | 80, 443 | profil prod : 80/443 sur l'hôte, ou réseau `edge` |
+| Kong | `supabase-kong` | `kong/kong:3.9.3`, 2 processus nginx (`deploy/supabase.override.yml`) | passerelle des API Supabase (clés `anon` / `service_role`) ; en local, Studio sur `/` en basic auth | 8000, 8443 | local : 8000, 8443 |
 | Auth | `supabase-auth` | `supabase/gotrue:v2.189.0` | comptes, JWT HS256, liens d'invitation, emails | 9999 | via Kong `/auth/v1` |
 | PostgREST | `supabase-rest` | `postgrest/postgrest:v14.12` | API REST sur le schéma `public` : écritures des clients (upsert), RPC `set_kiosk_pin` | 3000 | via Kong `/rest/v1` |
 | Realtime | `realtime-dev.supabase-realtime` | `supabase/realtime:v2.102.3` | fourni avec Supabase, non utilisé par l'app | 4000 | via Kong |

@@ -23,13 +23,20 @@
 4. **Trois noms sous `kysoe.com`** (DNS chez OVH ; `clockif.ai` n'est pas enregistré) : `clockifai.kysoe.com`
    (application + /api), `supabase.clockifai.kysoe.com` (Auth/REST/Realtime/Storage, Studio sous mot de passe),
    `sync.clockifai.kysoe.com` (PowerSync). Deux enregistrements DNS suffisent (le nom + un joker `*.clockifai`).
-   Les URLs sont figées dans le bundle web : tout changement de nom dans `deploy/.env` impose `make prod-up`.
-5. **Build Flutter web dans Docker** (`app/Dockerfile`, SDK officiel 3.47.0 vérifié par SHA-256 — les images
-   Flutter publiques ne vont pas jusqu'à 3.47) : `make prod-up` compile l'app avec les URLs publiques et la clé anon
-   du `.env` du serveur. Aucun SDK Flutter sur le serveur ni sur le poste qui déploie.
+   Les URLs sont figées dans le bundle web : tout changement de nom dans `deploy/.env` impose `make deploy`.
+5. ~~**Build Flutter web dans Docker**~~ (`app/Dockerfile`, SDK officiel 3.47.0 dans l'image : `make prod-up`
+   compilait l'app sur le serveur). **Remplacé le 7 décembre 2026** : `make deploy` compile l'app web sur le Mac
+   (`make app-build-web-prod`, URLs et clé anon lues dans le `.env` du serveur) et envoie `app/build/web-prod`, que
+   Caddy (`caddy:2-alpine`) sert tel quel. Le serveur ne compile plus rien en Flutter : plus de pic de processeur et
+   de mémoire à chaque déploiement, ni d'image de plusieurs Go contenant le SDK, et un VPS plus petit suffit. Le Mac
+   a déjà Flutter (fvm) pour les applications natives.
 6. **Déploiement par rsync** (`make deploy HOST=ysimonx@192.168.0.84`) : le dépôt GitHub est privé et le serveur n'a
-   pas d'identifiants ; on copie les fichiers suivis (jamais `deploy/.env` ni les données), puis `make prod-up`.
-   Les secrets de production sont générés sur le serveur (`make env`) et n'en sortent pas.
+   pas d'identifiants ; on copie les fichiers suivis (jamais `deploy/.env` ni les données) et l'app web compilée,
+   puis `make prod-up`. Les secrets de production sont générés sur le serveur (`make env`) et n'en sortent pas.
+7. **Kong limité à 2 processus nginx** (7 décembre 2026, `deploy/supabase.override.yml`) : par défaut un par cœur,
+   soit 8 × 130 Mo ≈ 1,1 Go sur ce PC, pour deux routes utilisées (`/auth/v1`, `/rest/v1`). Le supprimer au profit
+   de Caddy a été écarté : il faudrait refaire la clé anon par défaut, le CORS, les accès réservés et l'adresse
+   interne utilisée par Flask et Studio, en divergeant de la pile Supabase à chaque montée de version.
 
 ## Mise en place sur le serveur (fait le 2026-10-13)
 
@@ -62,7 +69,7 @@ cd ~/edge && docker compose up -d
 
 ## Exploitation
 
-- Mises à jour : `make deploy HOST=ysimonx@192.168.0.84` (rebuild de l'image web, migrations rejouées au démarrage).
+- Mises à jour : `make deploy HOST=ysimonx@192.168.0.84` (app web compilée sur le Mac et envoyée, migrations rejouées au démarrage).
 - Logs : `make logs SERVICE=…` sur le serveur ; proxy : `cd ~/edge && docker compose logs -f`.
 - Sauvegardes : `~/Clockifai/deploy/backups/` chaque nuit à 3 h, 14 jours ; **à copier hors du PC** (disque, NAS, cloud).
 - Studio Supabase : `https://supabase.clockifai.kysoe.com`, identifiants `DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` du `.env`.

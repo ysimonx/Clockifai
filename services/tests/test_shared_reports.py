@@ -37,7 +37,9 @@ def test_filters_are_checked():
     assert sr.clean_filters({"project_id": pid, "billable": True, "member_kind": "human", "client_id": ""}) == {
         "project_id": pid, "billable": "true", "member_kind": "human"}
     assert sr.clean_filters(None) == {}
-    for bad in ({"project_id": "x"}, {"billable": "maybe"}, {"user_ids": [pid]}, ["project_id"]):
+    # « Sans projet » / « Sans client » ; pas « Sans personne ».
+    assert sr.clean_filters({"project_id": "none", "client_id": "none"}) == {"project_id": "none", "client_id": "none"}
+    for bad in ({"project_id": "x"}, {"billable": "maybe"}, {"user_ids": [pid]}, ["project_id"], {"user_id": "none"}):
         assert sr.clean_filters(bad) is None
 
 

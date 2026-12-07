@@ -21,7 +21,7 @@ from ..auth import MANAGER_ROLES
 from .billing_time import rule_note
 from .exporters import PARALLEL_NOTE, entry_amount
 from .profiles import zone
-from .report_rows import billed_rows
+from .report_rows import NONE, billed_rows
 
 PERIODS = ("today", "yesterday", "this_week", "last_week", "this_month", "last_month", "this_year", "custom")
 FILTER_KEYS = ("client_id", "project_id", "user_id", "billable", "member_kind")
@@ -36,7 +36,8 @@ def new_token() -> str:
 
 
 def clean_filters(raw) -> dict | None:
-    """Filtres admis (identifiants au format UUID, facturable, humains ou agents), ou None si l'un est invalide."""
+    """Filtres admis (identifiants au format UUID, `none` pour « Sans client » ou « Sans projet », facturable, humains ou
+    agents), ou None si l'un est invalide."""
     if raw is None:
         return {}
     if not isinstance(raw, dict) or set(raw) - set(FILTER_KEYS):
@@ -45,7 +46,9 @@ def clean_filters(raw) -> dict | None:
     for key, value in raw.items():
         if value in (None, ""):
             continue
-        if key in ("client_id", "project_id", "user_id"):
+        if key in ("client_id", "project_id") and value == NONE:
+            out[key] = NONE
+        elif key in ("client_id", "project_id", "user_id"):
             try:
                 out[key] = str(uuid.UUID(str(value)))
             except ValueError:

@@ -6,11 +6,15 @@ from datetime import date, datetime, time, timedelta, tzinfo
 
 from .billing_time import apply_rule
 
+# Valeur des filtres project_id et client_id pour « Sans projet » / « Sans client » (comme `noneFilter` de l'app).
+NONE = "none"
+
 
 def detailed_rows(conn, workspace_id: str, start: date, end: date, tz: tzinfo, filters: dict) -> list[dict]:
     """Une ligne par entrée terminée du workspace, du jour [start] au jour [end] inclus (minuits du fuseau [tz]),
     avec personne, client, projet, tâche et sous-tâche, ticket du client de la tâche, tags et usage IA. [filters] : user_id, user_ids, project_id,
-    client_id, billable (« true » / « false »), member_kind (« human » / « agent »)."""
+    client_id, billable (« true » / « false »), member_kind (« human » / « agent »). project_id [NONE] : entrées sans projet ;
+    client_id [NONE] : entrées sans client (sans projet, ou projet sans client)."""
     sql = """
         select te.id, te.user_id, te.project_id, p.client_id, te.start_at, te.end_at, te.duration_seconds,
                te.description, te.billable,
@@ -46,14 +50,20 @@ def detailed_rows(conn, workspace_id: str, start: date, end: date, tz: tzinfo, f
     # Bornes au minuit du fuseau de la personne, pas à celui de la session Postgres.
     params: dict = {"wid": workspace_id, "start": datetime.combine(start, time.min, tz),
                     "end": datetime.combine(end + timedelta(days=1), time.min, tz)}
-    for key in ("user_id", "project_id"):
-        if filters.get(key):
-            sql += f" and te.{key} = %({key})s"
-            params[key] = filters[key]
+    if filters.get("user_id"):
+        sql += " and te.user_id = %(user_id)s"
+        params["user_id"] = filters["user_id"]
+    if filters.get("project_id") == NONE:
+        sql += " and te.project_id is null"
+    elif filters.get("project_id"):
+        sql += " and te.project_id = %(project_id)s"
+        params["project_id"] = filters["project_id"]
     if filters.get("user_ids"):
         sql += " and te.user_id = any(%(user_ids)s::uuid[])"
         params["user_ids"] = filters["user_ids"]
-    if filters.get("client_id"):
+    if filters.get("client_id") == NONE:
+        sql += " and p.client_id is null"
+    elif filters.get("client_id"):
         sql += " and p.client_id = %(client_id)s"
         params["client_id"] = filters["client_id"]
     if filters.get("billable") in ("true", "false"):
@@ -76,6 +86,8 @@ def billed_rows(conn, workspace_id: str, start: date, end: date, tz: tzinfo, fil
     if minutes > 0 and mode == "minimum" and project:
         rows = detailed_rows(conn, workspace_id, start, end, tz, {k: v for k, v in filters.items() if k != "project_id"})
         apply_rule(rows, minutes, mode)
+        if project == NONE:
+            return [r for r in rows if r["project_id"] is None]
         return [r for r in rows if str(r["project_id"]) == str(project)]
     rows = detailed_rows(conn, workspace_id, start, end, tz, filters)
     apply_rule(rows, minutes, mode)

@@ -10,6 +10,12 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Rapports : filtres « Sans projet » et « Sans client »** : les listes Client et Projet des rapports proposent
+  aussi le temps rangé sous aucun projet ou aucun client, à l'écran, dans les exports et les rapports enregistrés
+  (7 décembre 2026).
+
 ### Modifié
 
 - **Installation plus légère (administrateurs)** : `make deploy` compile l'application web sur le poste qui déploie

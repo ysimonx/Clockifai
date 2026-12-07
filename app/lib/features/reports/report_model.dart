@@ -20,6 +20,14 @@ enum MemberKind {
   String? get param => switch (this) { all => null, humans => 'human', agents => 'agent' };
 }
 
+/// Valeur des filtres client et projet pour « Sans client » / « Sans projet », comprise aussi par l'export et les
+/// rapports partagés (`project_id=none`).
+const noneFilter = 'none';
+
+/// Vrai si [actual] passe le filtre [wanted] : null = tous, [noneFilter] = aucun (null), sinon égalité.
+bool matchesFilter(String? wanted, String? actual) =>
+    wanted == null || (wanted == noneFilter ? actual == null : actual == wanted);
+
 /// Ligne de rapport agrégée.
 class ReportGroup {
   ReportGroup(this.key, this.label, {this.color});

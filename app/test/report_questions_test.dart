@@ -58,6 +58,12 @@ void main() {
     expect((deltaPercent(150, 100), deltaPercent(80, 100), deltaPercent(100, 100), deltaPercent(5, 0)), ('+50 %', '−20 %', '=', null));
   });
 
+  test('filtres client et projet : tous, « Sans … », un seul', () {
+    expect([matchesFilter(null, null), matchesFilter(null, 'p1')], [true, true]);
+    expect([matchesFilter(noneFilter, null), matchesFilter(noneFilter, 'p1')], [true, false]);
+    expect([matchesFilter('p1', 'p1'), matchesFilter('p1', 'p2'), matchesFilter('p1', null)], [true, false, false]);
+  });
+
   group('page Rapports', () {
     late TestDb db;
     late CatalogController catalog;

@@ -10,6 +10,12 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Modifié
+
+- **Rapport détaillé en PDF** : les durées s'affichent en heures et minutes (4:35), comme à l'écran, et non plus en
+  heures décimales (4.59, c'est-à-dire 4 h 35, qu'on lisait comme 5 heures moins une minute). Excel et CSV gardent
+  les heures décimales, pour les calculs (7 décembre 2026).
+
 ## [0.2.12] — 2026-11-05
 
 ### Modifié

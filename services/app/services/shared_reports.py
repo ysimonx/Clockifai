@@ -18,7 +18,7 @@ import psycopg
 from flask import render_template_string
 
 from ..auth import MANAGER_ROLES
-from .exporters import entry_amount
+from .exporters import PARALLEL_NOTE, entry_amount
 from .profiles import zone
 from .report_rows import detailed_rows
 
@@ -210,7 +210,7 @@ def render(report: dict, rows: list[dict], start: date, end: date, *, workspace:
         _TEMPLATE, t=t, lang=lang, pdf=pdf, name=report["name"], workspace=workspace,
         period=t["period"].format(start=_day(start, lang), end=_day(end, lang)),
         rounding=t["rounding"].format(minutes=rounding_minutes) if report["rounding"] and rounding_minutes > 0 else None,
-        amounts=report["show_amounts"], detailed=report["detailed"], rows=rows, projects=summarize(rows),
+        parallel=PARALLEL_NOTE[lang], amounts=report["show_amounts"], detailed=report["detailed"], rows=rows, projects=summarize(rows),
         total=_hm(total), billable=_hm(billable), amount=_money(amount, currency, lang),
         hm=_hm, money=lambda v: _money(v, currency, lang), day=lambda d: _day(d.astimezone(tz).date(), lang),
         clock=lambda d: d.astimezone(tz).strftime("%H:%M"), amount_of=entry_amount,
@@ -338,6 +338,7 @@ _TEMPLATE = """<!doctype html>
   <h1>{{ name }}</h1>
   <div class="period">{{ period }}</div>
   {% if rounding %}<div class="note">{{ rounding }}</div>{% endif %}
+  <div class="note">{{ parallel }}</div>
   {% if not pdf %}<a class="pdf" href="?format=pdf">{{ t.pdf }}</a>{% endif %}
 
   <div class="cards">

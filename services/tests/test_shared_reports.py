@@ -92,6 +92,7 @@ def test_descriptions_and_amounts_only_when_asked():
     assert "Échafaudage côté nord" not in page and "€" not in page
     assert "Échafaudage côté nord" in detailed and "60,00 €" in detailed
     assert "?format=pdf" in page and "<script" not in page
+    assert "compte en entier pour chacun" in page, "chaque client est facturé pour lui-même"
 
 
 def test_recipients_are_checked():

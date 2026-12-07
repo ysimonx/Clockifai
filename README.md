@@ -200,7 +200,7 @@ sur la pile locale ([demo/README.md](demo/README.md)) et se regardent dans le gu
 ## Mise en production
 
 Le même `docker compose` sert partout ; seul le fichier `deploy/.env` change. Il faut un serveur Linux
-(4 vCPU / 8 Go de RAM minimum) avec Docker, et trois noms DNS : `APP_DOMAIN`, `SUPABASE_DOMAIN`, `SYNC_DOMAIN`.
+(2 vCPU / 4 Go de RAM minimum, la pile en occupe environ 2 Go) avec Docker, et trois noms DNS : `APP_DOMAIN`, `SUPABASE_DOMAIN`, `SYNC_DOMAIN`.
 
 ```bash
 make deploy HOST=user@serveur         # depuis le poste de dev : copie le dépôt (sans .env) ; s'arrête la 1re fois

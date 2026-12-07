@@ -5,13 +5,16 @@
 #   docker compose --profile prod up -d        # prod : + Caddy (HTTPS) + sauvegardes
 #
 # La stack Supabase officielle (épinglée dans ../supabase/docker) est incluse telle
-# quelle ; ce fichier n'ajoute que les services propres à Clockifai.
+# quelle, avec nos réglages par-dessus (supabase.override.yml) ; ce fichier n'ajoute
+# que les services propres à Clockifai.
 # Requiert Docker Compose >= 2.24 (syntaxe `include`).
 
 name: clockifai
 
 include:
-  - path: ../supabase/docker/docker-compose.yml
+  - path:
+      - ../supabase/docker/docker-compose.yml
+      - supabase.override.yml
     project_directory: ../supabase/docker
     env_file: .env
 
@@ -124,18 +127,13 @@ services:
   # --------------------------------------------------------------------------
   # Caddy (profil prod) : HTTPS automatique, sert le build Flutter web,
   # proxifie /api vers Flask, et expose Supabase (Kong) et PowerSync.
-  # L'image compile l'app Flutter (../app/Dockerfile) avec les URLs publiques.
+  # L'app web arrive compilée du poste qui déploie (make deploy → ../app/build/web-prod) :
+  # rien ne se compile sur le serveur.
   # Derrière un reverse proxy partagé : voir docker-compose.edge.yml.
   # --------------------------------------------------------------------------
   web:
     container_name: clockifai-web
-    build:
-      context: ../app
-      args:
-        SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
-        SUPABASE_ANON_KEY: ${ANON_KEY}
-        POWERSYNC_URL: ${POWERSYNC_PUBLIC_URL}
-    image: clockifai-web
+    image: caddy:2-alpine
     restart: unless-stopped
     profiles: ["prod"]
     depends_on:
@@ -166,6 +164,7 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../app/build/web-prod:/srv/web:ro
       - ../docs/guide:/srv/guide:ro
       - caddy-data:/data
       - caddy-config:/config

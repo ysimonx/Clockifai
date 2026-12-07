@@ -16,7 +16,11 @@ env: ## Génère deploy/.env avec des secrets aléatoires
 up: ## Démarre Supabase + PowerSync + Flask + migrations (dev)
 	$(COMPOSE) up -d
 
-prod-up: ## Démarre tout + Caddy HTTPS + sauvegardes (profil prod, compile l'app web)
+# App web de production : compilée sur le poste qui déploie (make deploy), servie telle quelle par Caddy.
+WEB_PROD := app/build/web-prod
+
+prod-up: ## Démarre tout + Caddy HTTPS + sauvegardes (profil prod ; l'app web arrive compilée par make deploy)
+	@test -f $(WEB_PROD)/index.html || (echo "$(WEB_PROD) absent : lancer make deploy HOST=… depuis un poste avec Flutter (fvm)" && exit 1)
 	$(COMPOSE) --profile prod up -d --build
 
 down: ## Arrête les conteneurs (les données restent dans les volumes)
@@ -48,10 +52,16 @@ reset: ## DÉTRUIT les données locales (volumes Postgres/stockage) et redémarr
 
 DEPLOY_DIR ?= Clockifai
 .PHONY: deploy   # homonyme du dossier deploy/
-deploy: ## Copie le dépôt (sans .env ni données) sur un serveur et relance la prod : make deploy HOST=user@ip
+deploy: ## Copie le dépôt (sans .env ni données), compile l'app web ici, l'envoie et relance la prod : make deploy HOST=user@ip
 	@test -n "$(HOST)" || (echo "Usage : make deploy HOST=user@ip [DEPLOY_DIR=Clockifai]" && exit 1)
 	git ls-files -co --exclude-standard | while read -r f; do [ -e "$$f" ] && echo "$$f"; done \
 	  | rsync -az --files-from=- . $(HOST):$(DEPLOY_DIR)/
+	@# Les URLs et la clé anon viennent du .env du serveur (absent la première fois : make env sur le serveur).
+	$(MAKE) app-config-prod HOST=$(HOST) DEPLOY_DIR=$(DEPLOY_DIR) APP_CONFIG=app/config/deploy.json
+	$(MAKE) app-build-web-prod APP_CONFIG=app/config/deploy.json
+	@# Fichiers remplacés en bloc à la fin du transfert : Caddy ne sert jamais un mélange d'ancien et de nouveau.
+	ssh $(HOST) 'mkdir -p $(DEPLOY_DIR)/$(WEB_PROD)'
+	rsync -az --delete-delay --delay-updates $(WEB_PROD)/ $(HOST):$(DEPLOY_DIR)/$(WEB_PROD)/
 	ssh $(HOST) 'cd $(DEPLOY_DIR) && make prod-up'
 
 # ---------------------------------------------------------------- services (Flask, uv)
@@ -77,6 +87,8 @@ app-config: ## Génère app/config/local.json (URLs + clé anon) depuis deploy/.
 	@mkdir -p app/config
 	sh deploy/app-config.sh > app/config/local.json && cat app/config/local.json
 
+# Config des builds de production (apps natives, app web) ; make deploy en écrit une à part, app/config/deploy.json.
+APP_CONFIG ?= app/config/prod.json
 app-config-prod: ## Génère app/config/prod.json depuis le .env du serveur : make app-config-prod HOST=user@ip
 	@test -n "$(HOST)" || (echo "Usage : make app-config-prod HOST=user@ip [DEPLOY_DIR=Clockifai]" && exit 1)
 	@mkdir -p app/config
@@ -84,8 +96,8 @@ app-config-prod: ## Génère app/config/prod.json depuis le .env du serveur : ma
 	@tmp=$$(mktemp) && trap 'rm -f "$$tmp" "$$tmp.json"' EXIT && \
 	  ssh $(HOST) "grep -E '^(ANON_KEY|SUPABASE_PUBLIC_URL|POWERSYNC_PUBLIC_URL|APP_DOMAIN)=' $(DEPLOY_DIR)/deploy/.env" > "$$tmp" && \
 	  ENV_FILE="$$tmp" SERVICES_URL="https://$$(grep '^APP_DOMAIN=' "$$tmp" | cut -d= -f2-)" \
-	  sh deploy/app-config.sh > "$$tmp.json" && mv "$$tmp.json" app/config/prod.json
-	cat app/config/prod.json
+	  sh deploy/app-config.sh > "$$tmp.json" && mv "$$tmp.json" $(APP_CONFIG)
+	cat $(APP_CONFIG)
 
 app-get: ## pub get + assets web PowerSync + génération Drift
 	cd app && fvm flutter pub get && fvm dart run build_runner build
@@ -161,8 +173,14 @@ app-install-macos: ## Copie « Clockifai » (prod) dans /Applications
 	rm -rf /Applications/Clockifai.app
 	ditto app/build/macos/Build/Products/Release/Clockifai.app /Applications/Clockifai.app
 
-app-build-web: ## Build web local (en prod, l'image du service web le compile elle-même)
+app-build-web: ## Build web local (en prod : make deploy, ou make app-build-web-prod)
 	cd app && fvm flutter build web --release $(DEFINES)
+
+app-build-web-prod: ## App web de production dans app/build/web-prod, d'après app/config/prod.json (APP_CONFIG=…)
+	@test -f $(APP_CONFIG) || (echo "$(APP_CONFIG) manquant : make app-config-prod HOST=user@ip" && exit 1)
+	cd app && fvm flutter pub get
+	$(MAKE) app-web-assets
+	cd app && fvm flutter build web --release --dart-define-from-file=$(abspath $(APP_CONFIG)) --output build/web-prod
 
 app-test: ## Tests Flutter
 	cd app && fvm flutter test

@@ -10,6 +10,14 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Modifié
+
+- **Installation plus légère (administrateurs)** : `make deploy` compile l'application web sur le poste qui déploie
+  (Flutter par fvm, comme pour les applications natives) et l'envoie sur le serveur, qui ne compile plus rien :
+  déploiements plus rapides, plus de pic de mémoire ni d'image Docker de plusieurs Go. Kong, la passerelle de
+  Supabase, est limité à 2 processus (un par cœur auparavant), soit environ 800 Mo de mémoire en moins sur un
+  serveur à 8 cœurs (7 décembre 2026).
+
 ## [0.2.13] — 2026-12-07
 
 ### Ajouté

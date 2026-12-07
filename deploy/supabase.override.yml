@@ -1,0 +1,9 @@
+# Réglages de Clockifai sur la pile Supabase officielle, appliqués par-dessus
+# ../supabase/docker/docker-compose.yml (inclus par docker-compose.yml), qu'on ne modifie pas.
+
+services:
+  kong:
+    environment:
+      # Par défaut, un processus nginx par cœur du processeur (≈ 130 Mo chacun) : 1 Go sur
+      # un serveur à 8 cœurs. Deux suffisent largement au trafic d'une équipe.
+      KONG_NGINX_WORKER_PROCESSES: "2"

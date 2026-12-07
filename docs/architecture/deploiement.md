@@ -96,12 +96,19 @@ flowchart TB
 - **Sans override** (serveur dédié), `clockifai-web` publie 80/443 et obtient lui-même ses certificats
   (`SITE_SCHEME=https`, `ACME_EMAIL`). Les ports de développement (8000, 8443, 5432, 6543, 8080, 5050) restent
   alors publiés sur l'hôte : à filtrer par le pare-feu.
-- **Démarrage** (`make prod-up`, soit `docker compose --profile prod up -d --build`) : construit l'image web (SDK Flutter dans l'image,
-  URLs publiques et clé anon figées dans le bundle) et l'image Flask ; `migrate` rejoue les migrations, puis PowerSync
-  et Flask démarrent une fois les migrations réussies.
+- **Démarrage** (`make prod-up`, soit `docker compose --profile prod up -d --build`) : construit l'image Flask ;
+  `migrate` rejoue les migrations, puis PowerSync et Flask démarrent une fois les migrations réussies.
+  `clockifai-web` est l'image `caddy:2-alpine` telle quelle, avec l'app web montée en lecture seule depuis
+  `app/build/web-prod` ; `make prod-up` refuse de démarrer sans elle.
 - **Livraison** : `make deploy HOST=user@ip` copie par rsync les fichiers suivis par git (jamais `deploy/.env`, ni
-  les données), puis lance `make prod-up` sur le serveur. Les secrets de production sont générés sur le serveur
-  (`make env`) et n'en sortent pas ; `make app-config-prod` n'en rapatrie que les valeurs publiques.
+  les données), lit les valeurs publiques du `.env` du serveur (`app/config/deploy.json`), compile l'app web sur le
+  poste (`make app-build-web-prod`, Flutter par fvm : URLs publiques et clé anon figées dans le bundle), l'envoie
+  dans `app/build/web-prod` (fichiers remplacés d'un bloc à la fin du transfert), puis lance `make prod-up` sur le
+  serveur. Aucun SDK Flutter sur le serveur. Les secrets de production sont générés sur le serveur (`make env`) et
+  n'en sortent pas ; `make app-config-prod` n'en rapatrie que les valeurs publiques.
+- **Réglages de la pile Supabase** : `deploy/supabase.override.yml` s'applique par-dessus
+  `supabase/docker/docker-compose.yml` (inclus par `include`, avec la liste de fichiers), sans modifier la copie
+  officielle : Kong limité à 2 processus nginx (un par cœur par défaut, ≈ 130 Mo chacun).
 - **Guide utilisateur** : `docs/guide/` arrive avec `make deploy` et est monté en lecture seule dans `clockifai-web`
   (`/guide/`). Ses vidéos, hors git, partent à part : `make guide-videos` puis `make guide-publish HOST=user@ip`
   (rsync vers `docs/guide/videos/` sur le serveur, que `make deploy` ne touche pas).
@@ -125,7 +132,7 @@ séparées) :
 
 | Plateforme | Debug : « Clockifai Dev », pile locale | Release : « Clockifai », production |
 |---|---|---|
-| Web | `make app-web` (`flutter run`, port 3000) ; build de démo sur 3100 | image `clockifai-web`, servie sur `APP_DOMAIN` |
+| Web | `make app-web` (`flutter run`, port 3000) ; build de démo sur 3100 | compilée sur le poste par `make deploy` (`app/build/web-prod`), servie par `clockifai-web` sur `APP_DOMAIN` |
 | macOS | `com.kysoe.clockifai.dev` (`AppInfo.xcconfig`), `make app-macos` | `com.kysoe.clockifai`, `app/config/prod.json` ; `make app-dist-macos` (Developer ID) ou `app-dist-macos-testflight` |
 | iOS | `com.kysoe.clockifai.dev` (`project.pbxproj`, `APP_DISPLAY_NAME`), `make app-ios` | `com.kysoe.clockifai` ; `make app-dist-ios` (App Store Connect / TestFlight) |
 | Android | `com.kysoe.clockifai.dev` (`applicationIdSuffix`, `resValue app_name`), `make app-android` | `com.kysoe.clockifai` ; `make app-dist-android` (.aab Google Play) |

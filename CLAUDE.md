@@ -46,8 +46,11 @@ make docs-serve           # guide servi comme en prod : http://localhost:3200/gu
 make guide-videos && make guide-publish HOST=ysimonx@192.168.0.84   # vidéos tournées → guide en ligne
 ```
 
-Production (`plans/05-hebergement-maison.md`) : `make prod-up` construit aussi l'app web (`app/Dockerfile`, SDK Flutter
-dans l'image) ; `make deploy HOST=ysimonx@192.168.0.84` copie le dépôt sur le serveur (rsync, sans `.env`) et relance.
+Production (`plans/05-hebergement-maison.md`) : `make deploy HOST=ysimonx@192.168.0.84` copie le dépôt sur le serveur
+(rsync, sans `.env`), compile l'app web **sur le Mac** (`app-build-web-prod`, URLs et clé anon lues dans le `.env` du
+serveur → `app/config/deploy.json`), l'envoie dans `app/build/web-prod` (monté dans Caddy) et relance `make prod-up`.
+Rien ne se compile en Flutter sur le serveur. Réglages de la pile Supabase sans toucher `supabase/docker` :
+`deploy/supabase.override.yml` (Kong limité à 2 processus nginx).
 Sur un serveur partagé, `deploy/docker-compose.override.yml` (copie de `docker-compose.edge.yml`) retire tous les ports
 publiés et raccorde `clockifai-web` au reverse proxy commun `~/edge` (modèle `deploy/edge/`).
 

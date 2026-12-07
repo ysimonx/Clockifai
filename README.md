@@ -112,8 +112,8 @@ session) et [plans/07-ios-android.md](plans/07-ios-android.md) (iOS, Android, Te
 | Commande | Où | Rôle |
 |---|---|---|
 | `make env`, puis éditer `deploy/.env` | serveur, une fois | Secrets propres au serveur, domaines, SMTP (voir [docs/exploitation.md](docs/exploitation.md)) |
-| `make prod-up` | serveur | Démarre tout + build de l'app web + Caddy (HTTPS) + sauvegardes |
-| `make deploy HOST=ysimonx@192.168.0.84` | poste de dev | Copie le dépôt sur le serveur (rsync, sans `.env` ni données) et lance `make prod-up` |
+| `make prod-up` | serveur | Démarre tout + Caddy (HTTPS) + sauvegardes, avec l'app web déjà envoyée par `make deploy` |
+| `make deploy HOST=ysimonx@192.168.0.84` | poste de dev | Copie le dépôt sur le serveur (rsync, sans `.env` ni données), compile l'app web sur le poste, l'envoie et lance `make prod-up` |
 | `make backup` | serveur | Sauvegarde immédiate de Postgres dans `deploy/backups/` |
 | `make ps`, `make logs` | serveur | État et journaux, comme en local |
 
@@ -158,7 +158,7 @@ tirées du CHANGELOG (500 caractères au plus).
 
 | Plateforme | Commande | Résultat |
 |---|---|---|
-| Web | `make prod-up` (serveur) | L'image du service `web` compile l'app avec les URLs de production |
+| Web | `make deploy HOST=…` (poste de dev) | Compile l'app avec les URLs de production du serveur (`app/build/web-prod`) et l'envoie ; `make app-build-web-prod` compile seul, d'après `app/config/prod.json` |
 | Web | `make app-build-web` | Build web local (`app/build/web`), pour essai |
 | macOS | `make app-build-macos` puis `make app-install-macos` | Build signé localement, copié dans `/Applications` (ce Mac seulement) |
 | macOS | `make app-dist-macos` | Zip signé Developer ID et notarisé par Apple, pour n'importe quel Mac (`app/build/macos/Clockifai-<version>.zip`) |
@@ -203,9 +203,9 @@ Le même `docker compose` sert partout ; seul le fichier `deploy/.env` change. I
 (4 vCPU / 8 Go de RAM minimum) avec Docker, et trois noms DNS : `APP_DOMAIN`, `SUPABASE_DOMAIN`, `SYNC_DOMAIN`.
 
 ```bash
+make deploy HOST=user@serveur         # depuis le poste de dev : copie le dépôt (sans .env) ; s'arrête la 1re fois
 make env                              # sur le serveur, puis éditer deploy/.env
-make prod-up                          # + build web + Caddy (HTTPS Let's Encrypt) + sauvegardes
-make deploy HOST=user@serveur         # depuis le poste de dev : copie le dépôt (sans .env) et relance
+make deploy HOST=user@serveur         # compile l'app web sur le poste, l'envoie, démarre tout (Caddy HTTPS, sauvegardes)
 ```
 
 Installation pas à pas, variables de `deploy/.env`, serveur partagé avec d'autres applications, mises à jour,

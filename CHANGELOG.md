@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.13] — 2026-12-07
+
 ### Ajouté
 
 - **Minimum facturé par séance de travail** : Paramètres › Arrondi des durées propose un mode « Minimum par

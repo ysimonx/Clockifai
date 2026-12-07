@@ -276,6 +276,26 @@ def test_flask_export_uses_the_time_zone_of_the_profile(alice, alice_ws):
     assert [line.split(";")[start] for line in lines] == ["2026-10-20 00:30"]
 
 
+def test_flask_export_without_project_or_client(alice, alice_ws):
+    # « Sans projet » / « Sans client » (project_id=none, client_id=none) : un projet sans client compte comme sans client.
+    pid = str(uuid.uuid4())
+    assert rest("POST", "projects", alice["token"], {"id": pid, "workspace_id": alice_ws, "name": "Sans client"})[0] == 201
+    for i, (project, desc) in enumerate([(None, "hors projet"), (pid, "projet sans client")]):
+        assert rest("POST", "time_entries", alice["token"], {
+            "id": str(uuid.uuid4()), "workspace_id": alice_ws, "user_id": alice["id"], "project_id": project,
+            "description": desc, "start_at": f"2026-08-03T0{8 + i}:00:00Z", "end_at": f"2026-08-03T0{8 + i}:30:00Z"})[0] == 201
+
+    def descriptions(query: str) -> list[str]:
+        status, body = _call("GET", f"{SERVICES}/api/exports/report?workspace_id={alice_ws}&from=2026-08-03"
+                                    f"&to=2026-08-03&format=csv&{query}", alice["token"])
+        assert status == 200, body
+        header, *lines = body.decode("utf-8-sig").strip().splitlines()
+        return [line.split(";")[header.split(";").index("Description")] for line in lines]
+
+    assert descriptions("project_id=none") == ["hors projet"]
+    assert descriptions("client_id=none") == ["hors projet", "projet sans client"]
+
+
 def test_flask_export_forbidden_for_outsider(alice_ws):
     token, _ = signup("eve")
     status, _ = _call("GET", f"{SERVICES}/api/exports/report?workspace_id={alice_ws}", token)

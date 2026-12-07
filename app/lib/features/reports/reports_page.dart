@@ -136,8 +136,8 @@ class _ReportsPageState extends State<ReportsPage> {
 
   List<EntryRow> _filter(List<EntryRow> rows, CatalogController catalog) => rows.where((r) {
         final e = r.entry;
-        if (_projectId != null && e.projectId != _projectId) return false;
-        if (_clientId != null && catalog.project(e.projectId)?.clientId != _clientId) return false;
+        if (!matchesFilter(_projectId, e.projectId)) return false;
+        if (!matchesFilter(_clientId, catalog.project(e.projectId)?.clientId)) return false;
         if (_billable != null && e.billable != _billable) return false;
         if (!_kind.accepts(catalog.isAgent(e.userId))) return false;
         return true;
@@ -440,6 +440,7 @@ class _ReportsPageState extends State<ReportsPage> {
         value: _clientId,
         items: [
           DropdownMenuItem(value: null, child: Text(l.allClients)),
+          DropdownMenuItem(value: noneFilter, child: Text(l.noClient)),
           for (final c in catalog.clients) DropdownMenuItem(value: c.id, child: Text(c.name)),
         ],
         onChanged: (v) => setState(() => _clientId = v),
@@ -448,6 +449,7 @@ class _ReportsPageState extends State<ReportsPage> {
         value: _projectId,
         items: [
           DropdownMenuItem(value: null, child: Text(l.allProjects)),
+          DropdownMenuItem(value: noneFilter, child: Text(l.noProject)),
           for (final p in catalog.projects) DropdownMenuItem(value: p.id, child: Text(p.name)),
         ],
         onChanged: (v) => setState(() => _projectId = v),

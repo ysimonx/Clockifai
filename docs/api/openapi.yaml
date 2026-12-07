@@ -140,10 +140,12 @@ paths:
           schema: { type: string, format: uuid }
         - name: project_id
           in: query
-          schema: { type: string, format: uuid }
+          description: Limiter à un projet, ou `none` pour les entrées sans projet.
+          schema: { oneOf: [{ type: string, format: uuid }, { const: none }] }
         - name: client_id
           in: query
-          schema: { type: string, format: uuid }
+          description: Limiter à un client, ou `none` pour les entrées sans client (sans projet, ou projet sans client).
+          schema: { oneOf: [{ type: string, format: uuid }, { const: none }] }
         - name: billable
           in: query
           description: Ne garder que les entrées facturables (`true`) ou non facturables (`false`). Toute autre valeur est ignorée.
@@ -1456,8 +1458,12 @@ components:
           type: object
           additionalProperties: false
           properties:
-            client_id: { type: string, format: uuid }
-            project_id: { type: string, format: uuid }
+            client_id:
+              description: Un client, ou `none` pour les entrées sans client.
+              oneOf: [{ type: string, format: uuid }, { const: none }]
+            project_id:
+              description: Un projet, ou `none` pour les entrées sans projet.
+              oneOf: [{ type: string, format: uuid }, { const: none }]
             user_id: { type: string, format: uuid }
             billable: { type: string, enum: ["true", "false"] }
             member_kind: { type: string, enum: [human, agent] }

@@ -22,7 +22,8 @@ class ReportDraft {
   final DateTime? from;
   final DateTime? to;
 
-  /// client_id, project_id, user_id, billable (« true » / « false »), member_kind (« human » / « agent »).
+  /// client_id, project_id (`none` : sans client, sans projet), user_id, billable (« true » / « false »),
+  /// member_kind (« human » / « agent »).
   final Map<String, String> filters;
   final bool rounding;
 }

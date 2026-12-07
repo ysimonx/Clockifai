@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/billing_time.dart' show DurationRule;
 import '../../core/catalog.dart';
 import '../../core/di.dart';
 import '../../core/format.dart';
@@ -197,7 +198,8 @@ class _ReportsPageState extends State<ReportsPage> {
           bool visible(EntryRow r) => r.entry.userId == session.userId || rights.manages(r.entry.userId);
           final rows = _filter(snap.data ?? const [], catalog).where(visible).toList();
           final previous = _filter(prevSnap.data ?? const [], catalog).where(visible).toList();
-          final calc = ReportCalculator(catalog: catalog, roundingMinutes: ws.roundingMinutes, applyRounding: _applyRounding);
+          final calc = ReportCalculator(catalog: catalog, rule: DurationRule.of(ws), applyRounding: _applyRounding,
+              basis: [...?snap.data, ...?prevSnap.data]);
           final totals = calc.totals(rows);
           final before = _compare ? calc.totals(previous) : null;
           String? vs(num now, num? then) => then == null ? null : deltaPercent(now, then);
@@ -264,6 +266,8 @@ class _ReportsPageState extends State<ReportsPage> {
             const SizedBox(height: 8),
             if (_toBill && session.isManager) ...[const ReadyToBill(), const SizedBox(height: 12)],
             _filters(context, session, catalog, range),
+            // La règle appliquée aux durées du rapport, en clair (plans/22-minimum-facture.md).
+            if (_applyRounding) ...[const SizedBox(height: 8), DurationRuleNote(DurationRule.of(ws))],
             const SizedBox(height: 12),
             Wrap(spacing: 12, runSpacing: 12, children: [
               _StatCard(label: l.totalTime, value: formatHm(totals.total), delta: vs(totals.total, before?.total)),
@@ -459,7 +463,9 @@ class _ReportsPageState extends State<ReportsPage> {
       ),
       if (session.workspace!.roundingMinutes > 0)
         FilterChip(
-          label: Text(l.applyRounding(session.workspace!.roundingMinutes)),
+          label: Text(DurationRule.of(session.workspace!).minimum
+              ? l.applyMinimum(session.workspace!.roundingMinutes)
+              : l.applyRounding(session.workspace!.roundingMinutes)),
           selected: _applyRounding,
           onSelected: (v) => setState(() => _applyRounding = v),
         ),
@@ -566,6 +572,7 @@ class _ReportsPageState extends State<ReportsPage> {
           'client_id': ?_clientId,
           if (_billable != null) 'billable': '$_billable',
           'member_kind': ?_kind.param,
+          if (_applyRounding) 'rounding': 'true',
         });
         final mime = switch (fmt) { 'xlsx' => MimeType.microsoftExcel, 'pdf' => MimeType.pdf, _ => MimeType.csv };
         await FileSaver.instance.saveFile(name: name, bytes: bytes, fileExtension: fmt, mimeType: mime);

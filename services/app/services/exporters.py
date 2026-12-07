@@ -51,13 +51,14 @@ def entry_amount(row: dict) -> float:
     return round((row["duration_seconds"] or 0) / 3600 * row["hourly_rate_cents"] / 100, 2)
 
 
-def build_xlsx(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> bytes:
+def build_xlsx(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC, note: str | None = None) -> bytes:
+    """[note] : la règle de durée appliquée (`billing_time.rule_note`), en deuxième ligne."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Détail"
     ws.append([f"Clockifai — rapport du {start:%d/%m/%Y} au {end:%d/%m/%Y}"])
     ws["A1"].font = Font(bold=True, size=13)
-    ws.append([])
+    ws.append([note] if note else [])
     ws.append(_HEADERS)
     for cell in ws[3]:
         cell.font = Font(bold=True, color="FFFFFF")
@@ -136,6 +137,7 @@ _PDF_TEMPLATE = """
 </style></head><body>
 <h1>Rapport de temps</h1>
 <div class="sub">Du {{ start.strftime('%d/%m/%Y') }} au {{ end.strftime('%d/%m/%Y') }} — {{ rows|length }} entrée(s)</div>
+{% if note %}<div class="sub"><b>{{ note }}</b></div>{% endif %}
 
 <table class="summary">
   <tr><th>Projet</th><th>Client</th><th class="num">Durée</th><th class="num">Montant</th>
@@ -174,7 +176,8 @@ _PDF_TEMPLATE = """
 """
 
 
-def pdf_html(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> str:
+def pdf_html(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC, note: str | None = None) -> str:
+    """[note] : la règle de durée appliquée (`billing_time.rule_note`), sous la période."""
     for r in rows:
         r["amount"] = entry_amount(r)
     agg = _by_project(rows)
@@ -182,13 +185,13 @@ def pdf_html(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> s
                for k, v in sorted(agg.items())]
     return render_template_string(
         _PDF_TEMPLATE, rows=rows, start=start, end=end, summary=summary, kind=member_kind_label, tz=tz, hm=hm,
-        parallel_note=PARALLEL_NOTE["fr"],
+        parallel_note=PARALLEL_NOTE["fr"], note=note,
         total_seconds=sum(v[0] for v in agg.values()), total_amount=sum(v[1] for v in agg.values()),
         total_ai_cost=sum(v[2] for v in agg.values()), has_ai=any(r.get("ai_tokens") for r in rows),
     )
 
 
-def build_pdf(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> bytes:
+def build_pdf(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC, note: str | None = None) -> bytes:
     from weasyprint import HTML  # import tardif : lib lourde
 
-    return HTML(string=pdf_html(rows, start, end, tz=tz)).write_pdf()
+    return HTML(string=pdf_html(rows, start, end, tz=tz, note=note)).write_pdf()

@@ -313,6 +313,14 @@
       }
     }
   },
+  "applyMinimum": "Minimum {minutes} min par séance",
+  "@applyMinimum": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "attendance": "Présence",
   "attendanceHelp": "Tout le temps de chaque personne, quels que soient le projet et le client. Prévu : la capacité journalière des jours ouvrés, hors jours fériés et absences approuvées.",
   "attendanceArrival": "Arrivée",
@@ -1651,6 +1659,25 @@
   "roleOwner": "Propriétaire",
   "rounding": "Arrondi des durées",
   "roundingHelp": "Appliqué aux factures, et dans les rapports si demandé",
+  "roundingMinimumRule": "Chaque séance de travail pour un client compte au moins {minutes} min, puis son temps réel : 2 min comptent {minutes} min. Une séance, c'est le travail d'une personne ou d'un agent Claude pour ce client, sans pause de plus de {minutes} min. Deux clients servis en même temps comptent chacun.",
+  "@roundingMinimumRule": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "roundingNearestRule": "Chaque entrée est arrondie au plus proche multiple de {minutes} min : une entrée très courte peut compter 0.",
+  "@roundingNearestRule": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "roundingMinimum": "Minimum par séance",
+  "roundingNearest": "Au plus proche",
+  "roundingModeLabel": "Mode d'arrondi",
   "runningTimer": "Chronomètre en cours",
   "runningTimersCount": "{count, plural, =1{1 chronomètre en cours} other{{count} chronomètres en cours}}",
   "@runningTimersCount": {

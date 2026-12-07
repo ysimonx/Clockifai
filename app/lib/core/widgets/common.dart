@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/drift/database.dart';
+import '../billing_time.dart' show DurationRule;
 import '../catalog.dart';
 import '../format.dart';
 import '../l10n.dart';
@@ -287,4 +288,26 @@ class ColorPalettePicker extends StatelessWidget {
             ),
           ),
       ]);
+}
+
+/// La règle de durée du workspace en une phrase (plans/22-minimum-facture.md) ; null sans arrondi.
+String? durationRuleText(AppLocalizations l, DurationRule rule) =>
+    rule.isNone ? null : (rule.minimum ? l.roundingMinimumRule(rule.minutes) : l.roundingNearestRule(rule.minutes));
+
+/// La règle de durée appliquée, en clair : rapports, « À facturer », nouvelle facture. Rien sans arrondi.
+class DurationRuleNote extends StatelessWidget {
+  const DurationRuleNote(this.rule, {super.key});
+  final DurationRule rule;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = durationRuleText(context.l10n, rule);
+    if (text == null) return const SizedBox.shrink();
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.outline);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(Icons.info_outline, size: 16, color: style?.color),
+      const SizedBox(width: 6),
+      Expanded(child: Text(text, style: style)),
+    ]);
+  }
 }

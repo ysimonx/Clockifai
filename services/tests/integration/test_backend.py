@@ -9,6 +9,7 @@ résolution des conflits de chronomètre, verrouillage, export Flask.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import urllib.error
@@ -18,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from openpyxl import load_workbook
 
 pytestmark = pytest.mark.skipif(os.environ.get("INTEGRATION") != "1", reason="INTEGRATION=1 requis")
 
@@ -351,3 +353,43 @@ def _email_of(token: str) -> str:
     status, user = _call("GET", f"{SUPABASE}/auth/v1/user", token)
     assert status == 200
     return user["email"]
+
+
+def test_flask_export_with_the_session_minimum(alice, alice_ws):
+    """Plan 22 : export avec l'option d'arrondi, minimum de 10 min par séance de travail, règle énoncée dans l'Excel.
+    Le filtre par projet ne coupe pas la séance : elle se forme sur tout le client."""
+    cid, pid, other = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
+    assert rest("POST", "clients", alice["token"], {"id": cid, "workspace_id": alice_ws, "name": "Gotrust"})[0] == 201
+    for project, name in [(pid, "cvad"), (other, "cvad bis")]:
+        assert rest("POST", "projects", alice["token"], {"id": project, "workspace_id": alice_ws, "name": name,
+                                                         "client_id": cid, "hourly_rate_cents": 6000})[0] == 201
+    nine = datetime(2026, 9, 15, 7, tzinfo=UTC)
+    # 2 min seules ; 2 min (autre projet du client), pause de 3, puis 4 min ; 12 min d'un bloc.
+    for desc, project, start, end in [("seule", pid, 0, 2), ("début", other, 30, 32), ("suite", pid, 35, 39),
+                                      ("bloc", pid, 60, 72)]:
+        assert rest("POST", "time_entries", alice["token"], {
+            "id": str(uuid.uuid4()), "workspace_id": alice_ws, "user_id": alice["id"], "project_id": project,
+            "description": desc, "billable": True, "start_at": iso(nine + timedelta(minutes=start)),
+            "end_at": iso(nine + timedelta(minutes=end))})[0] == 201
+    assert rest("PATCH", f"workspaces?id=eq.{alice_ws}", alice["token"],
+                {"rounding_minutes": 10, "rounding_mode": "minimum"})[0] == 200
+    try:
+        query = f"{SERVICES}/api/exports/report?workspace_id={alice_ws}&project_id={pid}&from=2026-09-15&to=2026-09-15"
+        status, body = _call("GET", f"{query}&format=csv&rounding=true", alice["token"])
+        assert status == 200, body
+        header, *lines = body.decode("utf-8-sig").strip().splitlines()
+        desc, hours = header.split(";").index("Description"), header.split(";").index("Durée (h)")
+        got = {line.split(";")[desc]: round(float(line.split(";")[hours].replace(",", ".")) * 60) for line in lines}
+        # « suite » complète la séance ouverte par « début » (autre projet, même client) : 2 + 4 < 10, le complément
+        # va à « début », hors du filtre.
+        assert got == {"seule": 10, "suite": 4, "bloc": 12}
+
+        status, body = _call("GET", f"{query}&format=csv", alice["token"])
+        assert status == 200 and "0,03" in body.decode("utf-8-sig"), "sans l'option : durées réelles (2 min)"
+
+        status, body = _call("GET", f"{query}&format=xlsx&rounding=true", alice["token"])
+        assert status == 200, body
+        note = load_workbook(io.BytesIO(body))["Détail"]["A2"].value
+        assert note.startswith("Chaque séance de travail pour un client compte au moins 10 min")
+    finally:
+        rest("PATCH", f"workspaces?id=eq.{alice_ws}", alice["token"], {"rounding_minutes": 0, "rounding_mode": "nearest"})

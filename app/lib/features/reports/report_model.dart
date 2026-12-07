@@ -1,3 +1,4 @@
+import '../../core/billing_time.dart' show DurationRule;
 import '../../core/catalog.dart';
 import '../../core/format.dart' show roundSeconds;
 import '../../data/repositories/time_entry_repository.dart';
@@ -49,13 +50,24 @@ class ReportGroup {
 
 /// Calcul des rapports à partir des entrées locales (fonctionne hors ligne).
 class ReportCalculator {
-  ReportCalculator({required this.catalog, required this.roundingMinutes, required this.applyRounding});
+  /// [basis] : les entrées dont se forment les séances du minimum (plans/22-minimum-facture.md), avant les filtres du
+  /// rapport, pour qu'un filtre ne coupe pas une séance.
+  ReportCalculator({required this.catalog, this.rule = DurationRule.none, required this.applyRounding, Iterable<EntryRow> basis = const []}) {
+    if (applyRounding && rule.minimum && !rule.isNone) {
+      _minimum = rule.apply([for (final r in basis) r.entry], {for (final r in basis) r.entry.id: r.seconds},
+          clientOf: (e) => catalog.clientOfProject(e.projectId)?.id);
+    }
+  }
 
   final CatalogController catalog;
-  final int roundingMinutes;
+  final DurationRule rule;
   final bool applyRounding;
+  Map<String, int> _minimum = const {};
 
-  int secondsOf(EntryRow r) => applyRounding ? roundSeconds(r.seconds, roundingMinutes) : r.seconds;
+  int secondsOf(EntryRow r) {
+    if (!applyRounding || rule.isNone) return r.seconds;
+    return rule.minimum ? _minimum[r.entry.id] ?? r.seconds : roundSeconds(r.seconds, rule.minutes);
+  }
 
   /// [seconds] : le temps à facturer s'il diffère de la durée de l'entrée (`billedSeconds`).
   double amountOf(EntryRow r, {int? seconds}) {

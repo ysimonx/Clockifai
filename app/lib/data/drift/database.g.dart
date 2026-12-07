@@ -900,6 +900,17 @@ class $WorkspacesTable extends Workspaces
     requiredDuringInsert: false,
     clientDefault: () => 0,
   );
+  static const VerificationMeta _roundingModeMeta = const VerificationMeta(
+    'roundingMode',
+  );
+  @override
+  late final GeneratedColumn<String> roundingMode = GeneratedColumn<String>(
+    'rounding_mode',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _requireProjectMeta = const VerificationMeta(
     'requireProject',
   );
@@ -1119,6 +1130,7 @@ class $WorkspacesTable extends Workspaces
     weekStart,
     timeFormat,
     roundingMinutes,
+    roundingMode,
     requireProject,
     requireDescription,
     lockEntriesBefore,
@@ -1185,6 +1197,15 @@ class $WorkspacesTable extends Workspaces
         roundingMinutes.isAcceptableOrUnknown(
           data['rounding_minutes']!,
           _roundingMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('rounding_mode')) {
+      context.handle(
+        _roundingModeMeta,
+        roundingMode.isAcceptableOrUnknown(
+          data['rounding_mode']!,
+          _roundingModeMeta,
         ),
       );
     }
@@ -1371,6 +1392,10 @@ class $WorkspacesTable extends Workspaces
         DriftSqlType.int,
         data['${effectivePrefix}rounding_minutes'],
       )!,
+      roundingMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rounding_mode'],
+      ),
       requireProject: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}require_project'],
@@ -1459,6 +1484,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
   final int weekStart;
   final String timeFormat;
   final int roundingMinutes;
+
+  /// `nearest` ou `minimum` (par séance, plans/22-minimum-facture.md) ; nul tant que la ligne n'a pas été répliquée.
+  final String? roundingMode;
   final bool requireProject;
   final bool requireDescription;
   final String? lockEntriesBefore;
@@ -1494,6 +1522,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     required this.weekStart,
     required this.timeFormat,
     required this.roundingMinutes,
+    this.roundingMode,
     required this.requireProject,
     required this.requireDescription,
     this.lockEntriesBefore,
@@ -1522,6 +1551,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     map['week_start'] = Variable<int>(weekStart);
     map['time_format'] = Variable<String>(timeFormat);
     map['rounding_minutes'] = Variable<int>(roundingMinutes);
+    if (!nullToAbsent || roundingMode != null) {
+      map['rounding_mode'] = Variable<String>(roundingMode);
+    }
     map['require_project'] = Variable<bool>(requireProject);
     map['require_description'] = Variable<bool>(requireDescription);
     if (!nullToAbsent || lockEntriesBefore != null) {
@@ -1575,6 +1607,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       weekStart: Value(weekStart),
       timeFormat: Value(timeFormat),
       roundingMinutes: Value(roundingMinutes),
+      roundingMode: roundingMode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(roundingMode),
       requireProject: Value(requireProject),
       requireDescription: Value(requireDescription),
       lockEntriesBefore: lockEntriesBefore == null && nullToAbsent
@@ -1632,6 +1667,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       weekStart: serializer.fromJson<int>(json['weekStart']),
       timeFormat: serializer.fromJson<String>(json['timeFormat']),
       roundingMinutes: serializer.fromJson<int>(json['roundingMinutes']),
+      roundingMode: serializer.fromJson<String?>(json['roundingMode']),
       requireProject: serializer.fromJson<bool>(json['requireProject']),
       requireDescription: serializer.fromJson<bool>(json['requireDescription']),
       lockEntriesBefore: serializer.fromJson<String?>(
@@ -1664,6 +1700,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       'weekStart': serializer.toJson<int>(weekStart),
       'timeFormat': serializer.toJson<String>(timeFormat),
       'roundingMinutes': serializer.toJson<int>(roundingMinutes),
+      'roundingMode': serializer.toJson<String?>(roundingMode),
       'requireProject': serializer.toJson<bool>(requireProject),
       'requireDescription': serializer.toJson<bool>(requireDescription),
       'lockEntriesBefore': serializer.toJson<String?>(lockEntriesBefore),
@@ -1692,6 +1729,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     int? weekStart,
     String? timeFormat,
     int? roundingMinutes,
+    Value<String?> roundingMode = const Value.absent(),
     bool? requireProject,
     bool? requireDescription,
     Value<String?> lockEntriesBefore = const Value.absent(),
@@ -1717,6 +1755,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     weekStart: weekStart ?? this.weekStart,
     timeFormat: timeFormat ?? this.timeFormat,
     roundingMinutes: roundingMinutes ?? this.roundingMinutes,
+    roundingMode: roundingMode.present ? roundingMode.value : this.roundingMode,
     requireProject: requireProject ?? this.requireProject,
     requireDescription: requireDescription ?? this.requireDescription,
     lockEntriesBefore: lockEntriesBefore.present
@@ -1758,6 +1797,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       roundingMinutes: data.roundingMinutes.present
           ? data.roundingMinutes.value
           : this.roundingMinutes,
+      roundingMode: data.roundingMode.present
+          ? data.roundingMode.value
+          : this.roundingMode,
       requireProject: data.requireProject.present
           ? data.requireProject.value
           : this.requireProject,
@@ -1816,6 +1858,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
           ..write('weekStart: $weekStart, ')
           ..write('timeFormat: $timeFormat, ')
           ..write('roundingMinutes: $roundingMinutes, ')
+          ..write('roundingMode: $roundingMode, ')
           ..write('requireProject: $requireProject, ')
           ..write('requireDescription: $requireDescription, ')
           ..write('lockEntriesBefore: $lockEntriesBefore, ')
@@ -1846,6 +1889,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     weekStart,
     timeFormat,
     roundingMinutes,
+    roundingMode,
     requireProject,
     requireDescription,
     lockEntriesBefore,
@@ -1875,6 +1919,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
           other.weekStart == this.weekStart &&
           other.timeFormat == this.timeFormat &&
           other.roundingMinutes == this.roundingMinutes &&
+          other.roundingMode == this.roundingMode &&
           other.requireProject == this.requireProject &&
           other.requireDescription == this.requireDescription &&
           other.lockEntriesBefore == this.lockEntriesBefore &&
@@ -1902,6 +1947,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
   final Value<int> weekStart;
   final Value<String> timeFormat;
   final Value<int> roundingMinutes;
+  final Value<String?> roundingMode;
   final Value<bool> requireProject;
   final Value<bool> requireDescription;
   final Value<String?> lockEntriesBefore;
@@ -1928,6 +1974,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     this.weekStart = const Value.absent(),
     this.timeFormat = const Value.absent(),
     this.roundingMinutes = const Value.absent(),
+    this.roundingMode = const Value.absent(),
     this.requireProject = const Value.absent(),
     this.requireDescription = const Value.absent(),
     this.lockEntriesBefore = const Value.absent(),
@@ -1955,6 +2002,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     this.weekStart = const Value.absent(),
     this.timeFormat = const Value.absent(),
     this.roundingMinutes = const Value.absent(),
+    this.roundingMode = const Value.absent(),
     this.requireProject = const Value.absent(),
     this.requireDescription = const Value.absent(),
     this.lockEntriesBefore = const Value.absent(),
@@ -1982,6 +2030,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     Expression<int>? weekStart,
     Expression<String>? timeFormat,
     Expression<int>? roundingMinutes,
+    Expression<String>? roundingMode,
     Expression<bool>? requireProject,
     Expression<bool>? requireDescription,
     Expression<String>? lockEntriesBefore,
@@ -2009,6 +2058,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
       if (weekStart != null) 'week_start': weekStart,
       if (timeFormat != null) 'time_format': timeFormat,
       if (roundingMinutes != null) 'rounding_minutes': roundingMinutes,
+      if (roundingMode != null) 'rounding_mode': roundingMode,
       if (requireProject != null) 'require_project': requireProject,
       if (requireDescription != null) 'require_description': requireDescription,
       if (lockEntriesBefore != null) 'lock_entries_before': lockEntriesBefore,
@@ -2039,6 +2089,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     Value<int>? weekStart,
     Value<String>? timeFormat,
     Value<int>? roundingMinutes,
+    Value<String?>? roundingMode,
     Value<bool>? requireProject,
     Value<bool>? requireDescription,
     Value<String?>? lockEntriesBefore,
@@ -2066,6 +2117,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
       weekStart: weekStart ?? this.weekStart,
       timeFormat: timeFormat ?? this.timeFormat,
       roundingMinutes: roundingMinutes ?? this.roundingMinutes,
+      roundingMode: roundingMode ?? this.roundingMode,
       requireProject: requireProject ?? this.requireProject,
       requireDescription: requireDescription ?? this.requireDescription,
       lockEntriesBefore: lockEntriesBefore ?? this.lockEntriesBefore,
@@ -2108,6 +2160,9 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     }
     if (roundingMinutes.present) {
       map['rounding_minutes'] = Variable<int>(roundingMinutes.value);
+    }
+    if (roundingMode.present) {
+      map['rounding_mode'] = Variable<String>(roundingMode.value);
     }
     if (requireProject.present) {
       map['require_project'] = Variable<bool>(requireProject.value);
@@ -2178,6 +2233,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
           ..write('weekStart: $weekStart, ')
           ..write('timeFormat: $timeFormat, ')
           ..write('roundingMinutes: $roundingMinutes, ')
+          ..write('roundingMode: $roundingMode, ')
           ..write('requireProject: $requireProject, ')
           ..write('requireDescription: $requireDescription, ')
           ..write('lockEntriesBefore: $lockEntriesBefore, ')
@@ -17872,6 +17928,7 @@ typedef $$WorkspacesTableCreateCompanionBuilder = WorkspacesCompanion Function({
   Value<int> weekStart,
   Value<String> timeFormat,
   Value<int> roundingMinutes,
+  Value<String?> roundingMode,
   Value<bool> requireProject,
   Value<bool> requireDescription,
   Value<String?> lockEntriesBefore,
@@ -17899,6 +17956,7 @@ typedef $$WorkspacesTableUpdateCompanionBuilder = WorkspacesCompanion Function({
   Value<int> weekStart,
   Value<String> timeFormat,
   Value<int> roundingMinutes,
+  Value<String?> roundingMode,
   Value<bool> requireProject,
   Value<bool> requireDescription,
   Value<String?> lockEntriesBefore,
@@ -17956,6 +18014,11 @@ class $$WorkspacesTableFilterComposer
 
   ColumnFilters<int> get roundingMinutes => $composableBuilder(
     column: $table.roundingMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get roundingMode => $composableBuilder(
+    column: $table.roundingMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18089,6 +18152,11 @@ class $$WorkspacesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get roundingMode => $composableBuilder(
+    column: $table.roundingMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get requireProject => $composableBuilder(
     column: $table.requireProject,
     builder: (column) => ColumnOrderings(column),
@@ -18208,6 +18276,11 @@ class $$WorkspacesTableAnnotationComposer
 
   GeneratedColumn<int> get roundingMinutes => $composableBuilder(
     column: $table.roundingMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get roundingMode => $composableBuilder(
+    column: $table.roundingMode,
     builder: (column) => column,
   );
 
@@ -18331,6 +18404,7 @@ class $$WorkspacesTableTableManager
                 Value<int> weekStart = const Value.absent(),
                 Value<String> timeFormat = const Value.absent(),
                 Value<int> roundingMinutes = const Value.absent(),
+                Value<String?> roundingMode = const Value.absent(),
                 Value<bool> requireProject = const Value.absent(),
                 Value<bool> requireDescription = const Value.absent(),
                 Value<String?> lockEntriesBefore = const Value.absent(),
@@ -18357,6 +18431,7 @@ class $$WorkspacesTableTableManager
                 weekStart: weekStart,
                 timeFormat: timeFormat,
                 roundingMinutes: roundingMinutes,
+                roundingMode: roundingMode,
                 requireProject: requireProject,
                 requireDescription: requireDescription,
                 lockEntriesBefore: lockEntriesBefore,
@@ -18385,6 +18460,7 @@ class $$WorkspacesTableTableManager
                 Value<int> weekStart = const Value.absent(),
                 Value<String> timeFormat = const Value.absent(),
                 Value<int> roundingMinutes = const Value.absent(),
+                Value<String?> roundingMode = const Value.absent(),
                 Value<bool> requireProject = const Value.absent(),
                 Value<bool> requireDescription = const Value.absent(),
                 Value<String?> lockEntriesBefore = const Value.absent(),
@@ -18411,6 +18487,7 @@ class $$WorkspacesTableTableManager
                 weekStart: weekStart,
                 timeFormat: timeFormat,
                 roundingMinutes: roundingMinutes,
+                roundingMode: roundingMode,
                 requireProject: requireProject,
                 requireDescription: requireDescription,
                 lockEntriesBefore: lockEntriesBefore,

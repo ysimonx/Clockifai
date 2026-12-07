@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, tzinfo
 
+from .billing_time import apply_rule
+
 
 def detailed_rows(conn, workspace_id: str, start: date, end: date, tz: tzinfo, filters: dict) -> list[dict]:
     """Une ligne par entrée terminée du workspace, du jour [start] au jour [end] inclus (minuits du fuseau [tz]),
     avec personne, client, projet, tâche et sous-tâche, ticket du client de la tâche, tags et usage IA. [filters] : user_id, user_ids, project_id,
     client_id, billable (« true » / « false »), member_kind (« human » / « agent »)."""
     sql = """
-        select te.id, te.start_at, te.end_at, te.duration_seconds, te.description, te.billable,
+        select te.id, te.user_id, te.project_id, p.client_id, te.start_at, te.end_at, te.duration_seconds,
+               te.description, te.billable,
                -- Entrée saisie avant que son projet ou son membre ait un taux : le taux actuel (catalog.entryRate).
                coalesce(te.hourly_rate_cents, p.hourly_rate_cents, wm.hourly_rate_cents) as hourly_rate_cents,
                wm.display_name as user_name, wm.email as user_email,
@@ -59,7 +62,21 @@ def detailed_rows(conn, workspace_id: str, start: date, end: date, tz: tzinfo, f
     if filters.get("member_kind") in ("human", "agent"):
         sql += " and wm.kind = %(member_kind)s"
         params["member_kind"] = filters["member_kind"]
-    sql += (" group by te.id, wm.display_name, wm.email, wm.kind, wm.hourly_rate_cents, p.name, p.hourly_rate_cents,"
+    sql += (" group by te.id, wm.display_name, wm.email, wm.kind, wm.hourly_rate_cents, p.name, p.client_id, p.hourly_rate_cents,"
             " c.name, t.name, t.ticket_url, t.ticket_key, pt.id, pt.name, pt.ticket_url, pt.ticket_key"
             " order by te.start_at")
     return conn.execute(sql, params).fetchall()
+
+
+def billed_rows(conn, workspace_id: str, start: date, end: date, tz: tzinfo, filters: dict, *, minutes: int,
+                mode: str | None) -> list[dict]:
+    """[detailed_rows], durées selon la règle de durée du workspace (`billing_time.apply_rule`). Un filtre par projet ne
+    coupe pas une séance du minimum : les séances se forment sur tout le client, puis le filtre s'applique."""
+    project = filters.get("project_id")
+    if minutes > 0 and mode == "minimum" and project:
+        rows = detailed_rows(conn, workspace_id, start, end, tz, {k: v for k, v in filters.items() if k != "project_id"})
+        apply_rule(rows, minutes, mode)
+        return [r for r in rows if str(r["project_id"]) == str(project)]
+    rows = detailed_rows(conn, workspace_id, start, end, tz, filters)
+    apply_rule(rows, minutes, mode)
+    return rows

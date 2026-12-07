@@ -22,7 +22,7 @@ from ..db import connection
 from ..services import shared_reports as sr
 from ..services.mailer import mail_configured
 from ..services.profiles import user_tz, zone
-from ..services.report_rows import detailed_rows
+from ..services.report_rows import billed_rows
 
 bp = Blueprint("reports", __name__)
 
@@ -191,7 +191,7 @@ def public_report(token: str):
     with connection() as conn:
         rep = conn.execute(
             """
-            select r.*, w.name as workspace, w.currency, w.week_start, w.rounding_minutes,
+            select r.*, w.name as workspace, w.currency, w.week_start, w.rounding_minutes, w.rounding_mode,
                    pr.timezone, coalesce(pr.locale, 'fr') as locale
               from clockifai_private.saved_reports r
               join public.workspaces w on w.id = r.workspace_id and w.deleted_at is null
@@ -208,13 +208,11 @@ def public_report(token: str):
         now = datetime.now(UTC)
         start, end = sr.period_range(rep["period"], now.astimezone(tz).date(), rep["week_start"],
                                      rep["date_from"], rep["date_to"])
-        rows = detailed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]))
-    if rep["rounding"]:
-        for r in rows:
-            r["duration_seconds"] = sr.round_seconds(r["duration_seconds"] or 0, rep["rounding_minutes"])
+        rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
+                           minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])
     pdf = request.args.get("format") == "pdf"
     html = sr.render(rep, rows, start, end, workspace=rep["workspace"], currency=rep["currency"], lang=rep["locale"],
-                     tz=tz, rounding_minutes=rep["rounding_minutes"], now=now, pdf=pdf)
+                     tz=tz, rounding_minutes=rep["rounding_minutes"], now=now, pdf=pdf, rounding_mode=rep["rounding_mode"])
     headers = {"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
     if pdf:
         filename = f"clockifai-{start.isoformat()}_{end.isoformat()}.pdf"

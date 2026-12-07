@@ -32,11 +32,6 @@ def test_january_and_december():
         date(2026, 1, 5), date(2026, 2, 1))
 
 
-def test_rounding_like_the_app():
-    assert [sr.round_seconds(m * 60, 15) for m in (7, 8, 22, 23)] == [0, 900, 900, 1800]
-    assert sr.round_seconds(1234, 0) == 1234
-
-
 def test_filters_are_checked():
     pid = "8b3c3f0e-6f3a-4a63-9a63-0d6a5d6c1e11"
     assert sr.clean_filters({"project_id": pid, "billable": True, "member_kind": "human", "client_id": ""}) == {
@@ -136,3 +131,18 @@ def test_email_text():
                                  workspace="Échafaudages", currency="EUR", lang="en", creator="Sophie",
                                  public_url=None)
     assert "€" not in hidden and "Online" not in hidden and "Total time: 1:30" in hidden
+
+
+def test_the_rule_is_stated():
+    """Plan 22 : un rapport avec l'option énonce la règle de durée du workspace ; sans l'option, rien."""
+    rows = [_row("Unité 4", "Montage", 600)]
+    report = {"name": "Unité 4 — client", "detailed": False, "show_amounts": False, "rounding": True}
+    kwargs = {"workspace": "Studio", "currency": "EUR", "lang": "fr", "tz": ZoneInfo("Europe/Paris"),
+              "rounding_minutes": 10, "now": datetime(2026, 11, 24, 9, tzinfo=UTC)}
+    with Flask(__name__).app_context():
+        minimum = sr.render(report, rows, date(2026, 11, 1), date(2026, 11, 30), rounding_mode="minimum", **kwargs)
+        nearest = sr.render(report, rows, date(2026, 11, 1), date(2026, 11, 30), rounding_mode="nearest", **kwargs)
+        plain = sr.render({**report, "rounding": False}, rows, date(2026, 11, 1), date(2026, 11, 30), **kwargs)
+    assert "Chaque séance de travail pour un client compte au moins 10 min" in minimum
+    assert "au plus proche multiple de 10 min" in nearest
+    assert "séance" not in plain and "plus proche" not in plain

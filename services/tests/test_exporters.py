@@ -90,3 +90,13 @@ def test_pdf_durations_like_the_web():
     assert ">4:35<" in page and ">2:30<" in page and ">2:05<" in page
     assert "4.59" not in page and "Durée (h)" not in page
     assert "compte en entier pour chacun" in page, "chaque client est facturé pour lui-même"
+
+
+def test_exports_state_the_rule():
+    """Plan 22 : la règle appliquée en tête du PDF et en deuxième ligne du fichier Excel."""
+    note = "Chaque séance de travail pour un client compte au moins 10 min, puis son temps réel."
+    with Flask(__name__).app_context():
+        assert note in pdf_html([_row("Yannick", "human")], date(2026, 11, 1), date(2026, 11, 30), note=note)
+    ws = load_workbook(io.BytesIO(build_xlsx([_row("Yannick", "human")], date(2026, 11, 1), date(2026, 11, 30),
+                                              note=note)))["Détail"]
+    assert ws["A2"].value == note and ws.cell(3, 1).value == "Utilisateur"

@@ -58,6 +58,7 @@ erDiagram
     text name
     date lock_entries_before
     smallint rounding_minutes
+    text rounding_mode "nearest | minimum (par séance)"
     smallint auto_stop_after_hours
     text time_for_others "admins | admins_and_team_managers"
     text task_creation "everyone | managers"
@@ -431,8 +432,19 @@ parce qu'il est compté pour un autre.
 
 | Où | Temps compté |
 |---|---|
-| Rapports, exports, rapports partagés | Durée réelle de chaque entrée, cumulée ; arrondie au pas du workspace si l'option du rapport le demande (pas dans les exports) |
-| Factures, « À facturer » (`billedSeconds`, `core/billing_time.dart`) | Durée réelle ; deux tâches menées en parallèle s'additionnent, mais deux sessions d'un même agent sur la même tâche de premier niveau ne comptent qu'une fois ; puis l'arrondi du workspace, entrée par entrée |
+| Rapports, exports, rapports partagés | Durée réelle de chaque entrée, cumulée ; règle de durée du workspace si l'option du rapport le demande, et alors énoncée dans le rapport |
+| Factures, « À facturer » (`billedSeconds`, `core/billing_time.dart`) | Durée réelle ; deux tâches menées en parallèle s'additionnent, mais deux sessions d'un même agent sur la même tâche de premier niveau ne comptent qu'une fois ; puis la règle de durée du workspace |
+
+La règle de durée (`workspaces.rounding_minutes`, `rounding_mode` ; `DurationRule` dans `core/billing_time.dart`,
+`services/billing_time.py` côté serveur) :
+
+- **Au plus proche** (`nearest`) : chaque entrée arrondie au plus proche multiple de N minutes ; une entrée très
+  courte peut compter 0.
+- **Minimum par séance** (`minimum`) : par personne et par client, les entrées facturables forment des séances ; une
+  entrée qui commence plus de N minutes après la fin des précédentes en ouvre une nouvelle. Une séance compte au
+  moins N minutes, puis son temps réel : 2 minutes en font 10, 12 minutes restent 12, et 2 minutes, une pause de 3,
+  puis 4 minutes en font 10 (N = 10). Le complément va à la première entrée de la séance. Le temps non facturable
+  garde sa durée. Un filtre par projet ne coupe pas une séance : elle se forme sur tout le client.
 
 ## Règles imposées par trigger
 

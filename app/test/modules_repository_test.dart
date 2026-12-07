@@ -1,3 +1,4 @@
+import 'package:clockifai/core/billing_time.dart' show DurationRule;
 import 'package:clockifai/core/tickets.dart';
 import 'package:clockifai/data/drift/database.dart';
 import 'package:clockifai/data/repositories/catalog_repository.dart';
@@ -110,11 +111,33 @@ void main() {
     final id = await modules.createInvoiceFromTime(
       workspaceId: ws, userId: me, clientId: client,
       from: DateTime.utc(2026, 9, 1), to: DateTime.utc(2026, 10, 1),
-      currency: 'EUR', taxPercent: 20, projectNames: {p: 'Montage'}, roundingMinutes: 15,
+      currency: 'EUR', taxPercent: 20, projectNames: {p: 'Montage'}, rule: const DurationRule(15),
     );
     final [item] = await modules.watchItems(id!).first;
     // 22 → 15, 38 → 45, 7 → 0 : 1 h, pas les 67 minutes brutes.
     expect((item.quantity, item.amountCents), (1.0, 6000));
+  });
+
+  test('facture : minimum de 10 min par séance de travail (plan 22)', () async {
+    final client = await catalog.createClient(ws, name: 'Gotrust');
+    final p = await catalog.createProject(ws, ProjectsCompanion.insert(workspaceId: ws, name: 'cvad', clientId: Value(client)));
+    // 2 min seules ; 2 min, pause de 3, puis 4 min ; 12 min d'un bloc : 10 + 10 + 12 = 32 min.
+    for (final (from, to) in [(0, 2), (30, 32), (35, 39), (60, 72)]) {
+      await entries.createManual(
+        workspaceId: ws,
+        userId: me,
+        draft: EntryDraft(projectId: p, hourlyRateCents: 6000, billable: true),
+        start: DateTime.utc(2026, 11, 24, 9).add(Duration(minutes: from)),
+        end: DateTime.utc(2026, 11, 24, 9).add(Duration(minutes: to)),
+      );
+    }
+    final id = await modules.createInvoiceFromTime(
+      workspaceId: ws, userId: me, clientId: client,
+      from: DateTime.utc(2026, 11, 1), to: DateTime.utc(2026, 12, 1),
+      currency: 'EUR', taxPercent: 20, projectNames: {p: 'cvad'}, rule: const DurationRule(10, minimum: true),
+    );
+    final [item] = await modules.watchItems(id!).first;
+    expect((item.quantity, item.amountCents), (0.53, 3180), reason: '32 min, pas les 20 minutes brutes');
   });
 
   test('facture : taux actuel pour une entrée sans taux, détail par tâche', () async {

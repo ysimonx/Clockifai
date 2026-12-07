@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.14] — 2026-12-07
+
 ### Ajouté
 
 - **Rapports : filtres « Sans projet » et « Sans client »** : les listes Client et Projet des rapports proposent

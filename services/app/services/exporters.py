@@ -31,6 +31,12 @@ def ai_cost(row: dict) -> float:
     return (row.get("ai_cost_micros") or 0) / 1e6
 
 
+def hm(seconds: int) -> str:
+    """4:35 — heures et minutes tronquées, comme `formatHm` de l'app : le PDF donne les mêmes durées que le web."""
+    s = max(int(seconds), 0)
+    return f"{s // 3600}:{s % 3600 // 60:02d}"
+
+
 def entry_amount(row: dict) -> float:
     """Montant facturable d'une ligne, en unités : durée × taux, 0 si non facturable ou sans taux."""
     if not row["billable"] or not row["hourly_rate_cents"]:
@@ -82,9 +88,9 @@ def build_xlsx(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) ->
     for cell in summary[1]:
         cell.font = Font(bold=True)
     agg = _by_project(rows)
-    for (project, client), (hours, amount, cost) in sorted(agg.items()):
-        summary.append([project, client, round(hours, 2), round(amount, 2), round(cost, 2)])
-    summary.append(["Total", "", round(sum(v[0] for v in agg.values()), 2), round(sum(v[1] for v in agg.values()), 2),
+    for (project, client), (seconds, amount, cost) in sorted(agg.items()):
+        summary.append([project, client, round(seconds / 3600, 2), round(amount, 2), round(cost, 2)])
+    summary.append(["Total", "", round(sum(v[0] for v in agg.values()) / 3600, 2), round(sum(v[1] for v in agg.values()), 2),
                     round(sum(v[2] for v in agg.values()), 2)])
     summary[summary.max_row][0].font = Font(bold=True)
     for col, width in enumerate([28, 22, 10, 12, 14], start=1):
@@ -96,11 +102,11 @@ def build_xlsx(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) ->
 
 
 def _by_project(rows: list[dict]) -> dict[tuple, list[float]]:
-    """Heures, montant et coût IA estimé par (projet, client)."""
-    agg: dict[tuple, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
+    """Secondes, montant et coût IA estimé par (projet, client)."""
+    agg: dict[tuple, list[float]] = defaultdict(lambda: [0, 0.0, 0.0])
     for r in rows:
         key = (r["project_name"] or "(sans projet)", r["client_name"] or "")
-        agg[key][0] += (r["duration_seconds"] or 0) / 3600
+        agg[key][0] += r["duration_seconds"] or 0
         agg[key][1] += entry_amount(r)
         agg[key][2] += ai_cost(r)
     return agg
@@ -125,13 +131,13 @@ _PDF_TEMPLATE = """
 <div class="sub">Du {{ start.strftime('%d/%m/%Y') }} au {{ end.strftime('%d/%m/%Y') }} — {{ rows|length }} entrée(s)</div>
 
 <table class="summary">
-  <tr><th>Projet</th><th>Client</th><th class="num">Heures</th><th class="num">Montant</th>
+  <tr><th>Projet</th><th>Client</th><th class="num">Durée</th><th class="num">Montant</th>
     {% if has_ai %}<th class="num">Coût IA estimé (USD)</th>{% endif %}</tr>
   {% for s in summary %}
-  <tr><td>{{ s.project }}</td><td>{{ s.client }}</td><td class="num">{{ '%.2f' % s.hours }}</td><td class="num">{{ '%.2f' % s.amount }}</td>
+  <tr><td>{{ s.project }}</td><td>{{ s.client }}</td><td class="num">{{ hm(s.seconds) }}</td><td class="num">{{ '%.2f' % s.amount }}</td>
     {% if has_ai %}<td class="num">{{ '%.2f' % s.ai_cost }}</td>{% endif %}</tr>
   {% endfor %}
-  <tr class="totals"><td>Total</td><td></td><td class="num">{{ '%.2f' % total_hours }}</td><td class="num">{{ '%.2f' % total_amount }}</td>
+  <tr class="totals"><td>Total</td><td></td><td class="num">{{ hm(total_seconds) }}</td><td class="num">{{ '%.2f' % total_amount }}</td>
     {% if has_ai %}<td class="num">{{ '%.2f' % total_ai_cost }}</td>{% endif %}</tr>
 </table>
 {% if has_ai %}<div class="sub">Coût IA : tokens des entrées d'agent Claude au tarif de l'API d'Anthropic, en dollars US (estimation).</div>{% endif %}
@@ -139,7 +145,7 @@ _PDF_TEMPLATE = """
 <table>
   <thead><tr>
     <th>Utilisateur</th><th>Type</th><th>Client</th><th>Projet</th><th>Tâche</th><th>Sous-tâche</th><th>Ticket</th><th>Description</th><th>Tags</th>
-    <th>Début</th><th>Fin</th><th class="num">Durée (h)</th><th>Fact.</th><th class="num">Montant</th>
+    <th>Début</th><th>Fin</th><th class="num">Durée</th><th>Fact.</th><th class="num">Montant</th>
   </tr></thead>
   <tbody>
   {% for r in rows %}
@@ -149,7 +155,7 @@ _PDF_TEMPLATE = """
     <td>{% if r.ticket_url %}<a href="{{ r.ticket_url }}">{{ r.ticket_key or 'lien' }}</a>{% else %}{{ r.ticket_key or '' }}{% endif %}</td>
     <td>{{ r.description }}</td><td>{{ r.tags }}</td>
     <td>{{ r.start_at.astimezone(tz).strftime('%d/%m %H:%M') }}</td><td>{{ r.end_at.astimezone(tz).strftime('%d/%m %H:%M') if r.end_at else '' }}</td>
-    <td class="num">{{ '%.2f' % ((r.duration_seconds or 0) / 3600) }}</td>
+    <td class="num">{{ hm(r.duration_seconds or 0) }}</td>
     <td>{{ 'oui' if r.billable else 'non' }}</td>
     <td class="num">{{ '%.2f' % r.amount }}</td>
   </tr>
@@ -160,17 +166,20 @@ _PDF_TEMPLATE = """
 """
 
 
-def build_pdf(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> bytes:
-    from weasyprint import HTML  # import tardif : lib lourde
-
+def pdf_html(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> str:
     for r in rows:
         r["amount"] = entry_amount(r)
     agg = _by_project(rows)
-    summary = [{"project": k[0], "client": k[1], "hours": v[0], "amount": v[1], "ai_cost": v[2]}
+    summary = [{"project": k[0], "client": k[1], "seconds": v[0], "amount": v[1], "ai_cost": v[2]}
                for k, v in sorted(agg.items())]
-    html = render_template_string(
-        _PDF_TEMPLATE, rows=rows, start=start, end=end, summary=summary, kind=member_kind_label, tz=tz,
-        total_hours=sum(v[0] for v in agg.values()), total_amount=sum(v[1] for v in agg.values()),
+    return render_template_string(
+        _PDF_TEMPLATE, rows=rows, start=start, end=end, summary=summary, kind=member_kind_label, tz=tz, hm=hm,
+        total_seconds=sum(v[0] for v in agg.values()), total_amount=sum(v[1] for v in agg.values()),
         total_ai_cost=sum(v[2] for v in agg.values()), has_ai=any(r.get("ai_tokens") for r in rows),
     )
-    return HTML(string=html).write_pdf()
+
+
+def build_pdf(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> bytes:
+    from weasyprint import HTML  # import tardif : lib lourde
+
+    return HTML(string=pdf_html(rows, start, end, tz=tz)).write_pdf()

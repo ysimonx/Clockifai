@@ -5,9 +5,10 @@ from __future__ import annotations
 import io
 from datetime import UTC, date, datetime
 
+from flask import Flask
 from openpyxl import load_workbook
 
-from app.services.exporters import build_xlsx, member_kind_label, ticket_of
+from app.services.exporters import build_xlsx, hm, member_kind_label, pdf_html, ticket_of
 
 
 def _row(name: str, kind: str | None) -> dict:
@@ -73,3 +74,18 @@ def test_xlsx_ai_usage_columns():
     summary = book["Résumé"]
     assert [c.value for c in summary[1]][-1] == "Coût IA estimé (USD)"
     assert summary.cell(summary.max_row, 5).value == 4.56
+
+
+def test_hm_like_the_app():
+    """formatHm de l'app : minutes tronquées, jamais d'heures décimales."""
+    assert [hm(s) for s in (0, 59, 3600, 16530, 36 * 3600 + 5 * 60, -5)] == ["0:00", "0:00", "1:00", "4:35", "36:05", "0:00"]
+
+
+def test_pdf_durations_like_the_web():
+    """4 h 35 min 30 s : « 4:35 » comme sur le web, plus « 4.59 » lu comme 5 h moins une minute."""
+    rows = [dict(_row("Yannick", "human"), duration_seconds=2 * 3600 + 30 * 60 + 30),
+            dict(_row("Yannick", "human"), duration_seconds=2 * 3600 + 5 * 60)]
+    with Flask(__name__).app_context():
+        page = pdf_html(rows, date(2026, 11, 1), date(2026, 11, 30))
+    assert ">4:35<" in page and ">2:30<" in page and ">2:05<" in page
+    assert "4.59" not in page and "Durée (h)" not in page

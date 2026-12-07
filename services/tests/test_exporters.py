@@ -89,3 +89,4 @@ def test_pdf_durations_like_the_web():
         page = pdf_html(rows, date(2026, 11, 1), date(2026, 11, 30))
     assert ">4:35<" in page and ">2:30<" in page and ">2:05<" in page
     assert "4.59" not in page and "Durée (h)" not in page
+    assert "compte en entier pour chacun" in page, "chaque client est facturé pour lui-même"

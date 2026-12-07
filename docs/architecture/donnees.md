@@ -422,6 +422,18 @@ l'approbation des feuilles (`canApproveTimesheetOf` = `manages`, jamais pour un 
 `canCreateTimeFor` (créer, donc `editableMembers` et la saisie pour autrui) les exclut toujours, et `managed` (qui
 fait le chef d'équipe) ne compte que des humains ; les agents visibles hors rôle de manager sont dans `agentsSeen`.
 
+## Temps facturé
+
+**Chaque client est facturé pour lui-même** (règle de Yannick, plans 19 et 22). Le temps passé en même temps pour
+deux clients, par une personne et ses sessions de Claude par exemple, compte en entier pour chacun : une heure
+menée en parallèle pour deux clients, c'est une heure facturée à chacun. Aucun calcul ne retire du temps à un client
+parce qu'il est compté pour un autre.
+
+| Où | Temps compté |
+|---|---|
+| Rapports, exports, rapports partagés | Durée réelle de chaque entrée, cumulée ; arrondie au pas du workspace si l'option du rapport le demande (pas dans les exports) |
+| Factures, « À facturer » (`billedSeconds`, `core/billing_time.dart`) | Durée réelle ; deux tâches menées en parallèle s'additionnent, mais deux sessions d'un même agent sur la même tâche de premier niveau ne comptent qu'une fois ; puis l'arrondi du workspace, entrée par entrée |
+
 ## Règles imposées par trigger
 
 Elles s'appliquent quel que soit le client. Les gardes ne contrôlent que les requêtes portant un JWT (`auth.uid()`

@@ -31,6 +31,13 @@ def ai_cost(row: dict) -> float:
     return (row.get("ai_cost_micros") or 0) / 1e6
 
 
+# Règle de facturation (docs/architecture/donnees.md, « Temps facturé ») : chaque client est facturé pour lui-même.
+PARALLEL_NOTE = {
+    "fr": "Le temps passé en même temps pour plusieurs clients compte en entier pour chacun.",
+    "en": "Time spent on several clients at the same time counts in full for each of them.",
+}
+
+
 def hm(seconds: int) -> str:
     """4:35 — heures et minutes tronquées, comme `formatHm` de l'app : le PDF donne les mêmes durées que le web."""
     s = max(int(seconds), 0)
@@ -141,6 +148,7 @@ _PDF_TEMPLATE = """
     {% if has_ai %}<td class="num">{{ '%.2f' % total_ai_cost }}</td>{% endif %}</tr>
 </table>
 {% if has_ai %}<div class="sub">Coût IA : tokens des entrées d'agent Claude au tarif de l'API d'Anthropic, en dollars US (estimation).</div>{% endif %}
+<div class="sub">{{ parallel_note }}</div>
 
 <table>
   <thead><tr>
@@ -174,6 +182,7 @@ def pdf_html(rows: list[dict], start: date, end: date, *, tz: tzinfo = UTC) -> s
                for k, v in sorted(agg.items())]
     return render_template_string(
         _PDF_TEMPLATE, rows=rows, start=start, end=end, summary=summary, kind=member_kind_label, tz=tz, hm=hm,
+        parallel_note=PARALLEL_NOTE["fr"],
         total_seconds=sum(v[0] for v in agg.values()), total_amount=sum(v[1] for v in agg.values()),
         total_ai_cost=sum(v[2] for v in agg.values()), has_ai=any(r.get("ai_tokens") for r in rows),
     )

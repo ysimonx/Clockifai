@@ -16,6 +16,10 @@ la date d'arrivée de chaque évolution.
   heures décimales (4.59, c'est-à-dire 4 h 35, qu'on lisait comme 5 heures moins une minute). Excel et CSV gardent
   les heures décimales, pour les calculs (7 décembre 2026).
 
+- **Chaque client est facturé pour lui-même**, et c'est désormais écrit : le PDF du rapport détaillé, les rapports
+  partagés et le guide rappellent que le temps passé en même temps pour plusieurs clients compte en entier pour
+  chacun (7 décembre 2026).
+
 ## [0.2.12] — 2026-11-05
 
 ### Modifié

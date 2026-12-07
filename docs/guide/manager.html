@@ -162,7 +162,8 @@
           <li><span class="ui">Exporter</span> en Excel (.xlsx) pour la paie : une ligne par entrée, avec la personne, le
             client, le projet, la tâche, les horaires et la durée. Existe aussi en CSV et en PDF. Le PDF donne les
             durées en heures et minutes (4:35), comme l’écran ; Excel et CSV en heures décimales (4,59 pour 4 h 35),
-            pour les calculs.</li>
+            pour les calculs. Le PDF, comme les rapports partagés, rappelle que le temps passé en même temps pour
+            plusieurs clients compte en entier pour chacun.</li>
           <li>Si l’entreprise a défini un <span class="ui">Arrondi des durées</span>, l’option « Arrondi … min »
             l’applique au rapport.</li>
           <li>Quand l’équipe compte des agents Claude (voir <a href="membre.html#claude-code">Le temps de Claude
@@ -257,6 +258,9 @@
           <span class="ui">À facturer</span>, le temps facturable pas encore facturé par client sur les douze derniers
           mois, avec son montant ; <span class="ui">Facturer</span> crée la facture du client (détaillée par tâche, TVA
           par défaut) et l’ouvre.</p>
+        <p class="tip"><strong>Chaque client est facturé pour lui-même.</strong> Le temps passé en même temps pour deux
+          clients, par vous et vos sessions de Claude par exemple, compte en entier pour chacun : une heure menée en
+          parallèle pour deux clients, c’est une heure sur la facture de chacun.</p>
         <ol class="steps">
           <li><span class="ui">Nouvelle facture</span> : choisissez le client, la période et la
             <span class="ui">TVA</span>, puis <span class="ui">Générer</span>. Les lignes sont créées à partir du temps

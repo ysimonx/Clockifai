@@ -4662,6 +4662,24 @@ abstract class AppLocalizations {
   /// **'Qui peut créer une tâche depuis le sélecteur de projet (chronomètre, saisie).'**
   String get taskCreationHelp;
 
+  /// No description provided for @taskKeyPrefix.
+  ///
+  /// In fr, this message translates to:
+  /// **'Préfixe des tâches'**
+  String get taskKeyPrefix;
+
+  /// No description provided for @taskKeyPrefixHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chaque tâche reçoit une clé, comme {example}, à citer dans un message de commit ou à donner à Claude pour reprendre la tâche.'**
+  String taskKeyPrefixHelp(String example);
+
+  /// No description provided for @taskKeyPrefixInvalid.
+  ///
+  /// In fr, this message translates to:
+  /// **'De 2 à 10 lettres ou chiffres, en commençant par une lettre.'**
+  String get taskKeyPrefixInvalid;
+
   /// No description provided for @taskCreationManagers.
   ///
   /// In fr, this message translates to:

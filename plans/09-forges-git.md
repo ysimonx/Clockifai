@@ -8,7 +8,9 @@
 > décrire ce temps.
 >
 > Prérequis : lot 1 du plan 10 (`10-suivi-claude-code.md` : `code_repositories`, `code_commits`) et lot 0 du
-> plan 04 (`04-tickets.md` : numéro de tâche `CLK-42`).
+> plan 04 (`04-tickets.md` : numéro de tâche `CLK-42`, fait le 7 décembre 2026 par le plan 23). La fiche de tâche
+> et la route `GET /api/tasks/<id>/code` (commits vus en local) arrivent avec le plan 23 (`23-fiche-de-tache.md`) ;
+> ce plan y ajoutera branches et demandes de fusion.
 
 ## 1. Constat
 

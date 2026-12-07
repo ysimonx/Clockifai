@@ -1757,6 +1757,16 @@
   "taskCreation": "Création de tâches",
   "taskCreationEveryone": "Tout le monde",
   "taskCreationHelp": "Qui peut créer une tâche depuis le sélecteur de projet (chronomètre, saisie).",
+  "taskKeyPrefix": "Préfixe des tâches",
+  "taskKeyPrefixHelp": "Chaque tâche reçoit une clé, comme {example}, à citer dans un message de commit ou à donner à Claude pour reprendre la tâche.",
+  "@taskKeyPrefixHelp": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "taskKeyPrefixInvalid": "De 2 à 10 lettres ou chiffres, en commençant par une lettre.",
   "taskCreationManagers": "Managers et administrateurs",
   "tax": "TVA",
   "taxPercent": "TVA",

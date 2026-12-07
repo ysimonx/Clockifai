@@ -10,6 +10,12 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Clé de tâche « CLK-42 »** : chaque tâche reçoit un numéro, affiché devant son nom dans Projets, à citer dans un
+  message de commit. Le préfixe se règle dans Paramètres › Réglages du workspace › Préfixe des tâches (7 décembre
+  2026).
+
 ## [0.2.14] — 2026-12-07
 
 ### Ajouté

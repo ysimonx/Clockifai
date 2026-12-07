@@ -1363,6 +1363,16 @@
   "taskCreation": "Task creation",
   "taskCreationEveryone": "Everyone",
   "taskCreationHelp": "Who can create a task from the project picker (timer, entries).",
+  "taskKeyPrefix": "Task prefix",
+  "taskKeyPrefixHelp": "Each task gets a key, such as {example}, to quote in a commit message or to give Claude to pick the task up again.",
+  "@taskKeyPrefixHelp": {
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "taskKeyPrefixInvalid": "2 to 10 letters or digits, starting with a letter.",
   "taskCreationManagers": "Managers and admins",
   "tax": "Tax",
   "taxPercent": "Tax",

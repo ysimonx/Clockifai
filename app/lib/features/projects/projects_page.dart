@@ -7,6 +7,7 @@ import '../../core/di.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/session.dart';
+import '../../core/task_keys.dart';
 import '../../core/theme.dart';
 import '../../core/tickets.dart';
 import '../../core/widgets/common.dart';
@@ -142,7 +143,14 @@ class _ProjectTile extends StatelessWidget {
               sub ? Icons.subdirectory_arrow_right : (t.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked),
               size: 18,
               color: sub ? theme.colorScheme.outline : null),
-          title: Text(title ?? t.name, style: t.status == 'done' ? TextStyle(decoration: TextDecoration.lineThrough, color: theme.colorScheme.outline) : null),
+          title: Text.rich(
+              TextSpan(children: [
+                // Clé « CLK-42 » (plans/04-tickets.md, lot 0), dès que le serveur a numéroté la tâche.
+                if (taskKey(t, session.workspace) case final key?)
+                  TextSpan(text: '$key  ', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+                TextSpan(text: title ?? t.name),
+              ]),
+              style: t.status == 'done' ? TextStyle(decoration: TextDecoration.lineThrough, color: theme.colorScheme.outline) : null),
           subtitle: t.estimateSeconds == null || t.estimateSeconds! <= 0
               ? null
               : Text(l.estimateUsed(hours(taskUsed(t)), hours(t.estimateSeconds!)),

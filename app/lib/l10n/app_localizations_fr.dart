@@ -2828,6 +2828,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Qui peut créer une tâche depuis le sélecteur de projet (chronomètre, saisie).';
 
   @override
+  String get taskKeyPrefix => 'Préfixe des tâches';
+
+  @override
+  String taskKeyPrefixHelp(String example) {
+    return 'Chaque tâche reçoit une clé, comme $example, à citer dans un message de commit ou à donner à Claude pour reprendre la tâche.';
+  }
+
+  @override
+  String get taskKeyPrefixInvalid =>
+      'De 2 à 10 lettres ou chiffres, en commençant par une lettre.';
+
+  @override
   String get taskCreationManagers => 'Managers et administrateurs';
 
   @override

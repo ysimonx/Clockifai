@@ -65,6 +65,7 @@ erDiagram
     smallint max_running_timers "1 ; 0 = illimité"
     text agent_billing "like_humans | never"
     text presence_rounding "NULL ou actual | planning"
+    text task_key_prefix "CLK : clés de tâche CLK-42 (0032)"
     uuid created_by
   }
   workspace_members {
@@ -102,6 +103,7 @@ erDiagram
     uuid id PK
     uuid project_id FK
     uuid parent_id FK "sous-tâche (0021) : un niveau"
+    int number "clé CLK-42 : posé par le serveur, immuable (0032)"
     text name
     text status "active | done ; Claude : done après 7 jours sans temps (plan 20)"
     int estimate_seconds
@@ -333,6 +335,7 @@ lit comme l'entrée (`user_id = auth.uid() or manages(workspace_id, user_id)`) e
 |---|---|---|---|
 | `clockifai_private` | `member_pins` | PIN kiosque haché (bcrypt) par `(workspace_id, user_id)` | RPC `set_kiosk_pin` / `has_kiosk_pin` (security definer) et Flask ; ni PostgREST, ni réplication |
 | `clockifai_private` | `invoice_counters` | dernier numéro de facture par `(workspace_id, year)` | trigger `invoices_before_write` |
+| `clockifai_private` | `task_counters` | dernier numéro de tâche par workspace (clé `CLK-42`) | trigger `tasks_number` |
 | `clockifai_private` | `api_tokens` | jetons personnels `clk_…` hachés (SHA-256), un par poste, pour un utilisateur et un workspace | Flask |
 | `clockifai_private` | `device_links` | liens de connexion d'un poste, supprimés au retrait du jeton ou à expiration : empreintes SHA-256 de `code` et `poll`, machine, et une fois validé utilisateur, workspace et nom | Flask (`/api/claude/link`) |
 | `clockifai_private` | `activity_events` | événements bruts des hooks Claude Code et de l'extension VSCode, sans contenu de prompt ni de fichier ; purgés après 30 jours | Flask |
@@ -463,6 +466,7 @@ non nul) : Flask, connecté en rôle `postgres`, et les triggers internes qui po
 | `workspace_members` | `workspace_members_agent_stop` (0023) | un agent désactivé ou retiré : son entrée en cours s'arrête à sa dernière activité (`agent_entries.last_activity_at`), avec `bypass_guard` |
 | `activity_rules` | `activity_rules_guard` | avec un JWT, seul `deleted_at` change |
 | `tasks` | `tasks_guard` (0022) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) |
+| `tasks` | `tasks_number` (0032) | numéro de la clé `<task_key_prefix>-<n>`, continu par workspace (`clockifai_private.task_counters`) ; une valeur envoyée par un client est ignorée, un upsert rejoué garde son numéro, et le numéro ne change plus ensuite, pour personne |
 | `tasks` | `tasks_parent_guard` (0022), `tasks_cascade_children` (0021) | sous-tâche : parent du même projet, sans parent lui-même, et une tâche qui a des sous-tâches n'en devient pas une ; créée sous une tâche déjà supprimée (hors ligne), elle est supprimée avec elle ; supprimer ou restaurer une tâche emporte ses sous-tâches, la déplacer d'un projet aussi |
 | `timesheet_submissions` | `timesheet_submissions_guard` | une feuille commence `submitted` ; période et propriétaire immuables ; sans `manages()`, seulement `submitted` / `withdrawn` et pas de retour sur une feuille approuvée ; `decided_by` / `decided_at` posés |
 | `reminders` | `reminders_guard` (0022) | auteur posé depuis le JWT ; personne, semaine et auteur immuables ; la personne relancée ne change que `seen_at`. RLS : relancer ceux qu'on encadre (`manages()`), jamais soi ; lire les siennes et celles de son équipe ; marquer vue la sienne |

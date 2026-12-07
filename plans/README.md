@@ -31,7 +31,7 @@ livrés : on les cite par leur nom de fichier.
 | [01-plan-clockifai.md](01-plan-clockifai.md) | Le clone de Clockify : architecture, données, sync, app, déploiement | fait | — |
 | [02-integration-fidwork.md](02-integration-fidwork.md) | Temps des échafaudeurs et calorifugeurs saisi depuis Fidwork | en attente | — |
 | [03-saisie-pour-autrui.md](03-saisie-pour-autrui.md) | Chefs d'équipe : groupes, périmètre, saisie pour autrui, pointage d'équipe | fait | — |
-| [04-tickets.md](04-tickets.md) | Tâches comme tickets ; lot 0 : numéro de tâche `CLK-42` | validé (lot 0), envisagé (reste) | — |
+| [04-tickets.md](04-tickets.md) | Tâches comme tickets ; lot 0 : numéro de tâche `CLK-42` (fait, plan 23) | en cours (lot 0 fait), envisagé (reste) | — |
 | [05-chronometres-paralleles.md](05-chronometres-paralleles.md) | Plusieurs chronomètres en même temps, limite par workspace | fait | — |
 | [05-hebergement-maison.md](05-hebergement-maison.md) | Production à la maison, `clockifai.kysoe.com` | fait | — |
 | [06-macos-barre-de-menus.md](06-macos-barre-de-menus.md) | Version macOS et icône de la barre de menus | fait | — |
@@ -51,3 +51,4 @@ livrés : on les cite par leur nom de fichier.
 | [20-cloture-des-taches.md](20-cloture-des-taches.md) | Tâches de Claude terminées après 7 jours sans temps, rouvertes à la reprise ; tâches terminées repliées dans Projets et clients | fait | 10, 16 |
 | [21-installation-simple-du-plugin.md](21-installation-simple-du-plugin.md) | Plugin Claude Code : une commande ou un bouton, connexion par lien, sans jeton à copier | fait | 10 |
 | [22-minimum-facture.md](22-minimum-facture.md) | Minimum facturé par séance de travail (2 min → 10, 12 min → 12, une pause de plus de N min coupe), client par client | fait | 19 |
+| [23-fiche-de-tache.md](23-fiche-de-tache.md) | Fiche de tâche, ticketing interne sans Jira ni Linear : numéro `CLK-42`, description, étape, commits et plans de Claude | en cours | 04, 10, 19 |

@@ -72,6 +72,8 @@ class Workspaces extends Table {
   TextColumn get agentBilling => text().nullable()();
   /// Présence chantier : null ou 'actual' (heures détectées), 'planning' (calées sur la journée type ; plan 13, lot 13).
   TextColumn get presenceRounding => text().nullable()();
+  /// Préfixe des clés de tâche « CLK-42 » (plans/04-tickets.md, lot 0 ; nullable côté client : rempli par la sync).
+  TextColumn get taskKeyPrefix => text().nullable()();
   TextColumn get createdBy => text().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
   DateTimeColumn get updatedAt => dateTime().nullable()();
@@ -166,6 +168,9 @@ class Tasks extends Table {
   /// Ticket du client (plans/19-tickets-clients.md) : son URL et sa clé (« ENG-123 »), qui retrouve la tâche.
   TextColumn get ticketUrl => text().nullable()();
   TextColumn get ticketKey => text().nullable()();
+  /// Numéro de la clé « CLK-42 », posé par le serveur (plans/04-tickets.md, lot 0) : nul tant que la tâche créée
+  /// hors ligne n'est pas envoyée. Jamais écrit par l'app.
+  IntColumn get number => integer().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

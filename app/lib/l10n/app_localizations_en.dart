@@ -2804,6 +2804,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Who can create a task from the project picker (timer, entries).';
 
   @override
+  String get taskKeyPrefix => 'Task prefix';
+
+  @override
+  String taskKeyPrefixHelp(String example) {
+    return 'Each task gets a key, such as $example, to quote in a commit message or to give Claude to pick the task up again.';
+  }
+
+  @override
+  String get taskKeyPrefixInvalid =>
+      '2 to 10 letters or digits, starting with a letter.';
+
+  @override
   String get taskCreationManagers => 'Managers and admins';
 
   @override

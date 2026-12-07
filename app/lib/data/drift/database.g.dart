@@ -1077,6 +1077,17 @@ class $WorkspacesTable extends Workspaces
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _taskKeyPrefixMeta = const VerificationMeta(
+    'taskKeyPrefix',
+  );
+  @override
+  late final GeneratedColumn<String> taskKeyPrefix = GeneratedColumn<String>(
+    'task_key_prefix',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdByMeta = const VerificationMeta(
     'createdBy',
   );
@@ -1145,6 +1156,7 @@ class $WorkspacesTable extends Workspaces
     maxRunningTimers,
     agentBilling,
     presenceRounding,
+    taskKeyPrefix,
     createdBy,
     createdAt,
     updatedAt,
@@ -1335,6 +1347,15 @@ class $WorkspacesTable extends Workspaces
         ),
       );
     }
+    if (data.containsKey('task_key_prefix')) {
+      context.handle(
+        _taskKeyPrefixMeta,
+        taskKeyPrefix.isAcceptableOrUnknown(
+          data['task_key_prefix']!,
+          _taskKeyPrefixMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_by')) {
       context.handle(
         _createdByMeta,
@@ -1452,6 +1473,10 @@ class $WorkspacesTable extends Workspaces
         DriftSqlType.string,
         data['${effectivePrefix}presence_rounding'],
       ),
+      taskKeyPrefix: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_key_prefix'],
+      ),
       createdBy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}created_by'],
@@ -1511,6 +1536,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
 
   /// Présence chantier : null ou 'actual' (heures détectées), 'planning' (calées sur la journée type ; plan 13, lot 13).
   final String? presenceRounding;
+
+  /// Préfixe des clés de tâche « CLK-42 » (plans/04-tickets.md, lot 0 ; nullable côté client : rempli par la sync).
+  final String? taskKeyPrefix;
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -1537,6 +1565,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     this.maxRunningTimers,
     this.agentBilling,
     this.presenceRounding,
+    this.taskKeyPrefix,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
@@ -1583,6 +1612,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     }
     if (!nullToAbsent || presenceRounding != null) {
       map['presence_rounding'] = Variable<String>(presenceRounding);
+    }
+    if (!nullToAbsent || taskKeyPrefix != null) {
+      map['task_key_prefix'] = Variable<String>(taskKeyPrefix);
     }
     if (!nullToAbsent || createdBy != null) {
       map['created_by'] = Variable<String>(createdBy);
@@ -1640,6 +1672,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       presenceRounding: presenceRounding == null && nullToAbsent
           ? const Value.absent()
           : Value(presenceRounding),
+      taskKeyPrefix: taskKeyPrefix == null && nullToAbsent
+          ? const Value.absent()
+          : Value(taskKeyPrefix),
       createdBy: createdBy == null && nullToAbsent
           ? const Value.absent()
           : Value(createdBy),
@@ -1684,6 +1719,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       maxRunningTimers: serializer.fromJson<int?>(json['maxRunningTimers']),
       agentBilling: serializer.fromJson<String?>(json['agentBilling']),
       presenceRounding: serializer.fromJson<String?>(json['presenceRounding']),
+      taskKeyPrefix: serializer.fromJson<String?>(json['taskKeyPrefix']),
       createdBy: serializer.fromJson<String?>(json['createdBy']),
       createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
@@ -1715,6 +1751,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       'maxRunningTimers': serializer.toJson<int?>(maxRunningTimers),
       'agentBilling': serializer.toJson<String?>(agentBilling),
       'presenceRounding': serializer.toJson<String?>(presenceRounding),
+      'taskKeyPrefix': serializer.toJson<String?>(taskKeyPrefix),
       'createdBy': serializer.toJson<String?>(createdBy),
       'createdAt': serializer.toJson<DateTime?>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
@@ -1744,6 +1781,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     Value<int?> maxRunningTimers = const Value.absent(),
     Value<String?> agentBilling = const Value.absent(),
     Value<String?> presenceRounding = const Value.absent(),
+    Value<String?> taskKeyPrefix = const Value.absent(),
     Value<String?> createdBy = const Value.absent(),
     Value<DateTime?> createdAt = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
@@ -1780,6 +1818,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     presenceRounding: presenceRounding.present
         ? presenceRounding.value
         : this.presenceRounding,
+    taskKeyPrefix: taskKeyPrefix.present
+        ? taskKeyPrefix.value
+        : this.taskKeyPrefix,
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
@@ -1842,6 +1883,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       presenceRounding: data.presenceRounding.present
           ? data.presenceRounding.value
           : this.presenceRounding,
+      taskKeyPrefix: data.taskKeyPrefix.present
+          ? data.taskKeyPrefix.value
+          : this.taskKeyPrefix,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1873,6 +1917,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
           ..write('maxRunningTimers: $maxRunningTimers, ')
           ..write('agentBilling: $agentBilling, ')
           ..write('presenceRounding: $presenceRounding, ')
+          ..write('taskKeyPrefix: $taskKeyPrefix, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1904,6 +1949,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     maxRunningTimers,
     agentBilling,
     presenceRounding,
+    taskKeyPrefix,
     createdBy,
     createdAt,
     updatedAt,
@@ -1934,6 +1980,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
           other.maxRunningTimers == this.maxRunningTimers &&
           other.agentBilling == this.agentBilling &&
           other.presenceRounding == this.presenceRounding &&
+          other.taskKeyPrefix == this.taskKeyPrefix &&
           other.createdBy == this.createdBy &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -1962,6 +2009,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
   final Value<int?> maxRunningTimers;
   final Value<String?> agentBilling;
   final Value<String?> presenceRounding;
+  final Value<String?> taskKeyPrefix;
   final Value<String?> createdBy;
   final Value<DateTime?> createdAt;
   final Value<DateTime?> updatedAt;
@@ -1989,6 +2037,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     this.maxRunningTimers = const Value.absent(),
     this.agentBilling = const Value.absent(),
     this.presenceRounding = const Value.absent(),
+    this.taskKeyPrefix = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2017,6 +2066,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     this.maxRunningTimers = const Value.absent(),
     this.agentBilling = const Value.absent(),
     this.presenceRounding = const Value.absent(),
+    this.taskKeyPrefix = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2045,6 +2095,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     Expression<int>? maxRunningTimers,
     Expression<String>? agentBilling,
     Expression<String>? presenceRounding,
+    Expression<String>? taskKeyPrefix,
     Expression<String>? createdBy,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2074,6 +2125,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
       if (maxRunningTimers != null) 'max_running_timers': maxRunningTimers,
       if (agentBilling != null) 'agent_billing': agentBilling,
       if (presenceRounding != null) 'presence_rounding': presenceRounding,
+      if (taskKeyPrefix != null) 'task_key_prefix': taskKeyPrefix,
       if (createdBy != null) 'created_by': createdBy,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2104,6 +2156,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     Value<int?>? maxRunningTimers,
     Value<String?>? agentBilling,
     Value<String?>? presenceRounding,
+    Value<String?>? taskKeyPrefix,
     Value<String?>? createdBy,
     Value<DateTime?>? createdAt,
     Value<DateTime?>? updatedAt,
@@ -2132,6 +2185,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
       maxRunningTimers: maxRunningTimers ?? this.maxRunningTimers,
       agentBilling: agentBilling ?? this.agentBilling,
       presenceRounding: presenceRounding ?? this.presenceRounding,
+      taskKeyPrefix: taskKeyPrefix ?? this.taskKeyPrefix,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2206,6 +2260,9 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     if (presenceRounding.present) {
       map['presence_rounding'] = Variable<String>(presenceRounding.value);
     }
+    if (taskKeyPrefix.present) {
+      map['task_key_prefix'] = Variable<String>(taskKeyPrefix.value);
+    }
     if (createdBy.present) {
       map['created_by'] = Variable<String>(createdBy.value);
     }
@@ -2248,6 +2305,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
           ..write('maxRunningTimers: $maxRunningTimers, ')
           ..write('agentBilling: $agentBilling, ')
           ..write('presenceRounding: $presenceRounding, ')
+          ..write('taskKeyPrefix: $taskKeyPrefix, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -5051,6 +5109,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<int> number = GeneratedColumn<int>(
+    'number',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -5096,6 +5163,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     status,
     ticketUrl,
     ticketKey,
+    number,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5175,6 +5243,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         ticketKey.isAcceptableOrUnknown(data['ticket_key']!, _ticketKeyMeta),
       );
     }
+    if (data.containsKey('number')) {
+      context.handle(
+        _numberMeta,
+        number.isAcceptableOrUnknown(data['number']!, _numberMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -5238,6 +5312,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.string,
         data['${effectivePrefix}ticket_key'],
       ),
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}number'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5273,6 +5351,10 @@ class Task extends DataClass implements Insertable<Task> {
   /// Ticket du client (plans/19-tickets-clients.md) : son URL et sa clé (« ENG-123 »), qui retrouve la tâche.
   final String? ticketUrl;
   final String? ticketKey;
+
+  /// Numéro de la clé « CLK-42 », posé par le serveur (plans/04-tickets.md, lot 0) : nul tant que la tâche créée
+  /// hors ligne n'est pas envoyée. Jamais écrit par l'app.
+  final int? number;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? deletedAt;
@@ -5286,6 +5368,7 @@ class Task extends DataClass implements Insertable<Task> {
     required this.status,
     this.ticketUrl,
     this.ticketKey,
+    this.number,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
@@ -5309,6 +5392,9 @@ class Task extends DataClass implements Insertable<Task> {
     }
     if (!nullToAbsent || ticketKey != null) {
       map['ticket_key'] = Variable<String>(ticketKey);
+    }
+    if (!nullToAbsent || number != null) {
+      map['number'] = Variable<int>(number);
     }
     if (!nullToAbsent || createdAt != null) {
       map['created_at'] = Variable<DateTime>(createdAt);
@@ -5341,6 +5427,9 @@ class Task extends DataClass implements Insertable<Task> {
       ticketKey: ticketKey == null && nullToAbsent
           ? const Value.absent()
           : Value(ticketKey),
+      number: number == null && nullToAbsent
+          ? const Value.absent()
+          : Value(number),
       createdAt: createdAt == null && nullToAbsent
           ? const Value.absent()
           : Value(createdAt),
@@ -5368,6 +5457,7 @@ class Task extends DataClass implements Insertable<Task> {
       status: serializer.fromJson<String>(json['status']),
       ticketUrl: serializer.fromJson<String?>(json['ticketUrl']),
       ticketKey: serializer.fromJson<String?>(json['ticketKey']),
+      number: serializer.fromJson<int?>(json['number']),
       createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -5386,6 +5476,7 @@ class Task extends DataClass implements Insertable<Task> {
       'status': serializer.toJson<String>(status),
       'ticketUrl': serializer.toJson<String?>(ticketUrl),
       'ticketKey': serializer.toJson<String?>(ticketKey),
+      'number': serializer.toJson<int?>(number),
       'createdAt': serializer.toJson<DateTime?>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -5402,6 +5493,7 @@ class Task extends DataClass implements Insertable<Task> {
     String? status,
     Value<String?> ticketUrl = const Value.absent(),
     Value<String?> ticketKey = const Value.absent(),
+    Value<int?> number = const Value.absent(),
     Value<DateTime?> createdAt = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -5417,6 +5509,7 @@ class Task extends DataClass implements Insertable<Task> {
     status: status ?? this.status,
     ticketUrl: ticketUrl.present ? ticketUrl.value : this.ticketUrl,
     ticketKey: ticketKey.present ? ticketKey.value : this.ticketKey,
+    number: number.present ? number.value : this.number,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -5436,6 +5529,7 @@ class Task extends DataClass implements Insertable<Task> {
       status: data.status.present ? data.status.value : this.status,
       ticketUrl: data.ticketUrl.present ? data.ticketUrl.value : this.ticketUrl,
       ticketKey: data.ticketKey.present ? data.ticketKey.value : this.ticketKey,
+      number: data.number.present ? data.number.value : this.number,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -5454,6 +5548,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('status: $status, ')
           ..write('ticketUrl: $ticketUrl, ')
           ..write('ticketKey: $ticketKey, ')
+          ..write('number: $number, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -5472,6 +5567,7 @@ class Task extends DataClass implements Insertable<Task> {
     status,
     ticketUrl,
     ticketKey,
+    number,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5489,6 +5585,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.status == this.status &&
           other.ticketUrl == this.ticketUrl &&
           other.ticketKey == this.ticketKey &&
+          other.number == this.number &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -5504,6 +5601,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String> status;
   final Value<String?> ticketUrl;
   final Value<String?> ticketKey;
+  final Value<int?> number;
   final Value<DateTime?> createdAt;
   final Value<DateTime?> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -5518,6 +5616,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.status = const Value.absent(),
     this.ticketUrl = const Value.absent(),
     this.ticketKey = const Value.absent(),
+    this.number = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5533,6 +5632,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.status = const Value.absent(),
     this.ticketUrl = const Value.absent(),
     this.ticketKey = const Value.absent(),
+    this.number = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5550,6 +5650,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? status,
     Expression<String>? ticketUrl,
     Expression<String>? ticketKey,
+    Expression<int>? number,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -5565,6 +5666,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (status != null) 'status': status,
       if (ticketUrl != null) 'ticket_url': ticketUrl,
       if (ticketKey != null) 'ticket_key': ticketKey,
+      if (number != null) 'number': number,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -5582,6 +5684,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String>? status,
     Value<String?>? ticketUrl,
     Value<String?>? ticketKey,
+    Value<int?>? number,
     Value<DateTime?>? createdAt,
     Value<DateTime?>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -5597,6 +5700,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       status: status ?? this.status,
       ticketUrl: ticketUrl ?? this.ticketUrl,
       ticketKey: ticketKey ?? this.ticketKey,
+      number: number ?? this.number,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -5634,6 +5738,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (ticketKey.present) {
       map['ticket_key'] = Variable<String>(ticketKey.value);
     }
+    if (number.present) {
+      map['number'] = Variable<int>(number.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5661,6 +5768,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('status: $status, ')
           ..write('ticketUrl: $ticketUrl, ')
           ..write('ticketKey: $ticketKey, ')
+          ..write('number: $number, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -17943,6 +18051,7 @@ typedef $$WorkspacesTableCreateCompanionBuilder = WorkspacesCompanion Function({
   Value<int?> maxRunningTimers,
   Value<String?> agentBilling,
   Value<String?> presenceRounding,
+  Value<String?> taskKeyPrefix,
   Value<String?> createdBy,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
@@ -17971,6 +18080,7 @@ typedef $$WorkspacesTableUpdateCompanionBuilder = WorkspacesCompanion Function({
   Value<int?> maxRunningTimers,
   Value<String?> agentBilling,
   Value<String?> presenceRounding,
+  Value<String?> taskKeyPrefix,
   Value<String?> createdBy,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
@@ -18089,6 +18199,11 @@ class $$WorkspacesTableFilterComposer
 
   ColumnFilters<String> get presenceRounding => $composableBuilder(
     column: $table.presenceRounding,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskKeyPrefix => $composableBuilder(
+    column: $table.taskKeyPrefix,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18227,6 +18342,11 @@ class $$WorkspacesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get taskKeyPrefix => $composableBuilder(
+    column: $table.taskKeyPrefix,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get createdBy => $composableBuilder(
     column: $table.createdBy,
     builder: (column) => ColumnOrderings(column),
@@ -18354,6 +18474,11 @@ class $$WorkspacesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get taskKeyPrefix => $composableBuilder(
+    column: $table.taskKeyPrefix,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get createdBy =>
       $composableBuilder(column: $table.createdBy, builder: (column) => column);
 
@@ -18419,6 +18544,7 @@ class $$WorkspacesTableTableManager
                 Value<int?> maxRunningTimers = const Value.absent(),
                 Value<String?> agentBilling = const Value.absent(),
                 Value<String?> presenceRounding = const Value.absent(),
+                Value<String?> taskKeyPrefix = const Value.absent(),
                 Value<String?> createdBy = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -18446,6 +18572,7 @@ class $$WorkspacesTableTableManager
                 maxRunningTimers: maxRunningTimers,
                 agentBilling: agentBilling,
                 presenceRounding: presenceRounding,
+                taskKeyPrefix: taskKeyPrefix,
                 createdBy: createdBy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -18475,6 +18602,7 @@ class $$WorkspacesTableTableManager
                 Value<int?> maxRunningTimers = const Value.absent(),
                 Value<String?> agentBilling = const Value.absent(),
                 Value<String?> presenceRounding = const Value.absent(),
+                Value<String?> taskKeyPrefix = const Value.absent(),
                 Value<String?> createdBy = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -18502,6 +18630,7 @@ class $$WorkspacesTableTableManager
                 maxRunningTimers: maxRunningTimers,
                 agentBilling: agentBilling,
                 presenceRounding: presenceRounding,
+                taskKeyPrefix: taskKeyPrefix,
                 createdBy: createdBy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -19790,6 +19919,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String> status,
   Value<String?> ticketUrl,
   Value<String?> ticketKey,
+  Value<int?> number,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
   Value<DateTime?> deletedAt,
@@ -19805,6 +19935,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String> status,
   Value<String?> ticketUrl,
   Value<String?> ticketKey,
+  Value<int?> number,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
   Value<DateTime?> deletedAt,
@@ -19861,6 +19992,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get ticketKey => $composableBuilder(
     column: $table.ticketKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get number => $composableBuilder(
+    column: $table.number,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -19934,6 +20070,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -19990,6 +20131,9 @@ class $$TasksTableAnnotationComposer
   GeneratedColumn<String> get ticketKey =>
       $composableBuilder(column: $table.ticketKey, builder: (column) => column);
 
+  GeneratedColumn<int> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -20037,6 +20181,7 @@ class $$TasksTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String?> ticketUrl = const Value.absent(),
                 Value<String?> ticketKey = const Value.absent(),
+                Value<int?> number = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20051,6 +20196,7 @@ class $$TasksTableTableManager
                 status: status,
                 ticketUrl: ticketUrl,
                 ticketKey: ticketKey,
+                number: number,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20067,6 +20213,7 @@ class $$TasksTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String?> ticketUrl = const Value.absent(),
                 Value<String?> ticketKey = const Value.absent(),
+                Value<int?> number = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20081,6 +20228,7 @@ class $$TasksTableTableManager
                 status: status,
                 ticketUrl: ticketUrl,
                 ticketKey: ticketKey,
+                number: number,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

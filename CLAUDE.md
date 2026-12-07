@@ -80,6 +80,9 @@ publiés et raccorde `clockifai-web` au reverse proxy commun `~/edge` (modèle `
 - Les écritures client passent par **upsert** : la politique SELECT doit accepter la nouvelle ligne (cf. migration 0005).
 - Règles métier critiques côté serveur (triggers), pas seulement dans l'app : verrouillage des entrées, limite de chronomètres simultanés (`workspaces.max_running_timers`, trigger 0011, « le plus récent gagne » ; un seul par tâche, contrôlé côté app : `sameTimerTarget`), garde des rôles, approbations, absences, numérotation et totaux de facture, taux des entrées hors managers (`time_entries_rate`, 0023).
 - **Facturation : chaque client est facturé pour lui-même** (Yannick, 7 décembre 2026). Une heure menée en même temps pour deux clients (par une personne et ses sessions de Claude, par exemple) compte une heure pour chacun : aucun calcul ne retire du temps à un client parce qu'il est compté pour un autre. Seul dédoublonnage : deux sessions d'un même agent sur la même tâche de premier niveau (`billedSeconds`, plan 19, lot 4). Arrondi au plus proche ou minimum par séance (plan 22) se calculent par personne **et par client** (`docs/architecture/donnees.md`, « Temps facturé ») : `DurationRule` (`core/billing_time.dart`) et `services/billing_time.py`, à garder alignés (mêmes cas de test).
+- Clé de tâche `CLK-42` (0032, plans 04 et 23) : `tasks.number` posé par le trigger `tasks_number` (compteur
+  `clockifai_private.task_counters`), jamais écrit par l'app ; préfixe `workspaces.task_key_prefix`. Analyseurs
+  `services/app/services/task_keys.py` et `app/lib/core/task_keys.dart`, à garder alignés (mêmes cas de test).
 - Un trigger qui doit modifier des entrées sans passer la garde pose `set_config('clockifai.bypass_guard', 'on', true)` (voir `timesheet_submissions_apply`).
 - Données sensibles (hash de PIN, compteurs) dans le schéma `clockifai_private` : hors API, hors réplication.
 

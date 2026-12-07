@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, UserAttributes;
 
+import '../../core/billing_time.dart' show DurationRule;
 import '../../core/di.dart';
 import '../../core/display_prefs.dart';
 import '../../core/format.dart' show parseDecimal;
@@ -517,6 +518,21 @@ class _WorkspaceSettingsState extends State<_WorkspaceSettings> {
           onChanged: !e ? null : (v) => _update(WorkspacesCompanion(roundingMinutes: Value(v!))),
         ),
       ),
+      // Au plus proche ou minimum par séance de travail (plans/22-minimum-facture.md), avec la règle en clair.
+      if (ws.roundingMinutes > 0)
+        ListTile(
+          title: Text(l.roundingModeLabel),
+          subtitle: Text(durationRuleText(l, DurationRule.of(ws))!),
+          trailing: DropdownButton<String>(
+            value: DurationRule.of(ws).minimum ? 'minimum' : 'nearest',
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(value: 'nearest', child: Text(l.roundingNearest)),
+              DropdownMenuItem(value: 'minimum', child: Text(l.roundingMinimum)),
+            ],
+            onChanged: !e ? null : (v) => _update(WorkspacesCompanion(roundingMode: Value(v))),
+          ),
+        ),
       SwitchListTile(
         title: Text(l.requireProject),
         value: ws.requireProject,

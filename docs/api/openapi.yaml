@@ -154,6 +154,15 @@ paths:
             Ne garder que les entrées des humains (`human`) ou des agents Claude (`agent`, `workspace_members.kind`).
             Toute autre valeur est ignorée.
           schema: { type: string, enum: [human, agent] }
+        - name: rounding
+          in: query
+          description: |
+            `true` : durées selon la règle de durée du workspace (`workspaces.rounding_minutes`, `rounding_mode`) :
+            chaque entrée arrondie au plus proche (`nearest`), ou minimum par séance de travail (`minimum` : par
+            personne et par client, une séance sans pause de plus de N minutes compte au moins N minutes, puis son
+            temps réel ; le temps non facturable garde sa durée). La règle est énoncée en tête du PDF et en deuxième
+            ligne du fichier Excel. Sinon, durées réelles.
+          schema: { type: string, enum: ["true"] }
       responses:
         "200":
           description: |
@@ -1454,7 +1463,7 @@ components:
             member_kind: { type: string, enum: [human, agent] }
         detailed: { type: boolean, description: "Détail des entrées, descriptions comprises (défaut : non)." }
         show_amounts: { type: boolean, description: "Montants affichés (défaut : oui)." }
-        rounding: { type: boolean, description: "Arrondi du workspace appliqué à chaque entrée (défaut : non)." }
+        rounding: { type: boolean, description: "Règle de durée du workspace appliquée et énoncée dans le rapport : arrondi au plus proche ou minimum par séance (défaut : non)." }
         public: { type: boolean, description: "Lien public ouvert (vrai) ou fermé (faux)." }
         schedule:
           type: [string, "null"]

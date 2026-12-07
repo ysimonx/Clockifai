@@ -53,6 +53,7 @@ class _ReadyToBillState extends State<ReadyToBill> {
     final session = context.watch<SessionController>();
     final catalog = context.watch<CatalogController>();
     final ws = session.workspace!;
+    final rule = DurationRule.of(ws);
     final locale = context.localeTag;
     return StreamBuilder<List<EntryRow>>(
       stream: entriesRepo.watchEntries(workspaceId: ws.id, from: _from, to: DateTime.now().add(const Duration(days: 1))),
@@ -63,15 +64,18 @@ class _ReadyToBillState extends State<ReadyToBill> {
           future: _invoiced,
           builder: (context, inv) {
             final invoiced = inv.data ?? const <String>{};
-            final calc = ReportCalculator(catalog: catalog, roundingMinutes: ws.roundingMinutes, applyRounding: true);
+            final calc = ReportCalculator(catalog: catalog, applyRounding: false);
             final rows = snap.data ?? const <EntryRow>[];
-            final billed = billedSeconds([for (final r in rows) if (r.entry.billable) r.entry],
-                rootOf: (e) => catalog.rootTask(e.taskId)?.id, invoiced: invoiced, now: DateTime.now());
+            final entries = [for (final r in rows) if (r.entry.billable) r.entry];
+            final now = DateTime.now();
+            final billed = rule.apply(
+                entries, billedSeconds(entries, rootOf: (e) => catalog.rootTask(e.taskId)?.id, invoiced: invoiced, now: now),
+                clientOf: (e) => catalog.clientOfProject(e.projectId)?.id, now: now);
             final byClient = <String, ({int seconds, double amount, DateTime first})>{};
             for (final r in rows) {
               final client = catalog.clientOfProject(r.entry.projectId);
               if (!r.entry.billable || client == null || invoiced.contains(r.entry.id)) continue;
-              final seconds = roundSeconds(billed[r.entry.id]!, ws.roundingMinutes);
+              final seconds = billed[r.entry.id]!;
               if (seconds == 0) continue;
               final prev = byClient[client.id];
               final start = r.entry.startAt.toLocal();
@@ -88,6 +92,7 @@ class _ReadyToBillState extends State<ReadyToBill> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.readyToBillTitle, style: theme.textTheme.titleMedium),
                   Text(l.readyToBillHelp, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+                  if (!rule.isNone) ...[const SizedBox(height: 4), DurationRuleNote(rule)],
                   const SizedBox(height: 8),
                   if (!snap.hasData || !inv.hasData)
                     const LinearProgressIndicator()
@@ -134,7 +139,7 @@ class _ReadyToBillState extends State<ReadyToBill> {
       projectNames: catalog.projectNames,
       byTask: true,
       taskNames: catalog.taskPaths,
-      roundingMinutes: ws.roundingMinutes,
+      rule: DurationRule.of(ws),
     );
     if (!mounted) return;
     setState(() => _busy = null);

@@ -164,8 +164,10 @@
             durées en heures et minutes (4:35), comme l’écran ; Excel et CSV en heures décimales (4,59 pour 4 h 35),
             pour les calculs. Le PDF, comme les rapports partagés, rappelle que le temps passé en même temps pour
             plusieurs clients compte en entier pour chacun.</li>
-          <li>Si l’entreprise a défini un <span class="ui">Arrondi des durées</span>, l’option « Arrondi … min »
-            l’applique au rapport.</li>
+          <li>Si l’entreprise a défini un <span class="ui">Arrondi des durées</span> (voir
+            <a href="proprietaire.html#regles">les règles du workspace</a>), l’option « Arrondi … min » ou « Minimum … min par
+            séance » l’applique au rapport, et la règle s’affiche en clair sous les filtres. Les exports et les rapports
+            partagés la suivent et l’écrivent en tête.</li>
           <li>Quand l’équipe compte des agents Claude (voir <a href="membre.html#claude-code">Le temps de Claude
             Code</a>), le filtre <span class="ui">Humains et agents</span> met leur temps à part :
             <span class="ui">Humains</span> ou <span class="ui">Agents</span>. Les exports suivent ce choix, et leur
@@ -270,8 +272,10 @@
             La ligne d’un <a href="#tickets">ticket du client</a> (« Site — ENG-123 · Formulaire ») porte aussi
             l’adresse du ticket, cliquable dans le PDF. Décochez-le pour une seule ligne par projet. Une entrée saisie avant que
             son projet, ou la personne, ait un taux prend le taux actuel. Si l’entreprise a défini un
-            <span class="ui">Arrondi des durées</span>, chaque entrée est arrondie avant d’être facturée, comme dans
-            <span class="ui">À facturer</span>. Pour le temps de Claude, deux tickets ou deux tâches menés en parallèle
+            <span class="ui">Arrondi des durées</span>, il s’applique avant la facture, comme dans
+            <span class="ui">À facturer</span>, et la fenêtre <span class="ui">Nouvelle facture</span> en rappelle la
+            règle. Avec <span class="ui">Minimum par séance</span> à 10 min : 2 min de travail pour le client
+            comptent 10 min, 12 min restent 12, et 2 min, une pause de 3, puis 4 min comptent 10 min. Pour le temps de Claude, deux tickets ou deux tâches menés en parallèle
             s’additionnent, mais deux sessions d’un même agent sur un même ticket ou une même tâche ne comptent qu’une
             fois : 2 h à deux sessions sur un ticket font 2 h sur la facture et dans <span class="ui">À facturer</span>,
             alors que les rapports affichent le cumul de 4 h. Sans tâche, chaque session compte.</li>

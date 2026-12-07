@@ -416,6 +416,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String applyMinimum(int minutes) {
+    return 'Minimum $minutes min par séance';
+  }
+
+  @override
   String get attendance => 'Présence';
 
   @override
@@ -2623,6 +2628,25 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get roundingHelp =>
       'Appliqué aux factures, et dans les rapports si demandé';
+
+  @override
+  String roundingMinimumRule(int minutes) {
+    return 'Chaque séance de travail pour un client compte au moins $minutes min, puis son temps réel : 2 min comptent $minutes min. Une séance, c\'est le travail d\'une personne ou d\'un agent Claude pour ce client, sans pause de plus de $minutes min. Deux clients servis en même temps comptent chacun.';
+  }
+
+  @override
+  String roundingNearestRule(int minutes) {
+    return 'Chaque entrée est arrondie au plus proche multiple de $minutes min : une entrée très courte peut compter 0.';
+  }
+
+  @override
+  String get roundingMinimum => 'Minimum par séance';
+
+  @override
+  String get roundingNearest => 'Au plus proche';
+
+  @override
+  String get roundingModeLabel => 'Mode d\'arrondi';
 
   @override
   String get runningTimer => 'Chronomètre en cours';

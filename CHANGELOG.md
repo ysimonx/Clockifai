@@ -10,7 +10,18 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Minimum facturé par séance de travail** : Paramètres › Arrondi des durées propose un mode « Minimum par
+  séance ». Chaque séance de travail pour un client compte au moins N minutes, puis son temps réel : à 10 min,
+  2 minutes en font 10 et 12 minutes restent 12. Une pause de plus de N minutes ouvre une nouvelle séance, et deux
+  clients servis en même temps comptent chacun. La règle choisie est écrite en clair dans les réglages, les
+  rapports, « À facturer », la nouvelle facture, les exports et les rapports partagés (7 décembre 2026).
+
 ### Modifié
+
+- **Exports et arrondi** : les exports CSV, Excel et PDF suivent l'option d'arrondi du rapport, au lieu des durées
+  réelles, et le PDF comme le fichier Excel énoncent la règle appliquée (7 décembre 2026).
 
 - **Rapport détaillé en PDF** : les durées s'affichent en heures et minutes (4:35), comme à l'écran, et non plus en
   heures décimales (4.59, c'est-à-dire 4 h 35, qu'on lisait comme 5 heures moins une minute). Excel et CSV gardent

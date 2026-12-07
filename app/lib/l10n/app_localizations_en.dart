@@ -415,6 +415,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String applyMinimum(int minutes) {
+    return 'Minimum $minutes min per session';
+  }
+
+  @override
   String get attendance => 'Attendance';
 
   @override
@@ -2603,6 +2608,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roundingHelp => 'Applied to invoices, and in reports on request';
+
+  @override
+  String roundingMinimumRule(int minutes) {
+    return 'Each work session for a client counts at least $minutes min, then its actual time: 2 min count as $minutes min. A session is one person\'s or Claude agent\'s work for that client, with no break longer than $minutes min. Two clients served at the same time each count.';
+  }
+
+  @override
+  String roundingNearestRule(int minutes) {
+    return 'Each entry is rounded to the nearest multiple of $minutes min: a very short entry may count as 0.';
+  }
+
+  @override
+  String get roundingMinimum => 'Minimum per session';
+
+  @override
+  String get roundingNearest => 'To the nearest';
+
+  @override
+  String get roundingModeLabel => 'Rounding mode';
 
   @override
   String get runningTimer => 'Running timer';

@@ -1,6 +1,70 @@
 import 'dart:math' as math;
 
 import '../data/drift/database.dart';
+import 'format.dart' show roundSeconds;
+
+/// Règle de durée du workspace (Paramètres › Arrondi des durées) : aucune, arrondi au plus proche entrée par entrée,
+/// ou minimum par séance de travail (plans/22-minimum-facture.md).
+class DurationRule {
+  const DurationRule(this.minutes, {this.minimum = false});
+
+  DurationRule.of(Workspace ws) : this(ws.roundingMinutes, minimum: ws.roundingMode == 'minimum');
+
+  static const none = DurationRule(0);
+
+  final int minutes;
+  final bool minimum;
+
+  bool get isNone => minutes <= 0;
+
+  /// Secondes retenues de chaque entrée de [seconds] (par id). Au plus proche : chaque entrée arrondie. Minimum :
+  /// [sessionMinimum] sur les entrées facturables de [entries], les autres gardent leurs secondes.
+  Map<String, int> apply(Iterable<TimeEntry> entries, Map<String, int> seconds,
+      {required String? Function(TimeEntry) clientOf, DateTime? now}) {
+    if (isNone) return seconds;
+    if (!minimum) return seconds.map((id, s) => MapEntry(id, roundSeconds(s, minutes)));
+    return sessionMinimum(entries.where((e) => e.billable && seconds.containsKey(e.id)), seconds,
+        minutes: minutes, clientOf: clientOf, now: now ?? DateTime.now());
+  }
+}
+
+/// Minimum par séance de travail (plans/22-minimum-facture.md) : par personne et par client, les entrées triées par
+/// début forment des séances ; une entrée qui commence plus de [minutes] après la fin des précédentes en ouvre une
+/// nouvelle. Une séance compte au moins [minutes], sinon la somme des [seconds] de ses entrées ; le complément va à sa
+/// première entrée. Une séance sans aucune seconde (déjà couverte par ailleurs) ne reçoit rien. Chaque client est
+/// facturé pour lui-même : le temps d'un autre client ne réduit rien (docs/architecture/donnees.md, « Temps facturé »).
+Map<String, int> sessionMinimum(Iterable<TimeEntry> entries, Map<String, int> seconds,
+    {required int minutes, required String? Function(TimeEntry) clientOf, required DateTime now}) {
+  final out = Map.of(seconds);
+  final step = minutes * 60;
+  final groups = <(String, String?), List<TimeEntry>>{};
+  for (final e in entries) {
+    groups.putIfAbsent((e.userId, clientOf(e)), () => []).add(e);
+  }
+  for (final list in groups.values) {
+    list.sort((a, b) => a.startAt.compareTo(b.startAt));
+    TimeEntry? first;
+    var end = list.first.startAt;
+    var total = 0;
+    void close() {
+      final f = first;
+      if (f != null && total > 0 && total < step) out[f.id] = out[f.id]! + step - total;
+    }
+
+    for (final e in list) {
+      if (first == null || e.startAt.difference(end).inSeconds > step) {
+        close();
+        first = e;
+        total = 0;
+      }
+      total += seconds[e.id] ?? 0;
+      final eEnd = e.endAt ?? now;
+      if (eEnd.isAfter(end)) end = eEnd;
+    }
+    close();
+  }
+  return out;
+}
 
 /// Temps à facturer (plans/19-tickets-clients.md, lot 4) : deux tâches menées en parallèle s'additionnent, mais un
 /// même agent ne facture qu'une fois la tâche que deux de ses sessions mènent en même temps. Le temps des humains et

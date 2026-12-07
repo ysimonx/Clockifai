@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../core/billing_time.dart';
-import '../../core/format.dart' show addDays, dayKey, roundSeconds;
+import '../../core/format.dart' show addDays, dayKey;
 import '../drift/database.dart';
 
 export '../../core/format.dart' show dayKey, parseDay;
@@ -292,7 +292,8 @@ class ModulesRepository {
   /// Crée une facture brouillon depuis le temps facturable d'un client sur une période :
   /// une ligne par (projet, taux), ou par (projet, tâche, taux) avec [byTask], quantités en heures. Une entrée
   /// sans taux prend celui applicable aujourd'hui (`CatalogController.entryRate`). Chaque durée est celle de
-  /// [billedSeconds], arrondie au pas du workspace ([roundingMinutes]), comme le bloc « À facturer » des rapports. Les
+  /// [billedSeconds], selon la règle de durée du workspace ([rule] : arrondi au plus proche, ou minimum par séance
+  /// de travail, plans/22-minimum-facture.md), comme le bloc « À facturer » des rapports. Les
   /// entrées sont marquées facturées. Le numéro définitif est attribué par le serveur à la synchronisation.
   Future<String?> createInvoiceFromTime({
     required String workspaceId,
@@ -305,7 +306,7 @@ class ModulesRepository {
     required Map<String, String> projectNames,
     bool byTask = false,
     Map<String, String> taskNames = const {},
-    int roundingMinutes = 0,
+    DurationRule rule = DurationRule.none,
   }) async {
     final already = await invoicedEntryIds(workspaceId);
     final projects = await (db.select(db.projects)..where((p) => p.clientId.equals(clientId) & p.deletedAt.isNull())).get();
@@ -342,11 +343,16 @@ class ModulesRepository {
       final task = byTask && taskNames.containsKey(root) ? root : null;
       groups.putIfAbsent((e.projectId, task, rateOf(e)), () => []).add(e);
     }
-    final billed = billedSeconds(entries, invoiced: already, now: DateTime.now(), rootOf: (e) {
-      final root = tasks[rootOf(e.taskId)];
-      return root == null || root.deletedAt != null ? null : root.id;
-    });
-    int secondsOf(List<TimeEntry> list) => list.fold(0, (s, e) => s + roundSeconds(billed[e.id]!, roundingMinutes));
+    final now = DateTime.now();
+    final billed = rule.apply(
+        entries,
+        billedSeconds(entries, invoiced: already, now: now, rootOf: (e) {
+          final root = tasks[rootOf(e.taskId)];
+          return root == null || root.deletedAt != null ? null : root.id;
+        }),
+        clientOf: (_) => clientId,
+        now: now);
+    int secondsOf(List<TimeEntry> list) => list.fold(0, (s, e) => s + billed[e.id]!);
     // Une ligne couverte par une session parallèle disparaît ; ses entrées restent marquées facturées.
     groups.removeWhere((_, list) => secondsOf(list) == 0);
     if (groups.isEmpty) return null;

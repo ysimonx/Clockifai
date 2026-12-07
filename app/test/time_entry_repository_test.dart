@@ -1,3 +1,4 @@
+import 'package:clockifai/core/billing_time.dart' show DurationRule;
 import 'package:clockifai/core/catalog.dart';
 import 'package:clockifai/data/drift/database.dart';
 import 'package:clockifai/data/repositories/catalog_repository.dart';
@@ -265,14 +266,22 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     final rows = await repo.watchEntries(workspaceId: ws, from: DateTime.utc(2026, 10, 11), to: DateTime.utc(2026, 10, 12)).first;
 
-    final exact = ReportCalculator(catalog: catalog, roundingMinutes: 15, applyRounding: false);
+    final exact = ReportCalculator(catalog: catalog, rule: const DurationRule(15), applyRounding: false);
     final t = exact.totals(rows);
     expect(t.total, 67 * 60 + 30 * 60);
     expect(t.billable, 67 * 60);
     expect(t.amount, closeTo(67 / 60 * 50, 0.001));
 
-    final rounded = ReportCalculator(catalog: catalog, roundingMinutes: 15, applyRounding: true);
+    final rounded = ReportCalculator(catalog: catalog, rule: const DurationRule(15), applyRounding: true);
     expect(rounded.totals(rows).total, 60 * 60 + 30 * 60); // 67 min → 60, 30 → 30
+
+    // Minimum de 90 min par séance (plan 22) : la séance facturable de 67 min en compte 90, le temps non facturable
+    // garde sa durée ; sans [basis], pas de séance connue, donc pas de minimum.
+    final minimum = ReportCalculator(catalog: catalog, rule: const DurationRule(90, minimum: true), applyRounding: true, basis: rows);
+    expect((minimum.totals(rows).total, minimum.totals(rows).billable), (90 * 60 + 30 * 60, 90 * 60));
+    expect(minimum.totals(rows).amount, closeTo(90 / 60 * 50, 0.001));
+    final noBasis = ReportCalculator(catalog: catalog, rule: const DurationRule(90, minimum: true), applyRounding: true);
+    expect(noBasis.totals(rows).total, 67 * 60 + 30 * 60);
 
     final groups = exact.group(rows, GroupBy.project,
         noProject: '—', noClient: '—', noTag: '—', noDescription: '—', dayLabel: (d) => '$d');
@@ -304,7 +313,7 @@ void main() {
     expect(catalog.taskPath(plan), 'Plan 16 · Sous-tâches');
 
     final rows = await repo.watchEntries(workspaceId: ws, from: DateTime.utc(2026, 10, 27), to: DateTime.utc(2026, 10, 28)).first;
-    final groups = ReportCalculator(catalog: catalog, roundingMinutes: 0, applyRounding: false).group(rows, GroupBy.task,
+    final groups = ReportCalculator(catalog: catalog, applyRounding: false).group(rows, GroupBy.task,
         noProject: '—', noClient: '—', noTag: '—', noDescription: '—', dayLabel: (d) => '$d', noTask: 'Sans tâche');
     expect(groups.map((g) => (g.label, g.seconds ~/ 60)), [('Plan 16 · Sous-tâches', 90), ('Support', 20)]);
     expect(groups.first.children.map((c) => (c.label, c.seconds ~/ 60)), [('Écran des projets', 45), ('Migration', 30)],
@@ -349,7 +358,7 @@ void main() {
     expect((await repo.watchUsage(claude).first).map((u) => u.model), ['claude-opus-5-5', 'claude-futur-9']);
 
     final catalog = CatalogController(catalogRepo, WorkspaceRepository(db), TeamRepository(db))..bind(ws);
-    final t = ReportCalculator(catalog: catalog, roundingMinutes: 0, applyRounding: false).totals(rows);
+    final t = ReportCalculator(catalog: catalog, applyRounding: false).totals(rows);
     expect((t.aiTokens, t.aiCostMicros), (2 * 323010, 265040));
     catalog.dispose();
   });

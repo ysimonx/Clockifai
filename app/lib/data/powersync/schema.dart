@@ -32,6 +32,7 @@ const schema = Schema([
     Column.integer('week_start'),
     Column.text('time_format'),
     Column.integer('rounding_minutes'),
+    Column.text('rounding_mode'),
     Column.integer('require_project'),
     Column.integer('require_description'),
     Column.text('lock_entries_before'),

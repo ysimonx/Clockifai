@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/billing_time.dart' show DurationRule;
 import '../../core/catalog.dart';
 import '../../core/di.dart';
 import '../../core/format.dart';
@@ -90,6 +91,7 @@ class InvoicesPage extends StatelessWidget {
     final session = context.read<SessionController>();
     final catalog = context.read<CatalogController>();
     final ws = session.workspace!;
+    final rule = DurationRule.of(ws);
     final clients = catalog.clients.where((c) => !c.archived).toList();
     if (clients.isEmpty) return showSnack(context, l.noClients);
     var clientId = clients.first.id;
@@ -130,6 +132,7 @@ class InvoicesPage extends StatelessWidget {
                 onChanged: (v) => setState(() => byTask = v ?? false),
               ),
               Text(l.newInvoiceHelp, style: Theme.of(ctx).textTheme.bodySmall),
+              if (!rule.isNone) ...[const SizedBox(height: 8), DurationRuleNote(rule)],
             ]),
           ),
           actions: [
@@ -152,7 +155,7 @@ class InvoicesPage extends StatelessWidget {
       projectNames: catalog.projectNames,
       byTask: byTask,
       taskNames: catalog.taskPaths,
-      roundingMinutes: ws.roundingMinutes,
+      rule: rule,
     );
     if (!context.mounted) return;
     if (id == null) return showSnack(context, l.nothingToInvoice);

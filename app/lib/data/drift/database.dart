@@ -51,6 +51,8 @@ class Workspaces extends Table {
   IntColumn get weekStart => integer().clientDefault(() => 1)();
   TextColumn get timeFormat => text().clientDefault(() => '24h')();
   IntColumn get roundingMinutes => integer().clientDefault(() => 0)();
+  /// `nearest` ou `minimum` (par séance, plans/22-minimum-facture.md) ; nul tant que la ligne n'a pas été répliquée.
+  TextColumn get roundingMode => text().nullable()();
   BoolColumn get requireProject => boolean().clientDefault(() => false)();
   BoolColumn get requireDescription => boolean().clientDefault(() => false)();
   TextColumn get lockEntriesBefore => text().nullable()();

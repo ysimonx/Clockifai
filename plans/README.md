@@ -50,4 +50,4 @@ livrés : on les cite par leur nom de fichier.
 | [19-tickets-clients.md](19-tickets-clients.md) | Tickets clients : Projet › Ticket (URL Jira, Linear) › Sous-tâches ; Claude range sa session dans le ticket ; facture par ticket | fait | 10, 16 |
 | [20-cloture-des-taches.md](20-cloture-des-taches.md) | Tâches de Claude terminées après 7 jours sans temps, rouvertes à la reprise ; tâches terminées repliées dans Projets et clients | fait | 10, 16 |
 | [21-installation-simple-du-plugin.md](21-installation-simple-du-plugin.md) | Plugin Claude Code : une commande ou un bouton, connexion par lien, sans jeton à copier | fait | 10 |
-| [22-minimum-facture.md](22-minimum-facture.md) | Minimum facturé par séance de travail (2 min → 10, 12 min → 12, jamais 0), client par client | envisagé | 19 |
+| [22-minimum-facture.md](22-minimum-facture.md) | Minimum facturé par séance de travail (2 min → 10, 12 min → 12, une pause de plus de N min coupe), client par client | fait | 19 |

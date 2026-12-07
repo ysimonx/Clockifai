@@ -727,6 +727,12 @@ abstract class AppLocalizations {
   /// **'Arrondi {minutes} min'**
   String applyRounding(int minutes);
 
+  /// No description provided for @applyMinimum.
+  ///
+  /// In fr, this message translates to:
+  /// **'Minimum {minutes} min par séance'**
+  String applyMinimum(int minutes);
+
   /// No description provided for @attendance.
   ///
   /// In fr, this message translates to:
@@ -4319,6 +4325,36 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Appliqué aux factures, et dans les rapports si demandé'**
   String get roundingHelp;
+
+  /// No description provided for @roundingMinimumRule.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chaque séance de travail pour un client compte au moins {minutes} min, puis son temps réel : 2 min comptent {minutes} min. Une séance, c\'est le travail d\'une personne ou d\'un agent Claude pour ce client, sans pause de plus de {minutes} min. Deux clients servis en même temps comptent chacun.'**
+  String roundingMinimumRule(int minutes);
+
+  /// No description provided for @roundingNearestRule.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chaque entrée est arrondie au plus proche multiple de {minutes} min : une entrée très courte peut compter 0.'**
+  String roundingNearestRule(int minutes);
+
+  /// No description provided for @roundingMinimum.
+  ///
+  /// In fr, this message translates to:
+  /// **'Minimum par séance'**
+  String get roundingMinimum;
+
+  /// No description provided for @roundingNearest.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au plus proche'**
+  String get roundingNearest;
+
+  /// No description provided for @roundingModeLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mode d\'arrondi'**
+  String get roundingModeLabel;
 
   /// No description provided for @runningTimer.
   ///

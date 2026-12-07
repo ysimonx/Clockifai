@@ -18,9 +18,10 @@ import psycopg
 from flask import render_template_string
 
 from ..auth import MANAGER_ROLES
+from .billing_time import rule_note
 from .exporters import PARALLEL_NOTE, entry_amount
 from .profiles import zone
-from .report_rows import detailed_rows
+from .report_rows import billed_rows
 
 PERIODS = ("today", "yesterday", "this_week", "last_week", "this_month", "last_month", "this_year", "custom")
 FILTER_KEYS = ("client_id", "project_id", "user_id", "billable", "member_kind")
@@ -111,14 +112,6 @@ def is_due(schedule: str, now_local: datetime, week_start: int, last_sent: date 
     return (last_sent is None or last_sent < start) and now_local >= opens
 
 
-def round_seconds(seconds: int, minutes: int) -> int:
-    """Arrondi au pas du workspace, à la demi-valeur supérieure (comme `roundSeconds` de l'app)."""
-    if minutes <= 0:
-        return seconds
-    step = minutes * 60
-    return (seconds + step // 2) // step * step
-
-
 _MONTHS = {
     "fr": ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."),
     "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
@@ -132,7 +125,6 @@ _TEXTS = {
         "no_task": "(sans tâche)", "detail": "Détail des entrées", "date": "Date", "person": "Personne",
         "description": "Description", "pdf": "Télécharger le PDF", "empty": "Aucune entrée sur cette période.",
         "footer": "Rapport Clockifai en lecture seule, calculé le {at}.",
-        "rounding": "Durées arrondies à {minutes} min.",
         "mail_subject": "Clockifai · {name} · {period}",
         "mail_intro": "Bonjour,\n\nVoici le rapport « {name} » de {workspace}, {period} :\n\n",
         "mail_pdf": "Le détail est dans le PDF joint.",
@@ -146,7 +138,6 @@ _TEXTS = {
         "no_task": "(no task)", "detail": "Entries", "date": "Date", "person": "Person",
         "description": "Description", "pdf": "Download PDF", "empty": "No entries in this period.",
         "footer": "Read-only Clockifai report, computed on {at}.",
-        "rounding": "Durations rounded to {minutes} min.",
         "mail_subject": "Clockifai · {name} · {period}",
         "mail_intro": "Hello,\n\nHere is the “{name}” report from {workspace}, {period}:\n\n",
         "mail_pdf": "Details are in the attached PDF.",
@@ -198,8 +189,9 @@ def summarize(rows: list[dict]) -> list[dict]:
 
 
 def render(report: dict, rows: list[dict], start: date, end: date, *, workspace: str, currency: str, lang: str,
-           tz: tzinfo, rounding_minutes: int, now: datetime, pdf: bool = False) -> str:
-    """La page du rapport (ou le HTML de son PDF). [rows] : `report_rows.detailed_rows`, durées déjà arrondies."""
+           tz: tzinfo, rounding_minutes: int, now: datetime, pdf: bool = False, rounding_mode: str | None = None) -> str:
+    """La page du rapport (ou le HTML de son PDF). [rows] : `report_rows.billed_rows`, règle de durée déjà appliquée
+    si le rapport la demande ; la page l'énonce."""
     lang = lang if lang in _TEXTS else "fr"
     t = _TEXTS[lang]
     total = sum(r["duration_seconds"] or 0 for r in rows)
@@ -209,7 +201,7 @@ def render(report: dict, rows: list[dict], start: date, end: date, *, workspace:
     return render_template_string(
         _TEMPLATE, t=t, lang=lang, pdf=pdf, name=report["name"], workspace=workspace,
         period=t["period"].format(start=_day(start, lang), end=_day(end, lang)),
-        rounding=t["rounding"].format(minutes=rounding_minutes) if report["rounding"] and rounding_minutes > 0 else None,
+        rounding=rule_note(lang, rounding_minutes, rounding_mode) if report["rounding"] else None,
         parallel=PARALLEL_NOTE[lang], amounts=report["show_amounts"], detailed=report["detailed"], rows=rows, projects=summarize(rows),
         total=_hm(total), billable=_hm(billable), amount=_money(amount, currency, lang),
         hm=_hm, money=lambda v: _money(v, currency, lang), day=lambda d: _day(d.astimezone(tz).date(), lang),
@@ -264,7 +256,7 @@ def send_due_reports(conn: psycopg.Connection, now: datetime, app_url: str, send
 
     reports = conn.execute(
         """
-        select r.*, w.name as workspace, w.currency, w.week_start, w.rounding_minutes, pr.timezone,
+        select r.*, w.name as workspace, w.currency, w.week_start, w.rounding_minutes, w.rounding_mode, pr.timezone,
                coalesce(pr.locale, 'fr') as locale, coalesce(nullif(m.display_name, ''), u.email) as creator
           from clockifai_private.saved_reports r
           join public.workspaces w on w.id = r.workspace_id and w.deleted_at is null
@@ -283,13 +275,11 @@ def send_due_reports(conn: psycopg.Connection, now: datetime, app_url: str, send
         if not is_due(rep["schedule"], local, rep["week_start"], rep["last_sent_period"]):
             continue
         start, end = scheduled_period(rep["schedule"], local.date(), rep["week_start"])
-        rows = detailed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]))
-        if rep["rounding"]:
-            for r in rows:
-                r["duration_seconds"] = round_seconds(r["duration_seconds"] or 0, rep["rounding_minutes"])
+        rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
+                           minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])
         common = {"workspace": rep["workspace"], "currency": rep["currency"], "lang": rep["locale"]}
         document = pdf(render(rep, rows, start, end, tz=tz, rounding_minutes=rep["rounding_minutes"], now=now,
-                              pdf=True, **common))
+                              pdf=True, rounding_mode=rep["rounding_mode"], **common))
         public_url = f"{app_url.rstrip('/')}/api/reports/public/{rep['public_token']}" if rep["public_token"] else None
         subject, text = compose_email(rep, rows, start, end, creator=rep["creator"], public_url=public_url, **common)
         attachment = [(f"clockifai-{start.isoformat()}_{end.isoformat()}.pdf", document, "application/pdf")]

@@ -180,7 +180,7 @@ app-build-web-prod: ## App web de production dans app/build/web-prod, d'après a
 	@test -f $(APP_CONFIG) || (echo "$(APP_CONFIG) manquant : make app-config-prod HOST=user@ip" && exit 1)
 	cd app && fvm flutter pub get
 	$(MAKE) app-web-assets
-	cd app && fvm flutter build web --release --dart-define-from-file=$(abspath $(APP_CONFIG)) --output build/web-prod
+	cd app && fvm flutter build web --release --dart-define-from-file=$(abspath $(APP_CONFIG)) --output $(abspath $(WEB_PROD))
 
 app-test: ## Tests Flutter
 	cd app && fvm flutter test

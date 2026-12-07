@@ -1,0 +1,222 @@
+// Fiche de tâche et liste des tâches (plans/23-fiche-de-tache.md, lot 1), sur base Drift en mémoire.
+import 'package:clockifai/core/catalog.dart';
+import 'package:clockifai/core/di.dart';
+import 'package:clockifai/core/session.dart';
+import 'package:clockifai/data/drift/database.dart';
+import 'package:clockifai/data/repositories/catalog_repository.dart';
+import 'package:clockifai/data/repositories/team_repository.dart';
+import 'package:clockifai/data/repositories/time_entry_repository.dart';
+import 'package:clockifai/data/repositories/workspace_repository.dart';
+import 'package:clockifai/features/tasks/task_sheet_page.dart';
+import 'package:clockifai/features/tasks/tasks_api.dart';
+import 'package:clockifai/features/tasks/tasks_page.dart';
+import 'package:clockifai/l10n/app_localizations.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+import 'time_entry_repository_test.dart' show TestDb;
+
+const ws = 'ws-1';
+const me = 'user-1';
+const claude = 'agent-1';
+
+class _Session extends ChangeNotifier implements SessionController {
+  _Session(this.workspace, {this.isManager = true});
+  @override
+  final Workspace workspace;
+  @override
+  final bool isManager;
+  @override
+  String? get workspaceId => workspace.id;
+  @override
+  String? get userId => me;
+  @override
+  bool get isAdmin => false;
+  @override
+  bool get canCreateTasks => true;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  late TestDb db;
+  late CatalogController catalog;
+  late Workspace workspace;
+  late Map<String, String> ids;
+  late String project;
+
+  Future<void> entry(String user, String task, DateTime start, int minutes, {String description = ''}) => db
+      .into(db.timeEntries)
+      .insert(TimeEntriesCompanion.insert(
+        workspaceId: ws,
+        userId: user,
+        projectId: Value(project),
+        taskId: Value(task),
+        description: Value(description),
+        startAt: start,
+        endAt: Value(start.add(Duration(minutes: minutes))),
+      ));
+
+  setUp(() async {
+    db = TestDb();
+    await db.into(db.workspaces).insert(WorkspacesCompanion.insert(id: const Value(ws), name: 'Atelier'));
+    workspace = await db.select(db.workspaces).getSingle();
+    await db.into(db.workspaceMembers).insert(
+        WorkspaceMembersCompanion.insert(workspaceId: ws, userId: me, displayName: const Value('Yannick')));
+    await db.into(db.workspaceMembers).insert(WorkspaceMembersCompanion.insert(
+        workspaceId: ws,
+        userId: claude,
+        displayName: const Value('Claude (Yannick)'),
+        kind: const Value('agent'),
+        agentOwnerId: const Value(me)));
+    final repo = CatalogRepository(db);
+    getIt
+      ..registerSingleton<CatalogRepository>(repo)
+      ..registerSingleton<TimeEntryRepository>(TimeEntryRepository(db));
+    project = await repo.createProject(ws, ProjectsCompanion.insert(workspaceId: ws, name: 'Clockifai'));
+    final sheet = await repo.createTask(ws, project, 'Fiche de tâche');
+    ids = {
+      'Fiche de tâche': sheet,
+      'Export': await repo.createTask(ws, project, 'Export', parentId: sheet),
+      'Écran des projets': await repo.createTask(ws, project, 'Écran des projets'),
+      'Ancienne': await repo.createTask(ws, project, 'Ancienne'),
+    };
+    // Numéros posés par le serveur (jamais par l'app) ; « Écran des projets » vient d'être créée hors ligne.
+    for (final (name, n) in [('Fiche de tâche', 42), ('Export', 43), ('Ancienne', 7)]) {
+      await (db.update(db.tasks)..where((t) => t.id.equals(ids[name]!))).write(TasksCompanion(number: Value(n)));
+    }
+    await repo.updateTask(ids['Ancienne']!, status: 'done');
+    await entry(me, ids['Fiche de tâche']!, DateTime.utc(2026, 12, 1, 9), 90, description: 'Maquette');
+    await entry(claude, ids['Export']!, DateTime.utc(2026, 12, 2, 14), 45);
+    await entry(claude, ids['Fiche de tâche']!, DateTime.utc(2026, 12, 3, 10), 30);
+    catalog = CatalogController(repo, WorkspaceRepository(db), TeamRepository(db))..bind(ws);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  });
+
+  tearDown(() async {
+    TasksApi.override = null;
+    catalog.dispose();
+    await getIt.reset();
+    await db.close();
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  Future<void> show(WidgetTester tester, Widget page, {bool manager = true}) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SessionController>.value(value: _Session(workspace, isManager: manager)),
+        ChangeNotifierProvider<CatalogController>.value(value: catalog),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(body: page),
+      ),
+    ));
+    await settle(tester);
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  }
+
+  test('temps d’une tâche : humains, Claude, par personne et par tâche', () async {
+    final rows = await TimeEntryRepository(db).watchTaskEntries(ws, [ids['Fiche de tâche']!, ids['Export']!]).first;
+    final time = TaskTime.of(rows, (u) => u == claude);
+    expect((time.total, time.humans, time.agents), (165 * 60, 90 * 60, 75 * 60));
+    expect(time.people.map((p) => (p.userId, p.seconds)), [(me, 90 * 60), (claude, 75 * 60)]);
+    expect(time.byTask[ids['Export']!], 45 * 60);
+    expect(time.last, DateTime.utc(2026, 12, 3, 10));
+  });
+
+  test('liste : ouvertes de premier niveau, recherche par clé, numéro ou nom, sous-tâches comprises', () async {
+    final last = await TimeEntryRepository(db).watchLastActivity(ws).first;
+    List<String> names({String query = '', bool done = false}) =>
+        taskList(catalog, prefix: 'CLK', lastActivity: last, query: query, done: done).map((t) => t.name).toList();
+    // Travaillée le plus récemment d'abord (sous-tâches comprises), puis les autres.
+    expect(names(), ['Fiche de tâche', 'Écran des projets']);
+    // Sans activité : la plus récente d'abord, une tâche pas encore numérotée (créée hors ligne) en tête.
+    expect(names(done: true), ['Fiche de tâche', 'Écran des projets', 'Ancienne']);
+    expect(names(query: 'clk-43'), ['Export']);
+    expect(names(query: '42'), ['Fiche de tâche']);
+    expect(names(query: 'ecran'), ['Écran des projets']);
+    expect(names(query: 'fiche'), ['Fiche de tâche', 'Export'], reason: 'le chemin « Fiche de tâche › Export »');
+  });
+
+  testWidgets('fiche : clé, temps des humains et de Claude, sous-tâches, branche et commits', (tester) async {
+    TasksApi.override = (taskId) async => [
+          TaskCommit(
+            sha: 'a1b2c3d4e5f6',
+            subject: 'CLK-42 : export PDF',
+            repository: 'clockifai',
+            taskId: ids['Export']!,
+            branch: 'clk-42-fiche-de-tache',
+            url: 'https://github.com/acme/clockifai/commit/a1b2c3d4e5f6',
+          ),
+        ];
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
+    expect(find.text('CLK-42'), findsOneWidget);
+    expect(find.text('Fiche de tâche'), findsNWidgets(2), reason: 'le titre, et l’entrée de Claude sans description');
+    expect(find.text('Ouverte'), findsOneWidget);
+    // Total, humains, Claude.
+    expect(find.text('2:45'), findsOneWidget);
+    expect(find.text('1:30'), findsNWidgets(3), reason: 'les humains, Yannick, et son entrée');
+    expect(find.text('1:15'), findsNWidgets(2), reason: 'Claude, et son agent');
+    expect(find.text('Claude (Yannick)'), findsOneWidget);
+    // Sous-tâche et son temps ; branche ; commit.
+    expect(find.textContaining('Export'), findsWidgets);
+    expect(find.text('0:45'), findsWidgets);
+    expect(find.text('clk-42-fiche-de-tache'), findsOneWidget);
+    expect(find.text('CLK-42 : export PDF'), findsOneWidget);
+    expect(find.text('a1b2c3d'), findsOneWidget);
+    // Entrées récentes.
+    expect(find.text('Maquette'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('fiche d’une tâche pas encore numérotée, commits indisponibles hors ligne', (tester) async {
+    TasksApi.override = (_) async => throw Exception('hors ligne');
+    await show(tester, TaskSheetPage(taskId: ids['Écran des projets']!), manager: false);
+    expect(find.text('Clé attribuée à la prochaine synchronisation'), findsNWidgets(2), reason: 'en-tête et branche');
+    expect(find.text('Aucun temps sur cette tâche pour l\'instant.'), findsOneWidget);
+    expect(find.text('Commits indisponibles : le serveur ne répond pas.'), findsOneWidget);
+    expect(find.byTooltip('Modifier la tâche'), findsNothing, reason: 'actions des managers');
+    await close(tester);
+  });
+
+  testWidgets('fiche d’une tâche inconnue', (tester) async {
+    await show(tester, const TaskSheetPage(taskId: 'inconnue'));
+    expect(find.text('Tâche introuvable'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('liste des tâches', (tester) async {
+    await show(tester, const TasksPage());
+    expect(find.text('Tâches'), findsOneWidget);
+    expect(find.textContaining('CLK-42  Fiche de tâche'), findsOneWidget);
+    expect(find.textContaining('Ancienne'), findsNothing);
+    await tester.tap(find.text('Terminées'));
+    await settle(tester);
+    expect(find.textContaining('CLK-7  Ancienne'), findsOneWidget);
+    await close(tester);
+  });
+}

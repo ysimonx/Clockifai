@@ -15,6 +15,10 @@ la date d'arrivée de chaque évolution.
 - **Clé de tâche « CLK-42 »** : chaque tâche reçoit un numéro, affiché devant son nom dans Projets, à citer dans un
   message de commit. Le préfixe se règle dans Paramètres › Réglages du workspace › Préfixe des tâches (7 décembre
   2026).
+- **Fiche de tâche et onglet Tâches** : Projets et clients › Tâches liste les tâches ouvertes de tous les projets,
+  à chercher par clé ou par nom, et en crée de nouvelles. Une tâche s'ouvre sur sa fiche : temps des humains et de
+  Claude, sous-tâches, nom de branche à copier, commits des sessions de Claude Code avec leur lien GitHub ou GitLab,
+  entrées récentes (7 décembre 2026).
 
 ## [0.2.14] — 2026-12-07
 

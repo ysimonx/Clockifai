@@ -43,6 +43,7 @@
         <li><a href="#planning">Le planning</a></li>
         <li><a href="#absences">Demander une absence</a></li>
         <li><a href="#rapports">Ses rapports</a></li>
+        <li><a href="#taches">Les tâches et leur fiche</a></li>
         <li><a href="#hors-ligne">Travailler sans réseau</a></li>
         <li><a href="#telephone">Sur téléphone</a></li>
         <li><a href="#mac">Sur Mac</a></li>
@@ -96,8 +97,8 @@
           <li><span class="ui">Rapports</span> : votre temps en chiffres ;</li>
           <li><span class="ui">Équipe</span> : l’annuaire (<span class="ui">Personnes</span>), le
             <span class="ui">Planning</span> (où vous êtes attendu) et vos <span class="ui">Absences</span> ;</li>
-          <li><span class="ui">Projets et clients</span> : la liste de référence, projets, clients et tags (seuls les
-            managers la modifient) ;</li>
+          <li><span class="ui">Projets et clients</span> : la liste de référence, projets, tâches, clients et tags
+            (seuls les managers modifient projets, clients et tags) ;</li>
           <li><span class="ui">Paramètres</span> : votre profil et vos préférences.</li>
         </ul>
         <p>En tête du menu, <span class="ui">Rechercher ou agir</span> ouvre les <a href="#clavier">commandes</a> ; en
@@ -407,6 +408,33 @@
             par le serveur.</li>
         </ul>
         <p class="watch"><a class="scene" data-video="1-camille-membre" data-scene="rapports" href="videos/1-camille-membre.mp4">Voir les rapports</a></p>
+      </section>
+
+      <section aria-labelledby="taches">
+        <h2 id="taches">Les tâches et leur fiche</h2>
+        <p><span class="ui">Projets et clients</span>, onglet <span class="ui">Tâches</span> : les tâches ouvertes de
+          tous les projets, celles travaillées le plus récemment en tête, avec leur clé (« CLK-42 »), leur projet, leurs
+          sous-tâches et la date de leur dernière activité. Cherchez par clé (« CLK-42 », ou simplement « 42 ») ou par
+          nom, sous-tâches et projets archivés compris ; filtrez par projet ; <span class="ui">Terminées</span> ajoute
+          les tâches finies. Selon le réglage <span class="ui">Création de tâches</span>,
+          <span class="ui">Nouvelle tâche</span> en crée une : projet, nom, et le ticket d’un client s’il y en a un. Tout
+          fonctionne hors ligne.</p>
+        <p>Touchez une tâche, ici ou dans <span class="ui">Projets</span>, pour ouvrir sa fiche :</p>
+        <ul>
+          <li>sa clé (touchez-la pour la copier), son projet et son client, son statut, le ticket du client et le bouton
+            pour l’ouvrir ; une tâche créée hors ligne reçoit sa clé à la synchronisation suivante ;</li>
+          <li><span class="ui">Temps passé</span>, sous-tâches comprises : le total, la part des humains et celle de
+            Claude, le temps de chacun, l’estimation s’il y en a une, et la dernière activité. Le calcul porte sur les
+            entrées que vous voyez : les vôtres, celles de votre agent Claude, et celles de votre équipe si vous l’encadrez ;</li>
+          <li><span class="ui">Sous-tâches</span>, avec leur temps : touchez-en une pour ouvrir sa fiche ;
+            <span class="ui">Ajouter une sous-tâche</span> en crée une ;</li>
+          <li><span class="ui">Branche</span> : un nom de branche Git avec la clé de la tâche
+            (« clk-42-export-pdf »), à copier ;</li>
+          <li><span class="ui">Commits</span> : ceux faits pendant les sessions de Claude Code rangées dans la tâche ou
+            ses sous-tâches, avec un lien vers GitHub, GitLab ou Bitbucket. Ils demandent le réseau : « Commits
+            indisponibles : le serveur ne répond pas. » ;</li>
+          <li><span class="ui">Entrées</span> : les plus récentes, à ouvrir pour les corriger.</li>
+        </ul>
       </section>
 
       <section aria-labelledby="hors-ligne">

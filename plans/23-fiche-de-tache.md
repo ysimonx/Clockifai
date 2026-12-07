@@ -1,6 +1,6 @@
 # Plan 23 — Fiche de tâche : numéro, description, étape, commits et plans de Claude
 
-> Statut : **en cours** (7 décembre 2026 ; lot 0 fait le 7 décembre). Demandé par Yannick : « il ne manque pas grand
+> Statut : **en cours** (7 décembre 2026 ; lots 0 et 1 faits le 7 décembre). Demandé par Yannick : « il ne manque pas grand
 > chose pour ajouter les fonctionnalités de Linear ou de Jira ici ; et comme nous utilisons une IA type Claude, on
 > pourrait y stocker le plan, les références aux éventuels commits ». Puis : « je voudrais être sûr que cet outil de
 > ticketing interne pourra être utilisé si je n'utilise pas déjà un autre outil comme Jira ou Linear ».
@@ -58,6 +58,19 @@ La clé s'affiche devant le nom des tâches dans la page Projets.
 - Onglet **Tâches** dans Projets et clients : tâches ouvertes de tous les projets (clé, nom, projet, étape, dernier
   temps passé), filtres par projet et par étape, recherche par clé ou par nom, « Nouvelle tâche ». Hors ligne.
 
+Fait le 7 décembre 2026 (`app/lib/features/tasks/`, `services/app/routes/tasks.py`), avec ces précisions :
+- la fiche s'ouvre aussi par `/tasks/<id>?from=…` (le retour ramène à la page d'origine) ; une sous-tâche a sa
+  propre fiche, avec un lien vers sa tâche ;
+- le temps porte sur les entrées présentes sur l'appareil ; les 20 entrées les plus récentes s'ouvrent pour être
+  corrigées ;
+- liens des commits : GitHub, GitLab (`gitlab.com` ou hôte `gitlab.…`) et Bitbucket ; aucun pour un dépôt local ;
+  une tâche inconnue, supprimée ou d'un autre workspace répond 404 ;
+- la liste trie par dernière activité (sous-tâches comprises), puis les plus récentes ; la recherche trouve aussi
+  les sous-tâches et les tâches des projets archivés, par clé, par numéro seul (« 42 ») ou par nom sans accents ;
+- le filtre par étape attend le lot 2 ; « Nouvelle tâche » suit le réglage Création de tâches, l'estimation reste
+  aux managers ;
+- les actions des managers (terminer, rouvrir, modifier) sont aussi sur la fiche.
+
 ## Lot 2 — Description et étape
 
 - `tasks.description` (Markdown, 20 000 caractères au plus) et `tasks.stage` (`todo` | `in_progress`, nullable).
@@ -86,7 +99,7 @@ La clé s'affiche devant le nom des tâches dans la page Projets.
 | Lot | Contenu | Taille | État |
 |---|---|---|---|
 | 0 Numéro de tâche | Migration 0032 (préfixe, compteur, trigger), analyseurs Python et Dart, clé dans la page Projets, réglage du préfixe | S | fait (7 décembre 2026) |
-| 1 Fiche et liste | Fiche `/tasks/:id`, commits par `GET /api/tasks/<id>/code`, onglet Tâches | M | validé |
+| 1 Fiche et liste | Fiche `/tasks/:id`, commits par `GET /api/tasks/<id>/code`, onglet Tâches | M | fait (7 décembre 2026) |
 | 2 Description et étape | Colonnes, garde, sélecteur, étape posée par Claude | S | validé |
 | 3 Plans et reprise | Réglage, outil `save_plan`, hook, `task_plans`, routes, volet Plans ; `CLK-42` dans `set_current_task` | M | validé |
 

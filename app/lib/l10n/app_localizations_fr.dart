@@ -2840,6 +2840,88 @@ class AppLocalizationsFr extends AppLocalizations {
       'De 2 à 10 lettres ou chiffres, en commençant par une lettre.';
 
   @override
+  String get tasks => 'Tâches';
+
+  @override
+  String get searchTasks => 'Clé ou nom';
+
+  @override
+  String get showDoneTasks => 'Terminées';
+
+  @override
+  String get noTasksMessage =>
+      'Créez une tâche ici, ou laissez Claude Code les créer : il range chaque session dans une tâche.';
+
+  @override
+  String lastActivityOn(String date) {
+    return 'Dernière activité le $date';
+  }
+
+  @override
+  String get taskNotFound => 'Tâche introuvable';
+
+  @override
+  String get taskNotFoundMessage =>
+      'Elle a été supprimée, ou n\'est pas encore arrivée sur cet appareil.';
+
+  @override
+  String get copyTaskKey => 'Copier la clé';
+
+  @override
+  String get taskKeyPending => 'Clé attribuée à la prochaine synchronisation';
+
+  @override
+  String get taskDone => 'Terminée';
+
+  @override
+  String get taskOpen => 'Ouverte';
+
+  @override
+  String get timeSpent => 'Temps passé';
+
+  @override
+  String get timeSpentHelp =>
+      'Sous-tâches comprises, d\'après les entrées que vous voyez.';
+
+  @override
+  String get noTimeOnTask => 'Aucun temps sur cette tâche pour l\'instant.';
+
+  @override
+  String get noSubtasks => 'Aucune sous-tâche.';
+
+  @override
+  String get branch => 'Branche';
+
+  @override
+  String get branchHelp =>
+      'Nom proposé pour une branche Git, avec la clé de la tâche.';
+
+  @override
+  String get copyBranchName => 'Copier le nom de branche';
+
+  @override
+  String get commits => 'Commits';
+
+  @override
+  String get commitsHelp =>
+      'Commits faits pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches.';
+
+  @override
+  String get noCommits => 'Aucun commit pour l\'instant.';
+
+  @override
+  String get commitsUnavailable =>
+      'Commits indisponibles : le serveur ne répond pas.';
+
+  @override
+  String get recentEntries => 'Entrées';
+
+  @override
+  String recentEntriesHelp(int count) {
+    return 'Les $count plus récentes.';
+  }
+
+  @override
   String get taskCreationManagers => 'Managers et administrateurs';
 
   @override

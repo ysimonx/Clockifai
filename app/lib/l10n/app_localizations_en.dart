@@ -2816,6 +2816,87 @@ class AppLocalizationsEn extends AppLocalizations {
       '2 to 10 letters or digits, starting with a letter.';
 
   @override
+  String get tasks => 'Tasks';
+
+  @override
+  String get searchTasks => 'Key or name';
+
+  @override
+  String get showDoneTasks => 'Done';
+
+  @override
+  String get noTasksMessage =>
+      'Create a task here, or let Claude Code create them: it files each session under a task.';
+
+  @override
+  String lastActivityOn(String date) {
+    return 'Last activity on $date';
+  }
+
+  @override
+  String get taskNotFound => 'Task not found';
+
+  @override
+  String get taskNotFoundMessage =>
+      'It was deleted, or hasn\'t reached this device yet.';
+
+  @override
+  String get copyTaskKey => 'Copy key';
+
+  @override
+  String get taskKeyPending => 'Key assigned at the next sync';
+
+  @override
+  String get taskDone => 'Done';
+
+  @override
+  String get taskOpen => 'Open';
+
+  @override
+  String get timeSpent => 'Time spent';
+
+  @override
+  String get timeSpentHelp =>
+      'Including subtasks, from the entries you can see.';
+
+  @override
+  String get noTimeOnTask => 'No time on this task yet.';
+
+  @override
+  String get noSubtasks => 'No subtasks.';
+
+  @override
+  String get branch => 'Branch';
+
+  @override
+  String get branchHelp => 'Suggested Git branch name, with the task key.';
+
+  @override
+  String get copyBranchName => 'Copy branch name';
+
+  @override
+  String get commits => 'Commits';
+
+  @override
+  String get commitsHelp =>
+      'Commits made during Claude Code sessions filed under this task or its subtasks.';
+
+  @override
+  String get noCommits => 'No commits yet.';
+
+  @override
+  String get commitsUnavailable =>
+      'Commits unavailable: the server isn\'t responding.';
+
+  @override
+  String get recentEntries => 'Entries';
+
+  @override
+  String recentEntriesHelp(int count) {
+    return 'The $count most recent.';
+  }
+
+  @override
   String get taskCreationManagers => 'Managers and admins';
 
   @override

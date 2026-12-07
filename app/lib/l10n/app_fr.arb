@@ -1767,6 +1767,44 @@
     }
   },
   "taskKeyPrefixInvalid": "De 2 à 10 lettres ou chiffres, en commençant par une lettre.",
+  "tasks": "Tâches",
+  "searchTasks": "Clé ou nom",
+  "showDoneTasks": "Terminées",
+  "noTasksMessage": "Créez une tâche ici, ou laissez Claude Code les créer : il range chaque session dans une tâche.",
+  "lastActivityOn": "Dernière activité le {date}",
+  "@lastActivityOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "taskNotFound": "Tâche introuvable",
+  "taskNotFoundMessage": "Elle a été supprimée, ou n'est pas encore arrivée sur cet appareil.",
+  "copyTaskKey": "Copier la clé",
+  "taskKeyPending": "Clé attribuée à la prochaine synchronisation",
+  "taskDone": "Terminée",
+  "taskOpen": "Ouverte",
+  "timeSpent": "Temps passé",
+  "timeSpentHelp": "Sous-tâches comprises, d'après les entrées que vous voyez.",
+  "noTimeOnTask": "Aucun temps sur cette tâche pour l'instant.",
+  "noSubtasks": "Aucune sous-tâche.",
+  "branch": "Branche",
+  "branchHelp": "Nom proposé pour une branche Git, avec la clé de la tâche.",
+  "copyBranchName": "Copier le nom de branche",
+  "commits": "Commits",
+  "commitsHelp": "Commits faits pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches.",
+  "noCommits": "Aucun commit pour l'instant.",
+  "commitsUnavailable": "Commits indisponibles : le serveur ne répond pas.",
+  "recentEntries": "Entrées",
+  "recentEntriesHelp": "Les {count} plus récentes.",
+  "@recentEntriesHelp": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "taskCreationManagers": "Managers et administrateurs",
   "tax": "TVA",
   "taxPercent": "TVA",

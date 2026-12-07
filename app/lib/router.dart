@@ -14,6 +14,8 @@ import 'features/projects/projects_page.dart';
 import 'features/reports/reports_page.dart';
 import 'features/schedule/schedule_page.dart';
 import 'features/settings/settings_page.dart';
+import 'features/tasks/task_sheet_page.dart';
+import 'features/tasks/tasks_page.dart';
 import 'features/tags/tags_page.dart';
 import 'features/team/team_page.dart';
 import 'features/team_entry/team_entry_page.dart';
@@ -95,6 +97,17 @@ GoRouter buildRouter(SessionController session) {
           GoRoute(path: '/approvals', pageBuilder: (_, _) => page(const ApprovalsPage())),
           GoRoute(path: '/invoices', pageBuilder: (_, _) => page(const InvoicesPage())),
           GoRoute(path: '/projects', pageBuilder: (_, _) => page(const ProjectsPage())),
+          // Tâches (plans/23-fiche-de-tache.md) : la liste, et la fiche d'une tâche ; ?from= : la page du retour.
+          GoRoute(path: '/tasks', pageBuilder: (_, _) => page(const TasksPage())),
+          GoRoute(
+            path: '/tasks/:id',
+            pageBuilder: (_, state) {
+              final id = state.pathParameters['id']!;
+              final from = state.uri.queryParameters['from'];
+              final local = from != null && from.startsWith('/') && !from.startsWith('//');
+              return page(TaskSheetPage(key: ValueKey(id), taskId: id, from: local ? from : null));
+            },
+          ),
           GoRoute(path: '/clients', pageBuilder: (_, _) => page(const ClientsPage())),
           GoRoute(path: '/tags', pageBuilder: (_, _) => page(const TagsPage())),
           GoRoute(path: '/team', pageBuilder: (_, _) => page(const TeamPage())),

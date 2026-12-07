@@ -153,6 +153,39 @@ class TimeEntryRepository {
     return rows.map(_toEntryRow).toList();
   }
 
+  /// Entrées de [taskIds] (une tâche et ses sous-tâches : fiche de tâche, plans/23-fiche-de-tache.md), les plus
+  /// récentes d'abord, en cours comprises : celles que la sync a fournies à cet appareil (les siennes, celles de son
+  /// agent Claude, celles de l'équipe pour un manager ou un chef d'équipe).
+  Stream<List<EntryRow>> watchTaskEntries(String workspaceId, List<String> taskIds) {
+    if (taskIds.isEmpty) return Stream.value(const []);
+    final marks = List.filled(taskIds.length, '?').join(', ');
+    return db
+        .customSelect(
+          'SELECT te.*, (SELECT group_concat(tet.tag_id) FROM time_entry_tags tet '
+          'WHERE tet.time_entry_id = te.id) AS tag_ids, $_aiColumns '
+          'FROM time_entries te WHERE te.workspace_id = ? AND te.deleted_at IS NULL AND te.task_id IN ($marks) '
+          'ORDER BY unixepoch(te.start_at) DESC',
+          variables: [Variable<String>(workspaceId), for (final id in taskIds) Variable<String>(id)],
+          readsFrom: {db.timeEntries, db.timeEntryTags, db.agentUsage},
+        )
+        .watch()
+        .map((rows) => rows.map(_toEntryRow).toList());
+  }
+
+  /// Début de l'entrée la plus récente de chaque tâche (liste des tâches, plan 23), parmi les entrées de l'appareil.
+  Stream<Map<String, DateTime>> watchLastActivity(String workspaceId) => db
+      .customSelect(
+        'SELECT task_id, MAX(unixepoch(start_at)) AS last FROM time_entries '
+        'WHERE workspace_id = ?1 AND deleted_at IS NULL AND task_id IS NOT NULL GROUP BY task_id',
+        variables: [Variable<String>(workspaceId)],
+        readsFrom: {db.timeEntries},
+      )
+      .watch()
+      .map((rows) => {
+            for (final r in rows)
+              r.read<String>('task_id'): DateTime.fromMillisecondsSinceEpoch(r.read<int>('last') * 1000, isUtc: true),
+          });
+
   /// Dernières entrées terminées de l'utilisateur, une par couple description / projet / tâche
   /// (la plus récente) : ce qu'on relance d'un clic (« Continuer »).
   Stream<List<EntryRow>> watchRecent(String workspaceId, String userId, {int limit = 5}) {

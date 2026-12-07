@@ -1,0 +1,518 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/catalog.dart';
+import '../../core/di.dart';
+import '../../core/format.dart';
+import '../../core/l10n.dart';
+import '../../core/session.dart';
+import '../../core/task_keys.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/common.dart';
+import '../../core/widgets/pickers.dart';
+import '../../core/widgets/teammates.dart' show memberName;
+import '../../core/widgets/ticket_link.dart';
+import '../../data/drift/database.dart';
+import '../../data/repositories/time_entry_repository.dart';
+import '../time_entries/entry_dialog.dart';
+import 'task_dialog.dart';
+import 'tasks_api.dart';
+
+/// Temps d'une tâche et de ses sous-tâches, d'après les entrées présentes sur l'appareil : total, humains, Claude
+/// (agents, plan 10), par personne (le plus de temps d'abord) et par tâche, dernière activité.
+class TaskTime {
+  const TaskTime({
+    this.total = 0,
+    this.humans = 0,
+    this.agents = 0,
+    this.people = const [],
+    this.byTask = const {},
+    this.last,
+  });
+
+  factory TaskTime.of(List<EntryRow> rows, bool Function(String userId) isAgent) {
+    var humans = 0, agents = 0;
+    final people = <String, int>{};
+    final byTask = <String, int>{};
+    DateTime? last;
+    for (final r in rows) {
+      final s = r.seconds;
+      if (isAgent(r.entry.userId)) {
+        agents += s;
+      } else {
+        humans += s;
+      }
+      people[r.entry.userId] = (people[r.entry.userId] ?? 0) + s;
+      if (r.entry.taskId case final t?) byTask[t] = (byTask[t] ?? 0) + s;
+      if (last == null || r.entry.startAt.isAfter(last)) last = r.entry.startAt;
+    }
+    final sorted = people.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return TaskTime(
+      total: humans + agents,
+      humans: humans,
+      agents: agents,
+      people: [for (final e in sorted) (userId: e.key, seconds: e.value)],
+      byTask: byTask,
+      last: last,
+    );
+  }
+
+  final int total;
+  final int humans;
+  final int agents;
+  final List<({String userId, int seconds})> people;
+  final Map<String, int> byTask;
+  final DateTime? last;
+}
+
+/// Fiche d'une tâche (plans/23-fiche-de-tache.md, lot 1) : chemin, clé, ticket du client, statut, temps des humains
+/// et de Claude, sous-tâches, nom de branche, entrées récentes, lus dans la base locale ; commits, en ligne.
+class TaskSheetPage extends StatefulWidget {
+  const TaskSheetPage({super.key, required this.taskId, this.from});
+  final String taskId;
+
+  /// Page d'où l'on vient (retour) ; à défaut, la liste des tâches.
+  final String? from;
+
+  @override
+  State<TaskSheetPage> createState() => _TaskSheetPageState();
+}
+
+class _TaskSheetPageState extends State<TaskSheetPage> {
+  static const _recentEntries = 20;
+
+  String? _idsKey;
+  Stream<List<EntryRow>>? _entries;
+  late Future<List<TaskCommit>> _commits = TasksApi.commits(widget.taskId);
+
+  /// Le flux des entrées suit la famille de la tâche (une sous-tâche ajoutée le relance).
+  Stream<List<EntryRow>> _entriesOf(String workspaceId, List<String> ids) {
+    final key = ids.join(',');
+    if (key != _idsKey) {
+      _idsKey = key;
+      _entries = entriesRepo.watchTaskEntries(workspaceId, ids);
+    }
+    return _entries!;
+  }
+
+  void _back(BuildContext context) => context.go(widget.from ?? '/tasks');
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final session = context.watch<SessionController>();
+    final catalog = context.watch<CatalogController>();
+    final task = catalog.task(widget.taskId);
+    if (task == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: IconButton(tooltip: MaterialLocalizations.of(context).backButtonTooltip, icon: const Icon(Icons.arrow_back), onPressed: () => _back(context)),
+        ),
+        Expanded(child: EmptyState(icon: Icons.task_alt, title: l.taskNotFound, message: l.taskNotFoundMessage)),
+      ]);
+    }
+    final subtasks = task.parentId == null ? CatalogController.byStatus(catalog.tasks.where((s) => s.parentId == task.id)) : const <Task>[];
+    final ids = [task.id, for (final s in subtasks) s.id];
+    return StreamBuilder<List<EntryRow>>(
+      stream: _entriesOf(session.workspaceId!, ids),
+      builder: (context, snap) {
+        final rows = snap.data ?? const <EntryRow>[];
+        final time = TaskTime.of(rows, catalog.isAgent);
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+              _Header(task: task, onBack: () => _back(context)),
+              const SizedBox(height: 16),
+              _TimeCard(task: task, time: time),
+              if (task.parentId == null) ...[
+                const SizedBox(height: 12),
+                _SubtasksCard(task: task, subtasks: subtasks, time: time),
+              ],
+              const SizedBox(height: 12),
+              _BranchCard(task: task),
+              const SizedBox(height: 12),
+              _CommitsCard(
+                commits: _commits,
+                onRetry: () => setState(() => _commits = TasksApi.commits(widget.taskId)),
+                taskId: task.id,
+              ),
+              if (rows.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _EntriesCard(rows: rows.take(_recentEntries).toList(), task: task, more: rows.length > _recentEntries),
+              ],
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Clé, chemin Projet › Tâche, nom, ticket du client, statut ; actions des managers.
+class _Header extends StatelessWidget {
+  const _Header({required this.task, required this.onBack});
+  final Task task;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final session = context.watch<SessionController>();
+    final catalog = context.watch<CatalogController>();
+    final project = catalog.project(task.projectId);
+    final parent = catalog.task(task.parentId);
+    final key = taskKey(task, session.workspace);
+    final done = task.status == 'done';
+    final outline = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      IconButton(tooltip: MaterialLocalizations.of(context).backButtonTooltip, icon: const Icon(Icons.arrow_back), onPressed: onBack),
+      const SizedBox(width: 4),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (key != null)
+              ActionChip(
+                label: Text(key, style: const TextStyle(fontFamily: monoFont, fontWeight: FontWeight.w600)),
+                tooltip: l.copyTaskKey,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _copy(context, key),
+              )
+            else
+              Text(l.taskKeyPending, style: outline),
+            if (project != null)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                ColorDot(project.color),
+                const SizedBox(width: 6),
+                Text(project.name, style: TextStyle(color: colorFromHex(project.color), fontWeight: FontWeight.w600)),
+                if (catalog.client(project.clientId) case final client?) Text(' · ${client.name}', style: outline),
+              ]),
+            if (parent != null)
+              InkWell(
+                onTap: () => context.go('/tasks/${parent.id}'),
+                child: Text('${parent.name} ›', style: outline?.copyWith(decoration: TextDecoration.underline)),
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Text(task.name,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                  decoration: done ? TextDecoration.lineThrough : null, color: done ? theme.colorScheme.outline : null)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Chip(
+              avatar: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 16),
+              label: Text(done ? l.taskDone : l.taskOpen),
+              visualDensity: VisualDensity.compact,
+            ),
+            if (task.ticketKey != null || task.ticketUrl != null)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${l.ticket} : ${task.ticketKey ?? task.ticketUrl}', style: outline),
+                TicketLink(task: task),
+              ]),
+          ]),
+        ]),
+      ),
+      if (session.isManager) ...[
+        IconButton(
+          tooltip: done ? l.reopen : l.markDone,
+          icon: Icon(done ? Icons.undo : Icons.done),
+          onPressed: () => done ? catalogRepo.reopenTask(task.id) : catalogRepo.updateTask(task.id, status: 'done'),
+        ),
+        IconButton(
+          tooltip: l.editTask,
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => showTaskDialog(context, task: task),
+        ),
+      ],
+    ]);
+  }
+}
+
+void _copy(BuildContext context, String text) {
+  Clipboard.setData(ClipboardData(text: text));
+  showSnack(context, context.l10n.copied);
+}
+
+/// Carte d'une section de la fiche.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.children, this.trailing, this.help});
+  final String title;
+  final String? help;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+            ?trailing,
+          ]),
+          if (help != null) ...[
+            const SizedBox(height: 2),
+            Text(help!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+          ],
+          const SizedBox(height: 8),
+          ...children,
+        ]),
+      ),
+    );
+  }
+}
+
+class _TimeCard extends StatelessWidget {
+  const _TimeCard({required this.task, required this.time});
+  final Task task;
+  final TaskTime time;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final catalog = context.watch<CatalogController>();
+    final locale = context.localeTag;
+    final estimate = task.estimateSeconds;
+    Widget stat(String label, String value, {Color? color}) => Padding(
+          padding: const EdgeInsets.only(right: 32, bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+            Text(value, style: theme.textTheme.titleLarge?.copyWith(color: color)),
+          ]),
+        );
+    return _Section(
+      title: l.timeSpent,
+      help: l.timeSpentHelp,
+      children: [
+        if (time.total == 0)
+          Text(l.noTimeOnTask, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline))
+        else ...[
+          Wrap(children: [
+            stat(l.total, formatHm(time.total)),
+            if (time.agents > 0) ...[stat(l.humans, formatHm(time.humans)), stat('Claude', formatHm(time.agents))],
+            if (estimate != null && estimate > 0)
+              stat(l.estimate, formatHm(estimate),
+                  color: time.total >= estimate
+                      ? theme.colorScheme.error
+                      : (time.total * 10 >= estimate * 8 ? AppColors.of(context).warning : null)),
+          ]),
+          for (final p in time.people)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(children: [
+                Icon(catalog.isAgent(p.userId) ? Icons.smart_toy_outlined : Icons.person_outline,
+                    size: 18, color: theme.colorScheme.outline),
+                const SizedBox(width: 8),
+                Expanded(child: Text(memberName(catalog.memberOf(p.userId)), overflow: TextOverflow.ellipsis)),
+                Text(formatHm(p.seconds), style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              ]),
+            ),
+          if (time.last case final last?) ...[
+            const SizedBox(height: 6),
+            Text(l.lastActivityOn(DateFormat.yMMMd(locale).format(last.toLocal())),
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _SubtasksCard extends StatelessWidget {
+  const _SubtasksCard({required this.task, required this.subtasks, required this.time});
+  final Task task;
+  final List<Task> subtasks;
+  final TaskTime time;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final session = context.watch<SessionController>();
+    return _Section(
+      title: l.subtasks,
+      trailing: session.canCreateTasks && task.status == 'active'
+          ? TextButton.icon(
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(l.createSubtask),
+              onPressed: () async {
+                final name = await promptText(context, title: l.newSubtaskIn(task.name), label: l.name);
+                if (name != null && name.trim().isNotEmpty) {
+                  await catalogRepo.createTask(task.workspaceId, task.projectId, name, parentId: task.id);
+                }
+              },
+            )
+          : null,
+      children: [
+        if (subtasks.isEmpty)
+          Text(l.noSubtasks, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline)),
+        for (final s in subtasks)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(s.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked, size: 18),
+            title: _TaskTitle(task: s),
+            trailing: Text(formatHm(time.byTask[s.id] ?? 0)),
+            onTap: () => context.go('/tasks/${s.id}?from=/tasks/${task.id}'),
+          ),
+      ],
+    );
+  }
+}
+
+/// « CLK-42  Nom », barré si la tâche est terminée.
+class _TaskTitle extends StatelessWidget {
+  const _TaskTitle({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final session = context.read<SessionController>();
+    return Text.rich(
+      TextSpan(children: [
+        if (taskKey(task, session.workspace) case final key?)
+          TextSpan(text: '$key  ', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+        TextSpan(text: task.name),
+      ]),
+      style: task.status == 'done' ? TextStyle(decoration: TextDecoration.lineThrough, color: theme.colorScheme.outline) : null,
+    );
+  }
+}
+
+class _BranchCard extends StatelessWidget {
+  const _BranchCard({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final session = context.watch<SessionController>();
+    final branch = branchName(task, session.workspace);
+    return _Section(
+      title: l.branch,
+      help: l.branchHelp,
+      children: [
+        if (branch == null)
+          Text(l.taskKeyPending, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline))
+        else
+          Row(children: [
+            Expanded(child: SelectableText(branch, style: const TextStyle(fontFamily: monoFont))),
+            IconButton(tooltip: l.copyBranchName, icon: const Icon(Icons.copy, size: 18), onPressed: () => _copy(context, branch)),
+          ]),
+      ],
+    );
+  }
+}
+
+class _CommitsCard extends StatelessWidget {
+  const _CommitsCard({required this.commits, required this.onRetry, required this.taskId});
+  final Future<List<TaskCommit>> commits;
+  final VoidCallback onRetry;
+  final String taskId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final catalog = context.watch<CatalogController>();
+    final locale = context.localeTag;
+    final outline = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
+    return FutureBuilder<List<TaskCommit>>(
+      future: commits,
+      builder: (context, snap) => _Section(
+        title: l.commits,
+        help: l.commitsHelp,
+        trailing: snap.hasError ? TextButton(onPressed: onRetry, child: Text(l.retry)) : null,
+        children: [
+          if (snap.connectionState != ConnectionState.done)
+            const Align(alignment: Alignment.centerLeft, child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+          else if (snap.hasError)
+            Text(l.commitsUnavailable, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline))
+          else if (snap.data!.isEmpty)
+            Text(l.noCommits, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline))
+          else
+            for (final c in snap.data!)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Text(c.shortSha, style: const TextStyle(fontFamily: monoFont)),
+                title: Text(c.subject.isEmpty ? c.shortSha : c.subject, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    [
+                      c.repository,
+                      ?c.branch,
+                      if (c.at != null) DateFormat.yMMMd(locale).add_Hm().format(c.at!.toLocal()),
+                      if (c.authorUserId != null) memberName(catalog.memberOf(c.authorUserId!)),
+                      if (c.taskId != taskId) ?catalog.task(c.taskId)?.name,
+                    ].join(' · '),
+                    style: outline),
+                trailing: c.url == null ? null : const Icon(Icons.open_in_new, size: 18),
+                onTap: c.url == null
+                    ? null
+                    : () async {
+                        final opened = await launchUrl(Uri.parse(c.url!), mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank')
+                            .catchError((_) => false);
+                        if (!opened && context.mounted) showSnack(context, l.cannotOpenLink(c.url!));
+                      },
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EntriesCard extends StatelessWidget {
+  const _EntriesCard({required this.rows, required this.task, required this.more});
+  final List<EntryRow> rows;
+  final Task task;
+  final bool more;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final catalog = context.watch<CatalogController>();
+    final locale = context.localeTag;
+    final outline = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
+    return _Section(
+      title: l.recentEntries,
+      help: more ? l.recentEntriesHelp(rows.length) : null,
+      children: [
+        for (final r in rows)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(catalog.isAgent(r.entry.userId) ? Icons.smart_toy_outlined : Icons.person_outline, size: 18),
+            title: Text(
+                r.entry.description.isNotEmpty
+                    ? r.entry.description
+                    : (r.entry.taskId == task.id ? task.name : (catalog.task(r.entry.taskId)?.name ?? task.name)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+                [
+                  DateFormat.yMMMd(locale).format(r.entry.startAt.toLocal()),
+                  memberName(catalog.memberOf(r.entry.userId)),
+                  if (r.entry.taskId != task.id) ?catalog.task(r.entry.taskId)?.name,
+                ].join(' · '),
+                style: outline),
+            trailing: r.entry.endAt == null ? ElapsedText(r.entry.startAt) : Text(formatHm(r.seconds)),
+            onTap: () => showEntryDialog(context, entry: r.entry, tagIds: r.tagIds),
+          ),
+      ],
+    );
+  }
+}

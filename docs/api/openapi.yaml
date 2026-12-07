@@ -58,6 +58,10 @@ tags:
     description: |
       Traces d'une journée pour la page « Aujourd'hui » (plan 13, lots 4 et 11) : agenda de la personne (adresse
       iCal privée, lue par le serveur) et ses propres commits. JWT de l'utilisateur.
+  - name: tâches
+    description: |
+      Fiche d'une tâche, partie en ligne (plan 23) : ce qui n'est pas synchronisé vers les appareils. Le reste de la
+      fiche (tâche, sous-tâches, temps) est lu dans la base locale. JWT de l'utilisateur.
   - name: assistant
     description: |
       « Demander à Clockifai » (plan 13, lot 12) : questions sur le temps passé, réponses de Claude (API Anthropic)
@@ -643,6 +647,47 @@ paths:
       responses:
         "204": { description: Agenda retiré. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/tasks/{task_id}/code:
+    get:
+      tags: [tâches]
+      operationId: getTaskCode
+      summary: Commits d'une tâche et de ses sous-tâches
+      description: |
+        Commits rattachés par l'entrée d'agent de leur session (`code_commits.time_entry_id`) à la tâche ou à l'une
+        de ses sous-tâches, les plus récents d'abord (200 au plus). Lisibles par tout membre actif du workspace de la
+        tâche, comme `code_commits` par PostgREST. `url` : page du commit sur GitHub, GitLab (`gitlab.com` ou hôte
+        `gitlab.…`) ou Bitbucket, déduite de la clé du dépôt ; nulle pour un dépôt local ou une autre forge.
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Commits de la tâche.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commits]
+                properties:
+                  commits:
+                    type: array
+                    items:
+                      type: object
+                      required: [sha, subject, repository, task_id]
+                      properties:
+                        sha: { type: string }
+                        subject: { type: string }
+                        branch: { type: [string, "null"] }
+                        at: { type: [string, "null"], format: date-time, description: "Date du commit, sinon date où le poste l'a vu." }
+                        repository: { type: string, description: "Nom du dépôt (dernier segment de sa clé)." }
+                        url: { type: [string, "null"], format: uri }
+                        task_id: { type: string, format: uuid, description: "La tâche ou la sous-tâche de l'entrée." }
+                        author_user_id: { type: [string, "null"], format: uuid, description: "Auteur reconnu par son email." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Tâche inconnue ou supprimée, ou d'un workspace dont l'utilisateur n'est pas membre actif (`task not found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/tokens:
     post:
       tags: [jetons personnels]

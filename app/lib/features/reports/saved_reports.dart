@@ -11,7 +11,8 @@ import '../../core/session.dart';
 import '../../core/widgets/common.dart';
 
 /// Rapports partagés (plans/18-rapports-presence-alertes-partage.md, lot 3) : un rapport enregistré par un manager,
-/// avec un lien public en lecture seule. Gérés par Flask (`/api/reports/saved`), donc en ligne seulement.
+/// avec un lien public en lecture seule. Gérés par Flask (`/api/reports/saved`), donc en ligne seulement. Un suivi de
+/// budget (`kind = budget`, plans/24-suivi-de-budget.md) est le même objet, lié à un client.
 
 /// Période et filtres du rapport affiché, à enregistrer tels quels.
 class ReportDraft {
@@ -31,6 +32,8 @@ class ReportDraft {
 class SavedReport {
   SavedReport.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
+        kind = j['kind'] as String? ?? 'report',
+        filters = {for (final e in (j['filters'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
         name = j['name'] as String,
         period = j['period'] as String,
         from = j['date_from'] == null ? null : DateTime.parse(j['date_from'] as String),
@@ -41,6 +44,10 @@ class SavedReport {
         schedule = j['schedule'] as String?,
         recipients = [for (final e in j['recipients'] as List? ?? const []) e as String];
   final String id;
+
+  /// `report`, ou `budget` : le suivi de budget du client `filters['client_id']`.
+  final String kind;
+  final Map<String, String> filters;
   final String name;
   final String period;
   final DateTime? from;
@@ -60,9 +67,22 @@ class SavedReport {
 Future<void> showSavedReports(BuildContext context, ReportDraft current) =>
     showDialog<void>(context: context, builder: (_) => _SavedReportsDialog(current: current));
 
+/// Suivis de budget partagés d'un client (Projets et clients › Clients, menu du client).
+Future<void> showBudgetReports(BuildContext context, {required String clientId, required String clientName}) =>
+    showDialog<void>(
+        context: context,
+        builder: (_) => _SavedReportsDialog(
+            current: ReportDraft(period: 'this_month', filters: {'client_id': clientId}),
+            budgetClient: (id: clientId, name: clientName)));
+
+typedef BudgetClient = ({String id, String name});
+
 class _SavedReportsDialog extends StatefulWidget {
-  const _SavedReportsDialog({required this.current});
+  const _SavedReportsDialog({required this.current, this.budgetClient});
   final ReportDraft current;
+
+  /// Suivis de budget de ce client seulement ; null : tous les rapports partagés.
+  final BudgetClient? budgetClient;
 
   @override
   State<_SavedReportsDialog> createState() => _SavedReportsDialogState();
@@ -110,7 +130,8 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
 
   Future<void> _create() async {
     final draft = await showDialog<Map<String, dynamic>>(
-        context: context, builder: (_) => _NewSharedReport(current: widget.current, mail: _mail));
+        context: context,
+        builder: (_) => _NewSharedReport(current: widget.current, mail: _mail, budgetClient: widget.budgetClient));
     if (draft == null) return;
     await _call(() => ServicesApi.post('/api/reports/saved', {'workspace_id': _wid, ...draft}));
   }
@@ -128,8 +149,9 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final theme = Theme.of(context);
+    final client = widget.budgetClient;
     return AlertDialog(
-      title: Text(l.sharedReports),
+      title: Text(client == null ? l.sharedReports : l.budgetReportName(client.name)),
       content: SizedBox(
         width: 560,
         child: FutureBuilder<({List<SavedReport> reports, bool mail})>(
@@ -137,12 +159,18 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
           builder: (context, snap) {
             if (snap.hasError) return Text(l.onlineOnly);
             if (!snap.hasData) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-            final reports = snap.data!.reports;
+            final reports = [
+              for (final r in snap.data!.reports)
+                if (client == null || (r.kind == 'budget' && r.filters['client_id'] == client.id)) r,
+            ];
             return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.sharedReportsHelp, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+              Text(client == null ? l.sharedReportsHelp : l.budgetReportsHelp,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
               const SizedBox(height: 8),
               if (reports.isEmpty)
-                Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(l.noSharedReports))
+                Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(client == null ? l.noSharedReports : l.noBudgetReports))
               else
                 Flexible(
                   child: ListView(shrinkWrap: true, children: [
@@ -152,6 +180,7 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
                         leading: Icon(r.publicPath == null ? Icons.link_off : Icons.link),
                         title: Text(r.name),
                         subtitle: Text([
+                          if (r.kind == 'budget' && client == null) l.budgetTracking,
                           periodLabel(context, r.period, r.from, r.to),
                           if (r.detailed) l.sharedDetailedShort,
                           if (r.publicPath == null) l.sharedLinkOff,
@@ -200,7 +229,10 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l.close)),
-        FilledButton.icon(onPressed: _busy ? null : _create, icon: const Icon(Icons.add_link), label: Text(l.shareThisReport)),
+        FilledButton.icon(
+            onPressed: _busy ? null : _create,
+            icon: const Icon(Icons.add_link),
+            label: Text(client == null ? l.shareThisReport : l.shareBudget)),
       ],
     );
   }
@@ -224,16 +256,21 @@ String periodLabel(BuildContext context, String period, DateTime? from, DateTime
 
 /// Nom et options d'un nouveau rapport partagé ; renvoie le corps de la requête, ou null.
 class _NewSharedReport extends StatefulWidget {
-  const _NewSharedReport({required this.current, required this.mail});
+  const _NewSharedReport({required this.current, required this.mail, this.budgetClient});
   final ReportDraft current;
   final bool mail;
+
+  /// Suivi de budget de ce client : la période (détail des entrées) se choisit ici.
+  final BudgetClient? budgetClient;
 
   @override
   State<_NewSharedReport> createState() => _NewSharedReportState();
 }
 
 class _NewSharedReportState extends State<_NewSharedReport> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(
+      text: widget.budgetClient == null ? '' : context.l10n.budgetReportName(widget.budgetClient!.name));
+  late String _period = widget.current.period;
   bool _detailed = false;
   bool _amounts = true;
   bool _public = true;
@@ -253,10 +290,11 @@ class _NewSharedReportState extends State<_NewSharedReport> {
     if (name.isEmpty || (_schedule != null && recipients.isEmpty)) return;
     final c = widget.current;
     Navigator.pop(context, <String, dynamic>{
+      if (widget.budgetClient != null) 'kind': 'budget',
       'name': name,
-      'period': c.period,
-      if (c.period == 'custom') 'date_from': dayKey(c.from!),
-      if (c.period == 'custom') 'date_to': dayKey(c.to!),
+      'period': _period,
+      if (_period == 'custom') 'date_from': dayKey(c.from!),
+      if (_period == 'custom') 'date_to': dayKey(c.to!),
       'filters': c.filters,
       'rounding': c.rounding,
       'detailed': _detailed,
@@ -271,8 +309,9 @@ class _NewSharedReportState extends State<_NewSharedReport> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = widget.current;
+    final budget = widget.budgetClient != null;
     return AlertDialog(
-      title: Text(l.shareThisReport),
+      title: Text(budget ? l.shareBudget : l.shareThisReport),
       content: SizedBox(
         width: 420,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -283,12 +322,23 @@ class _NewSharedReportState extends State<_NewSharedReport> {
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 8),
-          Text(l.sharedReportPeriod(periodLabel(context, c.period, c.from, c.to)), style: Theme.of(context).textTheme.bodySmall),
+          if (budget)
+            DropdownButtonFormField<String>(
+              initialValue: _period,
+              decoration: InputDecoration(labelText: l.budgetReportPeriod),
+              items: [
+                for (final p in const ['this_week', 'last_week', 'this_month', 'last_month', 'this_year'])
+                  DropdownMenuItem(value: p, child: Text(periodLabel(context, p, null, null))),
+              ],
+              onChanged: (v) => setState(() => _period = v ?? _period),
+            )
+          else
+            Text(l.sharedReportPeriod(periodLabel(context, c.period, c.from, c.to)), style: Theme.of(context).textTheme.bodySmall),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _detailed,
             onChanged: (v) => setState(() => _detailed = v!),
-            title: Text(l.sharedDetailed),
+            title: Text(budget ? l.budgetDetailed : l.sharedDetailed),
           ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,

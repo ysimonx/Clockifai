@@ -5,9 +5,10 @@ from __future__ import annotations
 from app.services.budget_alerts import Alert, compose, describe
 
 
-def _alert(metric: str, used: int, budget: int, name: str = "Chantier", project: str | None = None) -> Alert:
+def _alert(metric: str, used: int, budget: int, name: str = "Chantier", project: str | None = None,
+           period: str = "") -> Alert:
     return Alert(workspace_id="w", target_id="t", metric=metric, name=name, project_name=project, used=used,
-                 budget=budget, threshold=100)
+                 budget=budget, threshold=100, period=period)
 
 
 def test_describe_in_french_and_english():
@@ -19,6 +20,17 @@ def test_describe_in_french_and_english():
     assert describe(amount, "USD", "en") == "103% of the amount budget ($12,450 of $12,000)"
     estimate = _alert("estimate", int(3.5 * 3600), 4 * 3600, name="Montage", project="Chantier")
     assert describe(estimate, "EUR", "fr") == "87 % de l'estimation (3,5 h sur 4 h)"
+
+
+def test_describe_a_monthly_retainer_and_prepaid_hours():
+    month = _alert("hours", 9 * 3600, 10 * 3600, period="2026-12")
+    assert describe(month, "EUR", "fr") == "90 % du forfait du mois en heures (9 h sur 10 h)"
+    assert describe(month, "EUR", "en") == "90% of this month's hours (9 h of 10 h)"
+    amount = _alert("amount", 90_000, 100_000, period="2026-12")
+    assert describe(amount, "EUR", "fr") == "90 % du forfait du mois en montant (900 € sur 1\u202f000 €)"
+    prepaid = _alert("prepaid", 9 * 3600, 8 * 3600)
+    assert describe(prepaid, "EUR", "fr") == "112 % du carnet d'heures (9 h sur 8 h)"
+    assert describe(prepaid, "EUR", "en") == "112% of the prepaid hours (9 h of 8 h)"
 
 
 def test_one_alert_in_the_subject_several_in_a_list():

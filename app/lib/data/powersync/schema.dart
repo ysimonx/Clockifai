@@ -92,6 +92,7 @@ const schema = Schema([
     Column.integer('hourly_rate_cents'),
     Column.integer('budget_hours'),
     Column.integer('budget_amount_cents'),
+    Column.text('budget_period'),
     Column.integer('is_public'),
     Column.integer('archived'),
     Column.text('note'),
@@ -254,6 +255,18 @@ const schema = Schema([
     ..._softDelete,
   ], ignoreEmptyUpdates: true),
   // Relances de feuille de temps (plan 13, lot 8)
+  Table('budget_credits', [
+    Column.text('workspace_id'),
+    Column.text('project_id'),
+    Column.text('credited_on'),
+    Column.integer('seconds'),
+    Column.integer('amount_cents'),
+    Column.text('note'),
+    ..._audit,
+    ..._softDelete,
+  ], indexes: [
+    Index('budget_credits_project', [IndexedColumn('project_id')]),
+  ], ignoreEmptyUpdates: true),
   Table('reminders', [
     Column.text('workspace_id'),
     Column.text('user_id'),

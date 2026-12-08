@@ -3,6 +3,7 @@ import 'package:clockifai/core/di.dart';
 import 'package:clockifai/core/session.dart';
 import 'package:clockifai/data/drift/database.dart';
 import 'package:clockifai/data/repositories/catalog_repository.dart';
+import 'package:clockifai/data/repositories/modules_repository.dart';
 import 'package:clockifai/data/repositories/team_repository.dart';
 import 'package:clockifai/data/repositories/time_entry_repository.dart';
 import 'package:clockifai/data/repositories/workspace_repository.dart';
@@ -36,7 +37,8 @@ class _Session extends ChangeNotifier implements SessionController {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Tâches terminées repliées dans Projets et clients (plans/20-cloture-des-taches.md).
+/// Tâches terminées repliées dans Projets et clients (plans/20-cloture-des-taches.md) ; carnet d'heures
+/// (plans/24-suivi-de-budget.md).
 void main() {
   late TestDb db;
   late CatalogController catalog;
@@ -50,7 +52,8 @@ void main() {
     final repo = CatalogRepository(db);
     getIt
       ..registerSingleton<CatalogRepository>(repo)
-      ..registerSingleton<TimeEntryRepository>(TimeEntryRepository(db));
+      ..registerSingleton<TimeEntryRepository>(TimeEntryRepository(db))
+      ..registerSingleton<ModulesRepository>(ModulesRepository(db));
     final project = await repo.createProject(ws, ProjectsCompanion.insert(workspaceId: ws, name: 'Clockifai'));
     final plan20 = await repo.createTask(ws, project, 'Plan 20');
     final plan16 = await repo.createTask(ws, project, 'Plan 16');
@@ -156,6 +159,46 @@ void main() {
     expect(await status(tester, 'Job de nuit'), 'done');
     expect(find.text('Job de nuit'), findsNothing);
     expect(find.text('Terminées (3)'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('carnet d\'heures : la recharge s\'écrit à l\'enregistrement, le solde s\'affiche sous le projet', (tester) async {
+    await open(tester);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modifier'));
+    await settle(tester);
+    await tester.tap(find.text('Enveloppe du projet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Carnet d'heures").last);
+    await tester.pumpAndSettle();
+    expect(find.text("Aucune recharge pour l'instant."), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Ajouter une recharge'));
+    await tester.tap(find.text('Ajouter une recharge'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Heures achetées'), '10');
+    await tester.enterText(find.widgetWithText(TextField, 'Prix payé (facultatif)'), '900');
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    expect(find.text('10 h achetées'), findsOneWidget);
+    expect(await tester.runAsync(() => db.select(db.budgetCredits).get()), isEmpty, reason: 'rien avant Enregistrer');
+
+    await tester.tap(find.text('Enregistrer'));
+    await settle(tester);
+    final credits = (await tester.runAsync(() => db.select(db.budgetCredits).get()))!;
+    expect([for (final c in credits) (c.seconds, c.amountCents)], [(36000, 90000)]);
+    final project = (await tester.runAsync(() => db.select(db.projects).getSingle()))!;
+    expect(project.budgetPeriod, 'prepaid');
+
+    await tester.runAsync(() => TimeEntryRepository(db).createManual(
+        workspaceId: ws,
+        userId: me,
+        draft: EntryDraft(projectId: project.id),
+        start: DateTime.utc(2026, 10, 1, 8),
+        end: DateTime.utc(2026, 10, 1, 12)));
+    await settle(tester);
+    expect(find.text('Carnet : 4 h sur 10 h, reste 6 h'), findsOneWidget);
     await close(tester);
   });
 }

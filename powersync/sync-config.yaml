@@ -143,6 +143,13 @@ streams:
           AND workspace_id IN (SELECT workspace_id FROM workspace_members
                                WHERE user_id = auth.user_id() AND status = 'active' AND deleted_at IS NULL
                                  AND role != 'member')
+      # Recharges des carnets d'heures (plans/24-suivi-de-budget.md) : managers seulement, comme la RLS.
+      - SELECT * FROM budget_credits
+        WHERE deleted_at IS NULL
+          AND workspace_id = subscription.parameter('workspace_id')
+          AND workspace_id IN (SELECT workspace_id FROM workspace_members
+                               WHERE user_id = auth.user_id() AND status = 'active' AND deleted_at IS NULL
+                                 AND role != 'member')
       - SELECT * FROM schedule_assignments
         WHERE deleted_at IS NULL
           AND workspace_id = subscription.parameter('workspace_id')

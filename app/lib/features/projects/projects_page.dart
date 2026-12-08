@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 
+import '../../core/billing_time.dart' show DurationRule;
 import '../../core/catalog.dart';
 import '../../core/di.dart';
 import '../../core/format.dart';
@@ -32,11 +34,46 @@ class _ProjectsPageState extends State<ProjectsPage> {
   String _query = '';
   bool _showArchived = false;
 
+  // Consommation des budgets (plans/24-suivi-de-budget.md) : flux gardés d'une construction à l'autre, calcul refait
+  // seulement quand les entrées, les recharges, le référentiel, la règle ou le mois changent.
+  String? _streamsFor;
+  Stream<List<TimeEntry>> _entries = const Stream.empty();
+  Stream<List<BudgetCredit>> _credits = const Stream.empty();
+  Object? _usageKey;
+  BudgetUsage _usage = BudgetUsage.empty;
+
+  void _bind(SessionController session) {
+    final userId = session.isManager ? null : session.userId;
+    final key = '${session.workspaceId}/$userId';
+    if (key == _streamsFor) return;
+    _streamsFor = key;
+    _entries = entriesRepo.watchBudgetEntries(session.workspaceId!, userId: userId);
+    // Les recharges ne descendent que chez les managers (flux `team_data`).
+    _credits = session.isManager ? modulesRepo.watchBudgetCredits(session.workspaceId!) : Stream.value(const []);
+  }
+
+  BudgetUsage _usageOf(List<TimeEntry> entries, List<BudgetCredit> credits, CatalogController catalog, DurationRule rule) {
+    final now = DateTime.now();
+    final key = (entries, credits, catalog.projects, catalog.members, rule.minutes, rule.minimum, now.year, now.month);
+    if (key != _usageKey) {
+      _usageKey = key;
+      _usage = budgetUsage(
+          entries: entries,
+          credits: credits,
+          projects: catalog.projects,
+          memberRate: (u) => catalog.memberOf(u)?.hourlyRateCents,
+          rule: rule,
+          now: now);
+    }
+    return _usage;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final session = context.watch<SessionController>();
     final catalog = context.watch<CatalogController>();
+    _bind(session);
     final q = _query.toLowerCase();
     final projects = catalog.projects
         .where((p) => _showArchived || !p.archived)
@@ -64,28 +101,32 @@ class _ProjectsPageState extends State<ProjectsPage> {
           ]),
         ),
         Expanded(
-          child: StreamBuilder(
-            stream: entriesRepo.watchBudgetUsage(session.workspaceId!, userId: session.isManager ? null : session.userId),
-            builder: (context, snap) {
-              final usage = snap.data?.projects ?? const {};
-              final taskSeconds = snap.data?.tasks ?? const {};
-              if (projects.isEmpty) {
-                return EmptyState(icon: Icons.folder_outlined, title: l.noProjects, message: session.isManager ? l.noProjectsMessage : null);
-              }
-              // Managers : ce qui approche ou dépasse son budget, en tête (plan 18, lot 2).
-              final watch = !session.isManager || snap.data == null
-                  ? const <BudgetAlert>[]
-                  : budgetWatch(projects: catalog.projects, tasks: catalog.tasks, usage: usage, taskSeconds: taskSeconds);
-              final head = watch.isEmpty ? 0 : 1;
-              return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                itemCount: projects.length + head,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, i) => i < head
-                    ? BudgetWatchCard(alerts: watch, currency: session.workspace!.currency)
-                    : _ProjectTile(project: projects[i - head], usage: usage[projects[i - head].id], taskSeconds: taskSeconds),
-              );
-            },
+          child: StreamBuilder<List<BudgetCredit>>(
+            stream: _credits,
+            builder: (context, credits) => StreamBuilder<List<TimeEntry>>(
+              stream: _entries,
+              builder: (context, snap) {
+                final usage = snap.hasData
+                    ? _usageOf(snap.data!, credits.data ?? const [], catalog, DurationRule.of(session.workspace!))
+                    : BudgetUsage.empty;
+                if (projects.isEmpty) {
+                  return EmptyState(icon: Icons.folder_outlined, title: l.noProjects, message: session.isManager ? l.noProjectsMessage : null);
+                }
+                // Managers : ce qui approche ou dépasse son budget, en tête (plan 18, lot 2).
+                final watch = !session.isManager || !snap.hasData || !credits.hasData
+                    ? const <BudgetAlert>[]
+                    : budgetWatch(projects: catalog.projects, tasks: catalog.tasks, usage: usage);
+                final head = watch.isEmpty ? 0 : 1;
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  itemCount: projects.length + head,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) => i < head
+                      ? BudgetWatchCard(alerts: watch, currency: session.workspace!.currency)
+                      : _ProjectTile(project: projects[i - head], usage: usage),
+                );
+              },
+            ),
           ),
         ),
       ]),
@@ -94,12 +135,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
 }
 
 class _ProjectTile extends StatelessWidget {
-  const _ProjectTile({required this.project, required this.usage, required this.taskSeconds});
+  const _ProjectTile({required this.project, required this.usage});
   final Project project;
-  final ProjectUsage? usage;
 
-  /// Temps par tâche (sans ses sous-tâches).
-  final Map<String, int> taskSeconds;
+  /// Consommation de tous les projets ; temps par tâche sans ses sous-tâches.
+  final BudgetUsage usage;
 
   @override
   Widget build(BuildContext context) {
@@ -108,17 +148,25 @@ class _ProjectTile extends StatelessWidget {
     final session = context.read<SessionController>();
     final catalog = context.watch<CatalogController>();
     final client = catalog.client(project.clientId);
-    final trackedSeconds = usage?.seconds ?? 0;
-    final budget = project.budgetHours;
-    final progress = budget == null || budget == 0 ? null : trackedSeconds / (budget * 3600);
-    final budgetAmount = project.budgetAmountCents;
-    final amountProgress = budgetAmount == null || budgetAmount == 0 ? null : (usage?.amountCents ?? 0) / budgetAmount;
+    // Suivi : tout le temps du projet ; jauges : le temps facturable retenu, du mois pour un forfait, le solde pour un
+    // carnet (plans/24-suivi-de-budget.md).
+    final trackedSeconds = usage.tracked[project.id] ?? 0;
+    final period = BudgetPeriod.of(project);
+    final monthly = period == BudgetPeriod.month;
+    final prepaid = period == BudgetPeriod.prepaid;
+    final usedSeconds = usage.projects[project.id]?.seconds ?? 0;
+    final budget = prepaid ? null : project.budgetHours;
+    final progress = budget == null || budget == 0 ? null : usedSeconds / (budget * 3600);
+    final budgetAmount = prepaid ? null : project.budgetAmountCents;
+    final amountProgress =
+        budgetAmount == null || budgetAmount == 0 ? null : (usage.projects[project.id]?.amountCents ?? 0) / budgetAmount;
+    final bought = usage.credits[project.id] ?? 0;
     final currency = session.workspace!.currency;
     final locale = context.localeTag;
     String hours(int s) => budgetHours(s, locale);
     // Temps d'une tâche, sous-tâches comprises.
     int taskUsed(Task t) =>
-        (taskSeconds[t.id] ?? 0) + catalog.tasks.where((s) => s.parentId == t.id).fold(0, (n, s) => n + (taskSeconds[s.id] ?? 0));
+        (usage.tasks[t.id] ?? 0) + catalog.tasks.where((s) => s.parentId == t.id).fold(0, (n, s) => n + (usage.tasks[s.id] ?? 0));
     Widget gauge(double value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 6),
           LinearProgressIndicator(
@@ -213,9 +261,19 @@ class _ProjectTile extends StatelessWidget {
             '${l.tracked}: ${formatDecimalHours(trackedSeconds, context.localeTag)} h',
             if (project.hourlyRateCents != null) formatMoney(project.hourlyRateCents! / 100, currency, context.localeTag) + l.perHour,
           ].join(' · ')),
-          if (progress != null) gauge(progress, l.budgetUsed((progress * 100).floor(), budget!)),
+          if (progress != null) gauge(progress, (monthly ? l.budgetMonthUsed : l.budgetUsed)((progress * 100).floor(), budget!)),
           if (amountProgress != null)
-            gauge(amountProgress, l.budgetAmountUsed((amountProgress * 100).floor(), budgetMoney(budgetAmount!, currency, locale))),
+            gauge(amountProgress,
+                (monthly ? l.budgetMonthAmountUsed : l.budgetAmountUsed)((amountProgress * 100).floor(), budgetMoney(budgetAmount!, currency, locale))),
+          // Les recharges ne descendent que chez les managers.
+          if (prepaid && session.isManager)
+            bought > 0
+                ? gauge(
+                    usedSeconds / bought,
+                    usedSeconds > bought
+                        ? l.prepaidOver(hours(usedSeconds - bought), hours(usedSeconds), hours(bought))
+                        : l.prepaidLeft(hours(usedSeconds), hours(bought), hours(bought - usedSeconds)))
+                : Text(l.prepaidEmpty, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
         ]),
         trailing: session.isManager
             ? PopupMenuButton<String>(
@@ -299,6 +357,14 @@ class _ProjectDialogState extends State<_ProjectDialog> {
   late bool? _agentBillable = widget.project?.agentBillable;
   /// Facturé par ticket (plans/19-tickets-clients.md) : Claude Code demande le ticket du client à chaque session.
   late bool _billedByTicket = widget.project?.billedByTicket ?? false;
+  /// Mode du budget et recharges du carnet (plans/24-suivi-de-budget.md) : les recharges ajoutées ou retirées ne sont
+  /// écrites qu'à l'enregistrement du projet.
+  late BudgetPeriod _period = widget.project == null ? BudgetPeriod.total : BudgetPeriod.of(widget.project!);
+  late final Stream<List<BudgetCredit>> _credits = widget.project == null
+      ? Stream.value(const [])
+      : modulesRepo.watchBudgetCredits(widget.project!.workspaceId, projectId: widget.project!.id);
+  final _newCredits = <_Credit>[];
+  final _removedCredits = <String>{};
 
   @override
   void dispose() {
@@ -326,6 +392,7 @@ class _ProjectDialogState extends State<_ProjectDialog> {
       isPublic: Value(_public),
       agentBillable: Value(_agentBillable),
       billedByTicket: Value(_billedByTicket),
+      budgetPeriod: Value(_period.name),
       hourlyRateCents: Value(textToCents(_rate.text)),
       budgetHours: Value(int.tryParse(_budget.text.trim())),
       budgetAmountCents: Value(textToCents(_budgetAmount.text)),
@@ -334,10 +401,12 @@ class _ProjectDialogState extends State<_ProjectDialog> {
       siteLng: Value(site?.$2),
       siteRadius: Value(site == null ? null : radius),
     );
+    final String projectId;
     if (widget.project == null) {
-      await catalogRepo.createProject(ws, data);
+      projectId = await catalogRepo.createProject(ws, data);
     } else {
       final project = widget.project!;
+      projectId = project.id;
       await catalogRepo.updateProject(project.id, data);
       final rate = data.hourlyRateCents.value;
       if (rate != project.hourlyRateCents && mounted) {
@@ -346,7 +415,62 @@ class _ProjectDialogState extends State<_ProjectDialog> {
             projectId: project.id, rateFor: (e) => rate ?? catalog.memberOf(e.userId)?.hourlyRateCents);
       }
     }
+    for (final id in _removedCredits) {
+      await modulesRepo.deleteBudgetCredit(id);
+    }
+    for (final c in _newCredits) {
+      await modulesRepo.addBudgetCredit(ws, projectId, day: c.day, seconds: c.seconds, amountCents: c.amountCents, note: c.note);
+    }
     if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _addCredit() async {
+    final credit = await showDialog<_Credit>(context: context, builder: (_) => const _CreditDialog());
+    if (credit != null) setState(() => _newCredits.add(credit));
+  }
+
+  /// Recharges du carnet : celles déjà enregistrées, puis les nouvelles ; leur total.
+  Widget _creditsEditor(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final locale = context.localeTag;
+    final currency = context.read<SessionController>().workspace!.currency;
+    Widget tile(DateTime day, int seconds, int? amountCents, String? note, VoidCallback onDelete) => ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text([
+            DateFormat.yMMMd(locale).format(day),
+            budgetHours(seconds, locale),
+            if (amountCents != null) formatMoney(amountCents / 100, currency, locale),
+          ].join(' · ')),
+          subtitle: note == null ? null : Text(note),
+          trailing: IconButton(tooltip: l.delete, icon: const Icon(Icons.delete_outline), onPressed: onDelete),
+        );
+    return StreamBuilder<List<BudgetCredit>>(
+      stream: _credits,
+      builder: (context, snap) {
+        final saved = [for (final c in snap.data ?? const <BudgetCredit>[]) if (!_removedCredits.contains(c.id)) c];
+        final total = saved.fold<int>(0, (n, c) => n + c.seconds) + _newCredits.fold<int>(0, (n, c) => n + c.seconds);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(l.budgetCredits, style: theme.textTheme.labelLarge)),
+            if (total > 0) Text(l.budgetCreditsTotal(budgetHours(total, locale)), style: theme.textTheme.bodySmall),
+          ]),
+          if (saved.isEmpty && _newCredits.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(l.noBudgetCredits, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+            ),
+          for (final c in saved)
+            tile(parseDay(c.creditedOn), c.seconds, c.amountCents, c.note, () => setState(() => _removedCredits.add(c.id))),
+          for (final c in _newCredits) tile(c.day, c.seconds, c.amountCents, c.note, () => setState(() => _newCredits.remove(c))),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(onPressed: _addCredit, icon: const Icon(Icons.add), label: Text(l.addBudgetCredit)),
+          ),
+        ]);
+      },
+    );
   }
 
   @override
@@ -391,29 +515,54 @@ class _ProjectDialogState extends State<_ProjectDialog> {
             const SizedBox(height: 8),
             ColorPalettePicker(value: _color, onChanged: (c) => setState(() => _color = c)),
             const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: _rate,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: l.hourlyRate, suffixText: '${session.workspace!.currency}${l.perHour}'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _budget,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: l.budgetHours, suffixText: 'h'),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 12),
             TextField(
-              controller: _budgetAmount,
+              controller: _rate,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: l.budgetAmount, suffixText: session.workspace!.currency),
+              decoration: InputDecoration(labelText: l.hourlyRate, suffixText: '${session.workspace!.currency}${l.perHour}'),
             ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<BudgetPeriod>(
+              initialValue: _period,
+              decoration: InputDecoration(
+                labelText: l.budgetPeriod,
+                helperText: '${switch (_period) {
+                  BudgetPeriod.total => l.budgetPeriodTotalHelp,
+                  BudgetPeriod.month => l.budgetPeriodMonthHelp,
+                  BudgetPeriod.prepaid => l.budgetPeriodPrepaidHelp,
+                }} ${l.budgetCountsBillable}',
+                helperMaxLines: 3,
+              ),
+              items: [
+                DropdownMenuItem(value: BudgetPeriod.total, child: Text(l.budgetPeriodTotal)),
+                DropdownMenuItem(value: BudgetPeriod.month, child: Text(l.budgetPeriodMonth)),
+                DropdownMenuItem(value: BudgetPeriod.prepaid, child: Text(l.budgetPeriodPrepaid)),
+              ],
+              onChanged: (v) => setState(() => _period = v ?? BudgetPeriod.total),
+            ),
+            const SizedBox(height: 12),
+            if (_period == BudgetPeriod.prepaid)
+              _creditsEditor(context)
+            else
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _budget,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                        labelText: _period == BudgetPeriod.month ? l.budgetHoursMonth : l.budgetHours, suffixText: 'h'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _budgetAmount,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                        labelText: _period == BudgetPeriod.month ? l.budgetAmountMonth : l.budgetAmount,
+                        suffixText: session.workspace!.currency),
+                  ),
+                ),
+              ]),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(l.billableByDefault), value: _billable, onChanged: (v) => setState(() => _billable = v)),
             if (catalog.agents.isNotEmpty || _agentBillable != null)
               DropdownButtonFormField<bool?>(
@@ -449,6 +598,86 @@ class _ProjectDialogState extends State<_ProjectDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
         FilledButton(onPressed: _save, child: Text(l.save)),
+      ],
+    );
+  }
+}
+
+/// Recharge saisie, écrite à l'enregistrement du projet.
+typedef _Credit = ({DateTime day, int seconds, int? amountCents, String? note});
+
+/// « Ajouter une recharge » : date, heures achetées, prix payé et note facultatifs.
+class _CreditDialog extends StatefulWidget {
+  const _CreditDialog();
+
+  @override
+  State<_CreditDialog> createState() => _CreditDialogState();
+}
+
+class _CreditDialogState extends State<_CreditDialog> {
+  DateTime _day = startOfDay(DateTime.now());
+  final _hours = TextEditingController();
+  final _amount = TextEditingController();
+  final _note = TextEditingController();
+  String? _hoursError;
+
+  @override
+  void dispose() {
+    _hours.dispose();
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final seconds = parseDuration(_hours.text);
+    if (seconds == null || seconds <= 0) {
+      setState(() => _hoursError = context.l10n.estimateHint);
+      return;
+    }
+    final note = _note.text.trim();
+    Navigator.pop<_Credit>(
+        context, (day: _day, seconds: seconds, amountCents: textToCents(_amount.text), note: note.isEmpty ? null : note));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final currency = context.read<SessionController>().workspace!.currency;
+    return AlertDialog(
+      title: Text(l.addBudgetCredit),
+      content: SizedBox(
+        width: 360,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.event_outlined),
+            title: Text(l.date),
+            subtitle: Text(DateFormat.yMMMd(context.localeTag).format(_day)),
+            onTap: () async {
+              final d = await showDatePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(2100), initialDate: _day);
+              if (d != null) setState(() => _day = d);
+            },
+          ),
+          TextField(
+            controller: _hours,
+            autofocus: true,
+            decoration: InputDecoration(labelText: l.budgetCreditHours, hintText: l.estimateHint, suffixText: 'h', errorText: _hoursError),
+            onSubmitted: (_) => _save(),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: l.budgetCreditAmount, suffixText: currency),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: _note, decoration: InputDecoration(labelText: l.note)),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        FilledButton(onPressed: _save, child: Text(l.add)),
       ],
     );
   }

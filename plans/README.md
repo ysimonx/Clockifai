@@ -52,3 +52,4 @@ livrés : on les cite par leur nom de fichier.
 | [21-installation-simple-du-plugin.md](21-installation-simple-du-plugin.md) | Plugin Claude Code : une commande ou un bouton, connexion par lien, sans jeton à copier | fait | 10 |
 | [22-minimum-facture.md](22-minimum-facture.md) | Minimum facturé par séance de travail (2 min → 10, 12 min → 12, une pause de plus de N min coupe), client par client | fait | 19 |
 | [23-fiche-de-tache.md](23-fiche-de-tache.md) | Fiche de tâche, ticketing interne sans Jira ni Linear : numéro `CLK-42`, description, étape, commits et plans de Claude | fait | 04, 10, 19 |
+| [24-suivi-de-budget.md](24-suivi-de-budget.md) | Suivi de budget pour les clients : enveloppe, forfait mensuel, carnet d'heures, estimation par ticket ; page du client par lien secret | fait | 18, 22 |

@@ -8,6 +8,9 @@ GET    /api/reports/public/<jeton>[?format=pdf] → page publique, sans compte
 
 Un lien ne vaut que tant que son créateur est manager actif du workspace : il lit alors ce que ce manager lit. Un
 rapport peut aussi partir par email chaque semaine ou chaque mois (lot 4, job `send_scheduled_reports`).
+
+`kind` : `report` (rapport, par défaut) ou `budget`, le suivi de budget d'un client (plans/24-suivi-de-budget.md,
+`services/client_budgets.py`), qui exige `filters.client_id` ; fixé à la création.
 """
 
 from __future__ import annotations
@@ -19,20 +22,21 @@ from flask import Blueprint, Response, abort, g, jsonify, request
 
 from ..auth import MANAGER_ROLES, require_user, require_workspace
 from ..db import connection
+from ..services import client_budgets
 from ..services import shared_reports as sr
 from ..services.mailer import mail_configured
 from ..services.profiles import user_tz, zone
-from ..services.report_rows import billed_rows
+from ..services.report_rows import NONE, billed_rows
 
 bp = Blueprint("reports", __name__)
 
-_COLUMNS = ("id, name, period, date_from, date_to, filters, detailed, show_amounts, rounding, public_token, created_at, "
-            "schedule, recipients, last_sent_at")
+_COLUMNS = ("id, kind, name, period, date_from, date_to, filters, detailed, show_amounts, rounding, public_token, "
+            "created_at, schedule, recipients, last_sent_at")
 
 
 def _item(row: dict) -> dict:
     return {
-        "id": str(row["id"]), "name": row["name"], "period": row["period"],
+        "id": str(row["id"]), "kind": row["kind"], "name": row["name"], "period": row["period"],
         "date_from": row["date_from"].isoformat() if row["date_from"] else None,
         "date_to": row["date_to"].isoformat() if row["date_to"] else None,
         "filters": row["filters"], "detailed": row["detailed"], "show_amounts": row["show_amounts"],
@@ -46,11 +50,15 @@ def _item(row: dict) -> dict:
     }
 
 
-def _fields(body: dict, current: dict | None = None) -> dict:
-    """Champs modifiables validés ; ceux qui manquent gardent leur valeur ([current]) ou leur défaut."""
-    cur = current or {"name": None, "period": "this_month", "date_from": None, "date_to": None, "filters": {},
-                      "detailed": False, "show_amounts": True, "rounding": False, "schedule": None, "recipients": []}
-    out = {}
+def _fields(conn, body: dict, current: dict | None = None) -> dict:
+    """Champs modifiables validés ; ceux qui manquent gardent leur valeur ([current]) ou leur défaut. Le type est fixé
+    à la création ; un suivi de budget ne garde que son client, du workspace."""
+    cur = current or {"kind": body.get("kind", "report"), "name": None, "period": "this_month", "date_from": None,
+                      "date_to": None, "filters": {}, "detailed": False, "show_amounts": True, "rounding": False,
+                      "schedule": None, "recipients": []}
+    out = {"kind": cur["kind"]}
+    if out["kind"] not in sr.KINDS:
+        abort(400, "kind must be report or budget")
     name = str(body.get("name", cur["name"]) or "").strip()
     if not 1 <= len(name) <= 120:
         abort(400, "name is required (120 characters at most)")
@@ -69,12 +77,21 @@ def _fields(body: dict, current: dict | None = None) -> dict:
     filters = sr.clean_filters(body.get("filters", cur["filters"]))
     if filters is None:
         abort(400, "invalid filters")
+    if out["kind"] == "budget":
+        client = filters.get("client_id")
+        if not client or client == NONE or conn.execute(
+                "select 1 from public.clients where id = %s and workspace_id = %s and deleted_at is null",
+                (client, g.workspace_id)).fetchone() is None:
+            abort(400, "a budget report needs filters.client_id, a client of the workspace")
+        filters = {"client_id": client}
     out["filters"] = filters
     for key in ("detailed", "show_amounts", "rounding"):
         value = body.get(key, cur[key])
         if not isinstance(value, bool):
             abort(400, f"{key} must be a boolean")
         out[key] = value
+    if out["kind"] == "budget":
+        out["rounding"] = False  # la règle de durée s'applique toujours au suivi
     out["schedule"] = body.get("schedule", cur["schedule"])
     if out["schedule"] not in (None, *sr.SCHEDULES):
         abort(400, "schedule must be weekly, monthly or null")
@@ -112,18 +129,19 @@ def list_saved():
 @require_workspace("manager")
 def create_saved():
     body = request.get_json(silent=True) or {}
-    f = _fields(body)
     token = sr.new_token() if body.get("public") is True else None
     with connection() as conn:
+        f = _fields(conn, body)
         row = conn.execute(
             f"""
             insert into clockifai_private.saved_reports
-              (workspace_id, created_by, name, period, date_from, date_to, filters, detailed, show_amounts, rounding,
-               public_token, schedule, recipients, last_sent_period)
-            values (%s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s)
+              (workspace_id, created_by, kind, name, period, date_from, date_to, filters, detailed, show_amounts,
+               rounding, public_token, schedule, recipients, last_sent_period)
+            values (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s)
             returning {_COLUMNS}
             """,
-            (g.workspace_id, g.user.id, f["name"], f["period"], f["date_from"], f["date_to"], json.dumps(f["filters"]),
+            (g.workspace_id, g.user.id, f["kind"], f["name"], f["period"], f["date_from"], f["date_to"],
+             json.dumps(f["filters"]),
              f["detailed"], f["show_amounts"], f["rounding"], token, f["schedule"], f["recipients"],
              _last_complete(conn, f["schedule"])),
         ).fetchone()
@@ -144,7 +162,7 @@ def update_saved(report_id):
         ).fetchone()
         if cur is None:
             abort(404)
-        f = _fields(body, cur)
+        f = _fields(conn, body, cur)
         token = cur["public_token"]
         if body.get("public") is False:
             token = None
@@ -206,13 +224,17 @@ def public_report(token: str):
             abort(404)
         tz = zone(rep["timezone"])
         now = datetime.now(UTC)
-        start, end = sr.period_range(rep["period"], now.astimezone(tz).date(), rep["week_start"],
-                                     rep["date_from"], rep["date_to"])
-        rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
-                           minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])
-    pdf = request.args.get("format") == "pdf"
-    html = sr.render(rep, rows, start, end, workspace=rep["workspace"], currency=rep["currency"], lang=rep["locale"],
-                     tz=tz, rounding_minutes=rep["rounding_minutes"], now=now, pdf=pdf, rounding_mode=rep["rounding_mode"])
+        pdf = request.args.get("format") == "pdf"
+        if rep["kind"] == "budget":
+            html, start, end, _ = client_budgets.page(conn, rep, now, pdf=pdf)
+        else:
+            start, end = sr.period_range(rep["period"], now.astimezone(tz).date(), rep["week_start"],
+                                         rep["date_from"], rep["date_to"])
+            rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
+                               minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])
+            html = sr.render(rep, rows, start, end, workspace=rep["workspace"], currency=rep["currency"],
+                             lang=rep["locale"], tz=tz, rounding_minutes=rep["rounding_minutes"], now=now, pdf=pdf,
+                             rounding_mode=rep["rounding_mode"])
     headers = {"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
     if pdf:
         filename = f"clockifai-{start.isoformat()}_{end.isoformat()}.pdf"

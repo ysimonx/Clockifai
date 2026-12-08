@@ -93,6 +93,8 @@ erDiagram
     text name
     int hourly_rate_cents
     int budget_hours
+    int budget_amount_cents
+    text budget_period "total | month (forfait) | prepaid (carnet), 0035"
     bool agent_billable "NULL = comme le workspace"
     bool billed_by_ticket "Claude Code demande le ticket (0028)"
     float site_lat "chantier : position, rayon (m)"
@@ -154,6 +156,7 @@ erDiagram
   workspaces ||--o{ holidays : ""
   workspaces ||--o{ schedule_assignments : ""
   projects |o--o{ schedule_assignments : "projet"
+  projects ||--o{ budget_credits : "recharges du carnet"
   workspaces ||--o{ invoices : ""
   clients |o--o{ invoices : "client"
   invoices ||--o{ invoice_items : "lignes"
@@ -166,6 +169,14 @@ erDiagram
   workspaces ||--o{ team_scope : "périmètre dérivé"
   workspaces ||--o{ kiosk_devices : ""
 
+  budget_credits {
+    uuid id PK
+    uuid project_id FK
+    date credited_on
+    int seconds "heures achetées"
+    bigint amount_cents "prix payé, facultatif"
+    text note
+  }
   reminders {
     uuid id PK
     uuid user_id FK "la personne relancée"
@@ -344,8 +355,8 @@ lit comme l'entrée (`user_id = auth.uid() or manages(workspace_id, user_id)`) e
 | `clockifai_private` | `activity_events` | événements bruts des hooks Claude Code et de l'extension VSCode, sans contenu de prompt ni de fichier ; purgés après 30 jours | Flask |
 | `clockifai_private` | `agent_entries` | par entrée d'agent : session, dépôt, dernière activité, et valeurs écrites par le serveur (pour repérer ce qu'un humain a retouché) | Flask |
 | `clockifai_private` | `agent_tasks` | tâches créées par le serveur pour une session de Claude, avec le nom qu'il leur a donné : un nom plus précis les renomme au lieu d'en créer d'autres ; une tâche renommée à la main n'est plus touchée | Flask |
-| `clockifai_private` | `budget_alerts` | seuils d'alerte de budget déjà signalés (projet ou tâche, heures, montant ou estimation, 80 ou 100 %, valeur du budget : un budget relevé réarme) | Flask (job `budget_alerts`) |
-| `clockifai_private` | `saved_reports` | rapports enregistrés par un manager (période, filtres, options), jeton de leur lien public, lisible tant que l'auteur est manager actif, et envoi par email (fréquence, destinataires, dernière période envoyée) | Flask (`/api/reports`, job `send_scheduled_reports`) |
+| `clockifai_private` | `budget_alerts` | seuils d'alerte de budget déjà signalés (projet ou tâche, heures, montant, carnet ou estimation, 80 ou 100 %, valeur du budget et mois d'un forfait : un budget relevé, une recharge ou un nouveau mois réarment) | Flask (job `budget_alerts`) |
+| `clockifai_private` | `saved_reports` | rapports enregistrés par un manager (période, filtres, options), ou suivis de budget d'un client (`kind = budget`, `filters.client_id`, plan 24), jeton de leur lien public, lisible tant que l'auteur est manager actif, et envoi par email (fréquence, destinataires, dernière période envoyée) | Flask (`/api/reports`, job `send_scheduled_reports`) |
 | `clockifai_private` | `task_plans` | plans de Claude (Markdown, 200 Ko au plus) envoyés par l'outil `save_plan` du plugin si le workspace les accepte (`agent_plans`) : pilote, session, nom du fichier, titre, texte, heure ; rattachés à l'entrée d'agent qui couvre leur heure (`time_entry_id`, recalculé à chaque passage de la session), donc à sa tâche ; un par fichier et par session ; supprimés avec leur entrée, ou après 30 jours s'ils n'ont jamais été rattachés | Flask (`/api/tasks/<id>/plans`, `/api/task-plans/<id>`) |
 | `clockifai_private` | `calendar_sources` | adresse iCal privée de l'agenda d'une personne (un secret : qui la connaît lit l'agenda) ; seul l'hôte est renvoyé à l'app | Flask (`/api/traces`) |
 | `clockifai_meta` | `schema_migrations` | migrations appliquées | `deploy/migrate.sh` |
@@ -368,7 +379,7 @@ Ce que chaque utilisateur connecté reçoit dans sa base locale. Toutes les requ
 | `workspace_core` | automatique | 1 | `workspaces`, `workspace_members`, `clients`, `projects`, `tasks`, `tags`, `time_off_policies`, `holidays`, `user_groups`, `user_group_members`, `team_manager_assignments`, `team_scope` | tous les workspaces où l'on est membre actif |
 | `my_time_entries` | automatique | 2 | `time_entries`, `time_entry_tags`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders` | `user_id` = soi, dans tous ses workspaces |
 | `managed_team` | automatique | 3 | `time_entries`, `time_entry_tags`, `agent_usage`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders` | lignes des collaborateurs encadrés : jointure sur `team_scope` par `(workspace_id, user_id)` avec `manager_id` = soi, rien d'un autre workspace du collaborateur |
-| `team_data` | à la demande, paramètre `workspace_id` | 3 | `time_entries`, `time_entry_tags`, `agent_usage`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders`, `invoices`, `invoice_items`, `invoice_entries` | tout le workspace demandé, si l'on y a un rôle autre que `member` |
+| `team_data` | à la demande, paramètre `workspace_id` | 3 | `time_entries`, `time_entry_tags`, `agent_usage`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders`, `invoices`, `invoice_items`, `invoice_entries`, `budget_credits` | tout le workspace demandé, si l'on y a un rôle autre que `member` |
 
 Présence chantier (plan 13, lot 13) : `projects.site_lat`, `site_lng`, `site_radius` (saisis par un manager)
 descendent avec `workspace_core` ; le téléphone de qui a activé le réglage y compare sa propre position et ne
@@ -409,6 +420,7 @@ La colonne « Chef d'équipe » décrit ce qu'il gagne sur son périmètre en pl
 | Planning : voir | ses affectations | ses affectations | tout | tout | tout |
 | Planning : affecter | non | non | oui | oui | oui |
 | Factures : voir, créer, PDF | non | non | oui | oui | oui |
+| Recharges d'un carnet d'heures (`budget_credits`) : voir, ajouter, retirer | non | non | oui | oui | oui |
 | Exporter un rapport (`/api/exports/report`) | ses données | + son périmètre | tout | tout | tout |
 | Politiques d'absence, soldes, jours fériés | non | non | non | oui | oui |
 | Groupes et chefs d'équipe | non | non | non | oui | oui |
@@ -444,6 +456,13 @@ parce qu'il est compté pour un autre.
 |---|---|
 | Rapports, exports, rapports partagés | Durée réelle de chaque entrée, cumulée ; règle de durée du workspace si l'option du rapport le demande, et alors énoncée dans le rapport |
 | Factures, « À facturer » (`billedSeconds`, `core/billing_time.dart`) | Durée réelle ; deux tâches menées en parallèle s'additionnent, mais deux sessions d'un même agent sur la même tâche de premier niveau ne comptent qu'une fois ; puis la règle de durée du workspace |
+| Budgets : jauges, « À surveiller », alertes (`budgetUsage` dans `features/projects/budget_watch.dart`, `services/budgets.py`) | Entrées facturables seulement, règle de durée du workspace toujours appliquée ; deux sessions d'un même agent sur un même ticket comptent chacune. Montant au taux de l'entrée, sinon du projet, sinon du membre. Le « Suivi » d'un projet reste sa durée réelle, toutes entrées comprises |
+
+**Budgets** (`projects.budget_period`, plan 24) : une enveloppe (`total`) compte depuis le début du projet ; un
+forfait mensuel (`month`) compte les entrées commencées pendant le mois civil en cours (celui de l'appareil dans
+l'app, du fuseau du propriétaire pour les alertes), sans report ; un carnet d'heures (`prepaid`) compare le temps
+consommé depuis le début à la somme de ses recharges (`budget_credits`), et le solde peut passer sous zéro. Une
+tâche compare son temps, sous-tâches comprises, à son estimation.
 
 La règle de durée (`workspaces.rounding_minutes`, `rounding_mode` ; `DurationRule` dans `core/billing_time.dart`,
 `services/billing_time.py` côté serveur) :
@@ -476,6 +495,7 @@ non nul) : Flask, connecté en rôle `postgres`, et les triggers internes qui po
 | `tasks` | `tasks_number` (0032) | numéro de la clé `<task_key_prefix>-<n>`, continu par workspace (`clockifai_private.task_counters`) ; une valeur envoyée par un client est ignorée, un upsert rejoué garde son numéro, et le numéro ne change plus ensuite, pour personne |
 | `tasks` | `tasks_parent_guard` (0022), `tasks_cascade_children` (0021) | sous-tâche : parent du même projet, sans parent lui-même, et une tâche qui a des sous-tâches n'en devient pas une ; créée sous une tâche déjà supprimée (hors ligne), elle est supprimée avec elle ; supprimer ou restaurer une tâche emporte ses sous-tâches, la déplacer d'un projet aussi |
 | `timesheet_submissions` | `timesheet_submissions_guard` | une feuille commence `submitted` ; période et propriétaire immuables ; sans `manages()`, seulement `submitted` / `withdrawn` et pas de retour sur une feuille approuvée ; `decided_by` / `decided_at` posés |
+| `budget_credits` | `budget_credits_guard` (0035) | une recharge reste sur un projet de son workspace et ne change ni de workspace ni de projet. RLS : managers seulement, en lecture comme en écriture |
 | `reminders` | `reminders_guard` (0022) | auteur posé depuis le JWT ; personne, semaine et auteur immuables ; la personne relancée ne change que `seen_at`. RLS : relancer ceux qu'on encadre (`manages()`), jamais soi ; lire les siennes et celles de son équipe ; marquer vue la sienne |
 | `timesheet_submissions` | `timesheet_submissions_apply` | approuver verrouille les entrées de la période (date locale), rouvrir les déverrouille (avec `bypass_guard`) |
 | `time_off_requests`, `time_off_allowances` | `*_policy` (0022) | la politique est du workspace de la ligne |

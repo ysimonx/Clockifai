@@ -90,12 +90,13 @@ export async function run(browser, failures) {
 
     await h.scene('projets', async () => {
       await h.nav('Projets');
-      await h.caption(C('Projets'), 'Projets, clients, tâches, budgets', 'La jauge compare les heures passées au budget du projet.', ROLE, 4000);
+      await h.caption(C('Projets'), 'Projets, clients, tâches, budgets', 'La jauge compare le temps facturable au budget du projet.', ROLE, 4000);
       await h.click(/^Nouveau projet$/, 1200);
       await h.typeInto('Nom', 'Démontage hangar B');
       await h.typeInto('Taux horaire', '48');
+      await h.reveal(/Enveloppe du projet/, 600, { x: 720 }).catch(() => {});
       await h.typeInto('Budget (heures)', '60');
-      await h.caption(C('Projets'), 'Taux horaire et budget', 'Le taux sert aux montants des rapports et des factures ; un taux par personne existe aussi.', ROLE, 3000);
+      await h.caption(C('Projets'), 'Taux horaire et budget', 'Le budget est une enveloppe, un forfait mensuel ou un carnet d’heures rechargé. Le taux sert aux montants des rapports et des factures.', ROLE, 4500);
       await h.reveal(/^Position du chantier/, 600, { x: 720 }).catch(() => {});
       await h.typeInto('Position du chantier', '50.725600, 1.613300', 30).catch(() => {});
       await h.caption(C('Projets'), 'La position du chantier', 'Collée d’une carte, ou « Ici » sur place. Les compagnons qui activent la présence chantier se voient proposer leurs heures d’arrivée et de départ.', ROLE, 4500);

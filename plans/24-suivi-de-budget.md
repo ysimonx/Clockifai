@@ -100,8 +100,8 @@ forfait et un carnet, puis la page du client).
   scènes « budgets » (forfait mensuel de l'appli, carnet de la boulangerie préparé par `prepare-demo.sh`) et « suivi
   client » (partage, puis la page publique). Rien à changer côté propriétaire : les budgets sont l'affaire des
   managers.
-- **Reste** : la vidéo 4 crée un projet avec l'ancienne fenêtre (sans « Budget ») ; à retourner avec les vidéos 0, 1
-  et 3, déjà en retard sur l'en-tête de la semaine.
+- **Vidéos 0, 1, 3 et 4** retournées en 0.2.17 : nouvel en-tête de la semaine, et fenêtre de projet avec la forme
+  du budget (légendes de la scène « projets » de la vidéo 4).
 
 ## Pistes
 

@@ -24,6 +24,7 @@ from .profiles import zone
 from .report_rows import NONE, billed_rows
 
 PERIODS = ("today", "yesterday", "this_week", "last_week", "this_month", "last_month", "this_year", "custom")
+KINDS = ("report", "budget")  # rapport, ou suivi de budget d'un client (plans/24-suivi-de-budget.md)
 FILTER_KEYS = ("client_id", "project_id", "user_id", "billable", "member_kind")
 SCHEDULES = ("weekly", "monthly")
 MAX_RECIPIENTS = 20
@@ -278,13 +279,22 @@ def send_due_reports(conn: psycopg.Connection, now: datetime, app_url: str, send
         if not is_due(rep["schedule"], local, rep["week_start"], rep["last_sent_period"]):
             continue
         start, end = scheduled_period(rep["schedule"], local.date(), rep["week_start"])
-        rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
-                           minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])
         common = {"workspace": rep["workspace"], "currency": rep["currency"], "lang": rep["locale"]}
-        document = pdf(render(rep, rows, start, end, tz=tz, rounding_minutes=rep["rounding_minutes"], now=now,
-                              pdf=True, rounding_mode=rep["rounding_mode"], **common))
         public_url = f"{app_url.rstrip('/')}/api/reports/public/{rep['public_token']}" if rep["public_token"] else None
-        subject, text = compose_email(rep, rows, start, end, creator=rep["creator"], public_url=public_url, **common)
+        if rep["kind"] == "budget":
+            from . import client_budgets  # import tardif : client_budgets s'appuie sur ce module
+
+            page = client_budgets.page(conn, rep, now, pdf=True, period=(start, end))
+            document = pdf(page.html)
+            subject, text = client_budgets.compose_email(rep, page.budgets, creator=rep["creator"], now=now, tz=tz,
+                                                         public_url=public_url, **common)
+        else:
+            rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
+                               minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])
+            document = pdf(render(rep, rows, start, end, tz=tz, rounding_minutes=rep["rounding_minutes"], now=now,
+                                  pdf=True, rounding_mode=rep["rounding_mode"], **common))
+            subject, text = compose_email(rep, rows, start, end, creator=rep["creator"], public_url=public_url,
+                                          **common)
         attachment = [(f"clockifai-{start.isoformat()}_{end.isoformat()}.pdf", document, "application/pdf")]
         delivered = [send(to, subject, text, attachment) for to in rep["recipients"]]
         if any(delivered):

@@ -4021,6 +4021,17 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _budgetPeriodMeta = const VerificationMeta(
+    'budgetPeriod',
+  );
+  @override
+  late final GeneratedColumn<String> budgetPeriod = GeneratedColumn<String>(
+    'budget_period',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isPublicMeta = const VerificationMeta(
     'isPublic',
   );
@@ -4166,6 +4177,7 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     hourlyRateCents,
     budgetHours,
     budgetAmountCents,
+    budgetPeriod,
     isPublic,
     archived,
     note,
@@ -4257,6 +4269,15 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
         budgetAmountCents.isAcceptableOrUnknown(
           data['budget_amount_cents']!,
           _budgetAmountCentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('budget_period')) {
+      context.handle(
+        _budgetPeriodMeta,
+        budgetPeriod.isAcceptableOrUnknown(
+          data['budget_period']!,
+          _budgetPeriodMeta,
         ),
       );
     }
@@ -4377,6 +4398,10 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
         DriftSqlType.int,
         data['${effectivePrefix}budget_amount_cents'],
       ),
+      budgetPeriod: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}budget_period'],
+      ),
       isPublic: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_public'],
@@ -4440,6 +4465,10 @@ class Project extends DataClass implements Insertable<Project> {
   final int? hourlyRateCents;
   final int? budgetHours;
   final int? budgetAmountCents;
+
+  /// Mode du budget (plans/24-suivi-de-budget.md) : `total` (enveloppe), `month` (forfait mensuel) ou `prepaid`
+  /// (carnet d'heures, le budget est la somme des [BudgetCredits]) ; null avant la première synchronisation = `total`.
+  final String? budgetPeriod;
   final bool isPublic;
   final bool archived;
   final String? note;
@@ -4467,6 +4496,7 @@ class Project extends DataClass implements Insertable<Project> {
     this.hourlyRateCents,
     this.budgetHours,
     this.budgetAmountCents,
+    this.budgetPeriod,
     required this.isPublic,
     required this.archived,
     this.note,
@@ -4498,6 +4528,9 @@ class Project extends DataClass implements Insertable<Project> {
     }
     if (!nullToAbsent || budgetAmountCents != null) {
       map['budget_amount_cents'] = Variable<int>(budgetAmountCents);
+    }
+    if (!nullToAbsent || budgetPeriod != null) {
+      map['budget_period'] = Variable<String>(budgetPeriod);
     }
     map['is_public'] = Variable<bool>(isPublic);
     map['archived'] = Variable<bool>(archived);
@@ -4550,6 +4583,9 @@ class Project extends DataClass implements Insertable<Project> {
       budgetAmountCents: budgetAmountCents == null && nullToAbsent
           ? const Value.absent()
           : Value(budgetAmountCents),
+      budgetPeriod: budgetPeriod == null && nullToAbsent
+          ? const Value.absent()
+          : Value(budgetPeriod),
       isPublic: Value(isPublic),
       archived: Value(archived),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
@@ -4595,6 +4631,7 @@ class Project extends DataClass implements Insertable<Project> {
       hourlyRateCents: serializer.fromJson<int?>(json['hourlyRateCents']),
       budgetHours: serializer.fromJson<int?>(json['budgetHours']),
       budgetAmountCents: serializer.fromJson<int?>(json['budgetAmountCents']),
+      budgetPeriod: serializer.fromJson<String?>(json['budgetPeriod']),
       isPublic: serializer.fromJson<bool>(json['isPublic']),
       archived: serializer.fromJson<bool>(json['archived']),
       note: serializer.fromJson<String?>(json['note']),
@@ -4621,6 +4658,7 @@ class Project extends DataClass implements Insertable<Project> {
       'hourlyRateCents': serializer.toJson<int?>(hourlyRateCents),
       'budgetHours': serializer.toJson<int?>(budgetHours),
       'budgetAmountCents': serializer.toJson<int?>(budgetAmountCents),
+      'budgetPeriod': serializer.toJson<String?>(budgetPeriod),
       'isPublic': serializer.toJson<bool>(isPublic),
       'archived': serializer.toJson<bool>(archived),
       'note': serializer.toJson<String?>(note),
@@ -4645,6 +4683,7 @@ class Project extends DataClass implements Insertable<Project> {
     Value<int?> hourlyRateCents = const Value.absent(),
     Value<int?> budgetHours = const Value.absent(),
     Value<int?> budgetAmountCents = const Value.absent(),
+    Value<String?> budgetPeriod = const Value.absent(),
     bool? isPublic,
     bool? archived,
     Value<String?> note = const Value.absent(),
@@ -4670,6 +4709,7 @@ class Project extends DataClass implements Insertable<Project> {
     budgetAmountCents: budgetAmountCents.present
         ? budgetAmountCents.value
         : this.budgetAmountCents,
+    budgetPeriod: budgetPeriod.present ? budgetPeriod.value : this.budgetPeriod,
     isPublic: isPublic ?? this.isPublic,
     archived: archived ?? this.archived,
     note: note.present ? note.value : this.note,
@@ -4707,6 +4747,9 @@ class Project extends DataClass implements Insertable<Project> {
       budgetAmountCents: data.budgetAmountCents.present
           ? data.budgetAmountCents.value
           : this.budgetAmountCents,
+      budgetPeriod: data.budgetPeriod.present
+          ? data.budgetPeriod.value
+          : this.budgetPeriod,
       isPublic: data.isPublic.present ? data.isPublic.value : this.isPublic,
       archived: data.archived.present ? data.archived.value : this.archived,
       note: data.note.present ? data.note.value : this.note,
@@ -4739,6 +4782,7 @@ class Project extends DataClass implements Insertable<Project> {
           ..write('hourlyRateCents: $hourlyRateCents, ')
           ..write('budgetHours: $budgetHours, ')
           ..write('budgetAmountCents: $budgetAmountCents, ')
+          ..write('budgetPeriod: $budgetPeriod, ')
           ..write('isPublic: $isPublic, ')
           ..write('archived: $archived, ')
           ..write('note: $note, ')
@@ -4755,7 +4799,7 @@ class Project extends DataClass implements Insertable<Project> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     workspaceId,
     clientId,
@@ -4765,6 +4809,7 @@ class Project extends DataClass implements Insertable<Project> {
     hourlyRateCents,
     budgetHours,
     budgetAmountCents,
+    budgetPeriod,
     isPublic,
     archived,
     note,
@@ -4776,7 +4821,7 @@ class Project extends DataClass implements Insertable<Project> {
     createdAt,
     updatedAt,
     deletedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4790,6 +4835,7 @@ class Project extends DataClass implements Insertable<Project> {
           other.hourlyRateCents == this.hourlyRateCents &&
           other.budgetHours == this.budgetHours &&
           other.budgetAmountCents == this.budgetAmountCents &&
+          other.budgetPeriod == this.budgetPeriod &&
           other.isPublic == this.isPublic &&
           other.archived == this.archived &&
           other.note == this.note &&
@@ -4813,6 +4859,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
   final Value<int?> hourlyRateCents;
   final Value<int?> budgetHours;
   final Value<int?> budgetAmountCents;
+  final Value<String?> budgetPeriod;
   final Value<bool> isPublic;
   final Value<bool> archived;
   final Value<String?> note;
@@ -4835,6 +4882,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.hourlyRateCents = const Value.absent(),
     this.budgetHours = const Value.absent(),
     this.budgetAmountCents = const Value.absent(),
+    this.budgetPeriod = const Value.absent(),
     this.isPublic = const Value.absent(),
     this.archived = const Value.absent(),
     this.note = const Value.absent(),
@@ -4858,6 +4906,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.hourlyRateCents = const Value.absent(),
     this.budgetHours = const Value.absent(),
     this.budgetAmountCents = const Value.absent(),
+    this.budgetPeriod = const Value.absent(),
     this.isPublic = const Value.absent(),
     this.archived = const Value.absent(),
     this.note = const Value.absent(),
@@ -4882,6 +4931,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     Expression<int>? hourlyRateCents,
     Expression<int>? budgetHours,
     Expression<int>? budgetAmountCents,
+    Expression<String>? budgetPeriod,
     Expression<bool>? isPublic,
     Expression<bool>? archived,
     Expression<String>? note,
@@ -4905,6 +4955,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       if (hourlyRateCents != null) 'hourly_rate_cents': hourlyRateCents,
       if (budgetHours != null) 'budget_hours': budgetHours,
       if (budgetAmountCents != null) 'budget_amount_cents': budgetAmountCents,
+      if (budgetPeriod != null) 'budget_period': budgetPeriod,
       if (isPublic != null) 'is_public': isPublic,
       if (archived != null) 'archived': archived,
       if (note != null) 'note': note,
@@ -4930,6 +4981,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     Value<int?>? hourlyRateCents,
     Value<int?>? budgetHours,
     Value<int?>? budgetAmountCents,
+    Value<String?>? budgetPeriod,
     Value<bool>? isPublic,
     Value<bool>? archived,
     Value<String?>? note,
@@ -4953,6 +5005,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       hourlyRateCents: hourlyRateCents ?? this.hourlyRateCents,
       budgetHours: budgetHours ?? this.budgetHours,
       budgetAmountCents: budgetAmountCents ?? this.budgetAmountCents,
+      budgetPeriod: budgetPeriod ?? this.budgetPeriod,
       isPublic: isPublic ?? this.isPublic,
       archived: archived ?? this.archived,
       note: note ?? this.note,
@@ -4997,6 +5050,9 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     }
     if (budgetAmountCents.present) {
       map['budget_amount_cents'] = Variable<int>(budgetAmountCents.value);
+    }
+    if (budgetPeriod.present) {
+      map['budget_period'] = Variable<String>(budgetPeriod.value);
     }
     if (isPublic.present) {
       map['is_public'] = Variable<bool>(isPublic.value);
@@ -5049,6 +5105,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
           ..write('hourlyRateCents: $hourlyRateCents, ')
           ..write('budgetHours: $budgetHours, ')
           ..write('budgetAmountCents: $budgetAmountCents, ')
+          ..write('budgetPeriod: $budgetPeriod, ')
           ..write('isPublic: $isPublic, ')
           ..write('archived: $archived, ')
           ..write('note: $note, ')
@@ -10362,6 +10419,632 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
           ..write('periodStart: $periodStart, ')
           ..write('createdBy: $createdBy, ')
           ..write('seenAt: $seenAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BudgetCreditsTable extends BudgetCredits
+    with TableInfo<$BudgetCreditsTable, BudgetCredit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BudgetCreditsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<String> workspaceId = GeneratedColumn<String>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _creditedOnMeta = const VerificationMeta(
+    'creditedOn',
+  );
+  @override
+  late final GeneratedColumn<String> creditedOn = GeneratedColumn<String>(
+    'credited_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _secondsMeta = const VerificationMeta(
+    'seconds',
+  );
+  @override
+  late final GeneratedColumn<int> seconds = GeneratedColumn<int>(
+    'seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountCentsMeta = const VerificationMeta(
+    'amountCents',
+  );
+  @override
+  late final GeneratedColumn<int> amountCents = GeneratedColumn<int>(
+    'amount_cents',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: nowUtc,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    projectId,
+    creditedOn,
+    seconds,
+    amountCents,
+    note,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'budget_credits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BudgetCredit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_projectIdMeta);
+    }
+    if (data.containsKey('credited_on')) {
+      context.handle(
+        _creditedOnMeta,
+        creditedOn.isAcceptableOrUnknown(data['credited_on']!, _creditedOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creditedOnMeta);
+    }
+    if (data.containsKey('seconds')) {
+      context.handle(
+        _secondsMeta,
+        seconds.isAcceptableOrUnknown(data['seconds']!, _secondsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_secondsMeta);
+    }
+    if (data.containsKey('amount_cents')) {
+      context.handle(
+        _amountCentsMeta,
+        amountCents.isAcceptableOrUnknown(
+          data['amount_cents']!,
+          _amountCentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BudgetCredit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BudgetCredit(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      )!,
+      creditedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}credited_on'],
+      )!,
+      seconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seconds'],
+      )!,
+      amountCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_cents'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $BudgetCreditsTable createAlias(String alias) {
+    return $BudgetCreditsTable(attachedDatabase, alias);
+  }
+}
+
+class BudgetCredit extends DataClass implements Insertable<BudgetCredit> {
+  final String id;
+  final String workspaceId;
+  final String projectId;
+
+  /// Date de la recharge, `yyyy-MM-dd`.
+  final String creditedOn;
+
+  /// Heures achetées, en secondes.
+  final int seconds;
+
+  /// Prix payé, pour mémoire.
+  final int? amountCents;
+  final String? note;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final DateTime? deletedAt;
+  const BudgetCredit({
+    required this.id,
+    required this.workspaceId,
+    required this.projectId,
+    required this.creditedOn,
+    required this.seconds,
+    this.amountCents,
+    this.note,
+    this.createdAt,
+    this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['workspace_id'] = Variable<String>(workspaceId);
+    map['project_id'] = Variable<String>(projectId);
+    map['credited_on'] = Variable<String>(creditedOn);
+    map['seconds'] = Variable<int>(seconds);
+    if (!nullToAbsent || amountCents != null) {
+      map['amount_cents'] = Variable<int>(amountCents);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<DateTime>(createdAt);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  BudgetCreditsCompanion toCompanion(bool nullToAbsent) {
+    return BudgetCreditsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      projectId: Value(projectId),
+      creditedOn: Value(creditedOn),
+      seconds: Value(seconds),
+      amountCents: amountCents == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amountCents),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory BudgetCredit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BudgetCredit(
+      id: serializer.fromJson<String>(json['id']),
+      workspaceId: serializer.fromJson<String>(json['workspaceId']),
+      projectId: serializer.fromJson<String>(json['projectId']),
+      creditedOn: serializer.fromJson<String>(json['creditedOn']),
+      seconds: serializer.fromJson<int>(json['seconds']),
+      amountCents: serializer.fromJson<int?>(json['amountCents']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'workspaceId': serializer.toJson<String>(workspaceId),
+      'projectId': serializer.toJson<String>(projectId),
+      'creditedOn': serializer.toJson<String>(creditedOn),
+      'seconds': serializer.toJson<int>(seconds),
+      'amountCents': serializer.toJson<int?>(amountCents),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime?>(createdAt),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  BudgetCredit copyWith({
+    String? id,
+    String? workspaceId,
+    String? projectId,
+    String? creditedOn,
+    int? seconds,
+    Value<int?> amountCents = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    Value<DateTime?> createdAt = const Value.absent(),
+    Value<DateTime?> updatedAt = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => BudgetCredit(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    projectId: projectId ?? this.projectId,
+    creditedOn: creditedOn ?? this.creditedOn,
+    seconds: seconds ?? this.seconds,
+    amountCents: amountCents.present ? amountCents.value : this.amountCents,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt.present ? createdAt.value : this.createdAt,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  BudgetCredit copyWithCompanion(BudgetCreditsCompanion data) {
+    return BudgetCredit(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      creditedOn: data.creditedOn.present
+          ? data.creditedOn.value
+          : this.creditedOn,
+      seconds: data.seconds.present ? data.seconds.value : this.seconds,
+      amountCents: data.amountCents.present
+          ? data.amountCents.value
+          : this.amountCents,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetCredit(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('projectId: $projectId, ')
+          ..write('creditedOn: $creditedOn, ')
+          ..write('seconds: $seconds, ')
+          ..write('amountCents: $amountCents, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    projectId,
+    creditedOn,
+    seconds,
+    amountCents,
+    note,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BudgetCredit &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.projectId == this.projectId &&
+          other.creditedOn == this.creditedOn &&
+          other.seconds == this.seconds &&
+          other.amountCents == this.amountCents &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class BudgetCreditsCompanion extends UpdateCompanion<BudgetCredit> {
+  final Value<String> id;
+  final Value<String> workspaceId;
+  final Value<String> projectId;
+  final Value<String> creditedOn;
+  final Value<int> seconds;
+  final Value<int?> amountCents;
+  final Value<String?> note;
+  final Value<DateTime?> createdAt;
+  final Value<DateTime?> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const BudgetCreditsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.creditedOn = const Value.absent(),
+    this.seconds = const Value.absent(),
+    this.amountCents = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BudgetCreditsCompanion.insert({
+    this.id = const Value.absent(),
+    required String workspaceId,
+    required String projectId,
+    required String creditedOn,
+    required int seconds,
+    this.amountCents = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : workspaceId = Value(workspaceId),
+       projectId = Value(projectId),
+       creditedOn = Value(creditedOn),
+       seconds = Value(seconds);
+  static Insertable<BudgetCredit> custom({
+    Expression<String>? id,
+    Expression<String>? workspaceId,
+    Expression<String>? projectId,
+    Expression<String>? creditedOn,
+    Expression<int>? seconds,
+    Expression<int>? amountCents,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (projectId != null) 'project_id': projectId,
+      if (creditedOn != null) 'credited_on': creditedOn,
+      if (seconds != null) 'seconds': seconds,
+      if (amountCents != null) 'amount_cents': amountCents,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BudgetCreditsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? workspaceId,
+    Value<String>? projectId,
+    Value<String>? creditedOn,
+    Value<int>? seconds,
+    Value<int?>? amountCents,
+    Value<String?>? note,
+    Value<DateTime?>? createdAt,
+    Value<DateTime?>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return BudgetCreditsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      projectId: projectId ?? this.projectId,
+      creditedOn: creditedOn ?? this.creditedOn,
+      seconds: seconds ?? this.seconds,
+      amountCents: amountCents ?? this.amountCents,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<String>(workspaceId.value);
+    }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (creditedOn.present) {
+      map['credited_on'] = Variable<String>(creditedOn.value);
+    }
+    if (seconds.present) {
+      map['seconds'] = Variable<int>(seconds.value);
+    }
+    if (amountCents.present) {
+      map['amount_cents'] = Variable<int>(amountCents.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetCreditsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('projectId: $projectId, ')
+          ..write('creditedOn: $creditedOn, ')
+          ..write('seconds: $seconds, ')
+          ..write('amountCents: $amountCents, ')
+          ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -17754,6 +18437,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TimesheetSubmissionsTable timesheetSubmissions =
       $TimesheetSubmissionsTable(this);
   late final $RemindersTable reminders = $RemindersTable(this);
+  late final $BudgetCreditsTable budgetCredits = $BudgetCreditsTable(this);
   late final $TimeOffPoliciesTable timeOffPolicies = $TimeOffPoliciesTable(
     this,
   );
@@ -17792,6 +18476,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     agentUsage,
     timesheetSubmissions,
     reminders,
+    budgetCredits,
     timeOffPolicies,
     timeOffAllowances,
     timeOffRequests,
@@ -19599,6 +20284,7 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   Value<int?> hourlyRateCents,
   Value<int?> budgetHours,
   Value<int?> budgetAmountCents,
+  Value<String?> budgetPeriod,
   Value<bool> isPublic,
   Value<bool> archived,
   Value<String?> note,
@@ -19622,6 +20308,7 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<int?> hourlyRateCents,
   Value<int?> budgetHours,
   Value<int?> budgetAmountCents,
+  Value<String?> budgetPeriod,
   Value<bool> isPublic,
   Value<bool> archived,
   Value<String?> note,
@@ -19687,6 +20374,11 @@ class $$ProjectsTableFilterComposer
 
   ColumnFilters<int> get budgetAmountCents => $composableBuilder(
     column: $table.budgetAmountCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get budgetPeriod => $composableBuilder(
+    column: $table.budgetPeriod,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -19800,6 +20492,11 @@ class $$ProjectsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get budgetPeriod => $composableBuilder(
+    column: $table.budgetPeriod,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isPublic => $composableBuilder(
     column: $table.isPublic,
     builder: (column) => ColumnOrderings(column),
@@ -19902,6 +20599,11 @@ class $$ProjectsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get budgetPeriod => $composableBuilder(
+    column: $table.budgetPeriod,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isPublic =>
       $composableBuilder(column: $table.isPublic, builder: (column) => column);
 
@@ -19979,6 +20681,7 @@ class $$ProjectsTableTableManager
                 Value<int?> hourlyRateCents = const Value.absent(),
                 Value<int?> budgetHours = const Value.absent(),
                 Value<int?> budgetAmountCents = const Value.absent(),
+                Value<String?> budgetPeriod = const Value.absent(),
                 Value<bool> isPublic = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<String?> note = const Value.absent(),
@@ -20001,6 +20704,7 @@ class $$ProjectsTableTableManager
                 hourlyRateCents: hourlyRateCents,
                 budgetHours: budgetHours,
                 budgetAmountCents: budgetAmountCents,
+                budgetPeriod: budgetPeriod,
                 isPublic: isPublic,
                 archived: archived,
                 note: note,
@@ -20025,6 +20729,7 @@ class $$ProjectsTableTableManager
                 Value<int?> hourlyRateCents = const Value.absent(),
                 Value<int?> budgetHours = const Value.absent(),
                 Value<int?> budgetAmountCents = const Value.absent(),
+                Value<String?> budgetPeriod = const Value.absent(),
                 Value<bool> isPublic = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<String?> note = const Value.absent(),
@@ -20047,6 +20752,7 @@ class $$ProjectsTableTableManager
                 hourlyRateCents: hourlyRateCents,
                 budgetHours: budgetHours,
                 budgetAmountCents: budgetAmountCents,
+                budgetPeriod: budgetPeriod,
                 isPublic: isPublic,
                 archived: archived,
                 note: note,
@@ -22608,6 +23314,316 @@ typedef $$RemindersTableProcessedTableManager =
       $$RemindersTableUpdateCompanionBuilder,
       (Reminder, BaseReferences<_$AppDatabase, $RemindersTable, Reminder>),
       Reminder,
+      PrefetchHooks Function()
+    >;
+typedef $$BudgetCreditsTableCreateCompanionBuilder =
+    BudgetCreditsCompanion Function({
+      Value<String> id,
+      required String workspaceId,
+      required String projectId,
+      required String creditedOn,
+      required int seconds,
+      Value<int?> amountCents,
+      Value<String?> note,
+      Value<DateTime?> createdAt,
+      Value<DateTime?> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$BudgetCreditsTableUpdateCompanionBuilder =
+    BudgetCreditsCompanion Function({
+      Value<String> id,
+      Value<String> workspaceId,
+      Value<String> projectId,
+      Value<String> creditedOn,
+      Value<int> seconds,
+      Value<int?> amountCents,
+      Value<String?> note,
+      Value<DateTime?> createdAt,
+      Value<DateTime?> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$BudgetCreditsTableFilterComposer
+    extends Composer<_$AppDatabase, $BudgetCreditsTable> {
+  $$BudgetCreditsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creditedOn => $composableBuilder(
+    column: $table.creditedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seconds => $composableBuilder(
+    column: $table.seconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountCents => $composableBuilder(
+    column: $table.amountCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BudgetCreditsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BudgetCreditsTable> {
+  $$BudgetCreditsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creditedOn => $composableBuilder(
+    column: $table.creditedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seconds => $composableBuilder(
+    column: $table.seconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountCents => $composableBuilder(
+    column: $table.amountCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BudgetCreditsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BudgetCreditsTable> {
+  $$BudgetCreditsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get workspaceId => $composableBuilder(
+    column: $table.workspaceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get creditedOn => $composableBuilder(
+    column: $table.creditedOn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get seconds =>
+      $composableBuilder(column: $table.seconds, builder: (column) => column);
+
+  GeneratedColumn<int> get amountCents => $composableBuilder(
+    column: $table.amountCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$BudgetCreditsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BudgetCreditsTable,
+          BudgetCredit,
+          $$BudgetCreditsTableFilterComposer,
+          $$BudgetCreditsTableOrderingComposer,
+          $$BudgetCreditsTableAnnotationComposer,
+          $$BudgetCreditsTableCreateCompanionBuilder,
+          $$BudgetCreditsTableUpdateCompanionBuilder,
+          (
+            BudgetCredit,
+            BaseReferences<_$AppDatabase, $BudgetCreditsTable, BudgetCredit>,
+          ),
+          BudgetCredit,
+          PrefetchHooks Function()
+        > {
+  $$BudgetCreditsTableTableManager(_$AppDatabase db, $BudgetCreditsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BudgetCreditsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BudgetCreditsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BudgetCreditsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> workspaceId = const Value.absent(),
+                Value<String> projectId = const Value.absent(),
+                Value<String> creditedOn = const Value.absent(),
+                Value<int> seconds = const Value.absent(),
+                Value<int?> amountCents = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime?> createdAt = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetCreditsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                projectId: projectId,
+                creditedOn: creditedOn,
+                seconds: seconds,
+                amountCents: amountCents,
+                note: note,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String workspaceId,
+                required String projectId,
+                required String creditedOn,
+                required int seconds,
+                Value<int?> amountCents = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime?> createdAt = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetCreditsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                projectId: projectId,
+                creditedOn: creditedOn,
+                seconds: seconds,
+                amountCents: amountCents,
+                note: note,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BudgetCreditsTable, BudgetCredit>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BudgetCreditsTable,
+                    BudgetCredit
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BudgetCreditsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BudgetCreditsTable,
+      BudgetCredit,
+      $$BudgetCreditsTableFilterComposer,
+      $$BudgetCreditsTableOrderingComposer,
+      $$BudgetCreditsTableAnnotationComposer,
+      $$BudgetCreditsTableCreateCompanionBuilder,
+      $$BudgetCreditsTableUpdateCompanionBuilder,
+      (
+        BudgetCredit,
+        BaseReferences<_$AppDatabase, $BudgetCreditsTable, BudgetCredit>,
+      ),
+      BudgetCredit,
       PrefetchHooks Function()
     >;
 typedef $$TimeOffPoliciesTableCreateCompanionBuilder =
@@ -26383,6 +27399,8 @@ class $AppDatabaseManager {
       $$TimesheetSubmissionsTableTableManager(_db, _db.timesheetSubmissions);
   $$RemindersTableTableManager get reminders =>
       $$RemindersTableTableManager(_db, _db.reminders);
+  $$BudgetCreditsTableTableManager get budgetCredits =>
+      $$BudgetCreditsTableTableManager(_db, _db.budgetCredits);
   $$TimeOffPoliciesTableTableManager get timeOffPolicies =>
       $$TimeOffPoliciesTableTableManager(_db, _db.timeOffPolicies);
   $$TimeOffAllowancesTableTableManager get timeOffAllowances =>

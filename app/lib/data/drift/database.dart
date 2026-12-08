@@ -139,6 +139,9 @@ class Projects extends Table {
   IntColumn get hourlyRateCents => integer().nullable()();
   IntColumn get budgetHours => integer().nullable()();
   IntColumn get budgetAmountCents => integer().nullable()();
+  /// Mode du budget (plans/24-suivi-de-budget.md) : `total` (enveloppe), `month` (forfait mensuel) ou `prepaid`
+  /// (carnet d'heures, le budget est la somme des [BudgetCredits]) ; null avant la première synchronisation = `total`.
+  TextColumn get budgetPeriod => text().nullable()();
   BoolColumn get isPublic => boolean().clientDefault(() => true)();
   BoolColumn get archived => boolean().clientDefault(() => false)();
   TextColumn get note => text().nullable()();
@@ -389,6 +392,27 @@ class ScheduleAssignments extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Recharge d'un carnet d'heures (plans/24-suivi-de-budget.md) : managers seulement.
+@DataClassName('BudgetCredit')
+class BudgetCredits extends Table {
+  TextColumn get id => text().clientDefault(newId)();
+  TextColumn get workspaceId => text()();
+  TextColumn get projectId => text()();
+  /// Date de la recharge, `yyyy-MM-dd`.
+  TextColumn get creditedOn => text()();
+  /// Heures achetées, en secondes.
+  IntColumn get seconds => integer()();
+  /// Prix payé, pour mémoire.
+  IntColumn get amountCents => integer().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Relance d'un membre qui n'a pas soumis sa semaine (plan 13, lot 8) ; [userId] : la personne relancée.
 @DataClassName('Reminder')
 class Reminders extends Table {
@@ -539,6 +563,7 @@ class InvoiceEntries extends Table {
   AgentUsage,
   TimesheetSubmissions,
   Reminders,
+  BudgetCredits,
   TimeOffPolicies,
   TimeOffAllowances,
   TimeOffRequests,

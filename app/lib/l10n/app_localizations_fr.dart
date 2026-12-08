@@ -687,6 +687,123 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String watchHoursMonth(int percent, String used, String budget) {
+    return '$percent % du forfait du mois en heures ($used sur $budget)';
+  }
+
+  @override
+  String watchAmountMonth(int percent, String used, String budget) {
+    return '$percent % du forfait du mois en montant ($used sur $budget)';
+  }
+
+  @override
+  String watchPrepaid(int percent, String used, String budget) {
+    return '$percent % du carnet d\'heures ($used sur $budget)';
+  }
+
+  @override
+  String budgetMonthUsed(int percent, int hours) {
+    return '$percent % du forfait mensuel de $hours h';
+  }
+
+  @override
+  String budgetMonthAmountUsed(int percent, String amount) {
+    return '$percent % du forfait mensuel de $amount';
+  }
+
+  @override
+  String prepaidLeft(String used, String bought, String left) {
+    return 'Carnet : $used sur $bought, reste $left';
+  }
+
+  @override
+  String prepaidOver(String over, String used, String bought) {
+    return 'Carnet dépassé de $over ($used sur $bought)';
+  }
+
+  @override
+  String get prepaidEmpty => 'Carnet d\'heures sans recharge';
+
+  @override
+  String get budgetPeriod => 'Budget';
+
+  @override
+  String get budgetPeriodTotal => 'Enveloppe du projet';
+
+  @override
+  String get budgetPeriodMonth => 'Forfait mensuel';
+
+  @override
+  String get budgetPeriodPrepaid => 'Carnet d\'heures';
+
+  @override
+  String get budgetPeriodTotalHelp =>
+      'Heures et montant pour toute la durée du projet.';
+
+  @override
+  String get budgetPeriodMonthHelp =>
+      'Heures et montant pour chaque mois civil, sans report.';
+
+  @override
+  String get budgetPeriodPrepaidHelp =>
+      'Le budget est la somme des recharges ; le solde peut passer sous zéro.';
+
+  @override
+  String get budgetCountsBillable =>
+      'Seul le temps facturable compte, arrondi selon la règle du workspace.';
+
+  @override
+  String get budgetHoursMonth => 'Heures par mois';
+
+  @override
+  String get budgetAmountMonth => 'Montant par mois';
+
+  @override
+  String get budgetCredits => 'Recharges';
+
+  @override
+  String budgetCreditsTotal(String hours) {
+    return '$hours achetées';
+  }
+
+  @override
+  String get noBudgetCredits => 'Aucune recharge pour l\'instant.';
+
+  @override
+  String get addBudgetCredit => 'Ajouter une recharge';
+
+  @override
+  String get budgetCreditHours => 'Heures achetées';
+
+  @override
+  String get budgetCreditAmount => 'Prix payé (facultatif)';
+
+  @override
+  String get budgetTracking => 'Suivi de budget';
+
+  @override
+  String budgetReportName(String client) {
+    return 'Suivi de budget · $client';
+  }
+
+  @override
+  String get budgetReportsHelp =>
+      'Un lien en lecture seule pour le client, sans compte : les budgets de ses projets (enveloppe, forfait du mois, carnet d\'heures), ses tickets et, en option, le détail des entrées. Seul le temps facturable compte, arrondi selon la règle du workspace, sans nom de personne.';
+
+  @override
+  String get noBudgetReports => 'Aucun suivi partagé pour ce client.';
+
+  @override
+  String get shareBudget => 'Partager le suivi';
+
+  @override
+  String get budgetReportPeriod => 'Période du détail des entrées';
+
+  @override
+  String get budgetDetailed =>
+      'Détail des entrées de la période (descriptions comprises)';
+
+  @override
   String get calendar => 'Calendrier';
 
   @override

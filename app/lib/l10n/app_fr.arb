@@ -508,6 +508,136 @@
       }
     }
   },
+  "watchHoursMonth": "{percent} % du forfait du mois en heures ({used} sur {budget})",
+  "@watchHoursMonth": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "used": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "watchAmountMonth": "{percent} % du forfait du mois en montant ({used} sur {budget})",
+  "@watchAmountMonth": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "used": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "watchPrepaid": "{percent} % du carnet d'heures ({used} sur {budget})",
+  "@watchPrepaid": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "used": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetMonthUsed": "{percent} % du forfait mensuel de {hours} h",
+  "@budgetMonthUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "budgetMonthAmountUsed": "{percent} % du forfait mensuel de {amount}",
+  "@budgetMonthAmountUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "prepaidLeft": "Carnet : {used} sur {bought}, reste {left}",
+  "@prepaidLeft": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "bought": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "prepaidOver": "Carnet dépassé de {over} ({used} sur {bought})",
+  "@prepaidOver": {
+    "placeholders": {
+      "over": {
+        "type": "String"
+      },
+      "used": {
+        "type": "String"
+      },
+      "bought": {
+        "type": "String"
+      }
+    }
+  },
+  "prepaidEmpty": "Carnet d'heures sans recharge",
+  "budgetPeriod": "Budget",
+  "budgetPeriodTotal": "Enveloppe du projet",
+  "budgetPeriodMonth": "Forfait mensuel",
+  "budgetPeriodPrepaid": "Carnet d'heures",
+  "budgetPeriodTotalHelp": "Heures et montant pour toute la durée du projet.",
+  "budgetPeriodMonthHelp": "Heures et montant pour chaque mois civil, sans report.",
+  "budgetPeriodPrepaidHelp": "Le budget est la somme des recharges ; le solde peut passer sous zéro.",
+  "budgetCountsBillable": "Seul le temps facturable compte, arrondi selon la règle du workspace.",
+  "budgetHoursMonth": "Heures par mois",
+  "budgetAmountMonth": "Montant par mois",
+  "budgetCredits": "Recharges",
+  "budgetCreditsTotal": "{hours} achetées",
+  "@budgetCreditsTotal": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "noBudgetCredits": "Aucune recharge pour l'instant.",
+  "addBudgetCredit": "Ajouter une recharge",
+  "budgetCreditHours": "Heures achetées",
+  "budgetCreditAmount": "Prix payé (facultatif)",
+  "budgetTracking": "Suivi de budget",
+  "budgetReportName": "Suivi de budget · {client}",
+  "@budgetReportName": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetReportsHelp": "Un lien en lecture seule pour le client, sans compte : les budgets de ses projets (enveloppe, forfait du mois, carnet d'heures), ses tickets et, en option, le détail des entrées. Seul le temps facturable compte, arrondi selon la règle du workspace, sans nom de personne.",
+  "noBudgetReports": "Aucun suivi partagé pour ce client.",
+  "shareBudget": "Partager le suivi",
+  "budgetReportPeriod": "Période du détail des entrées",
+  "budgetDetailed": "Détail des entrées de la période (descriptions comprises)",
   "calendar": "Calendrier",
   "cancel": "Annuler",
   "cancelRequest": "Annuler la demande",

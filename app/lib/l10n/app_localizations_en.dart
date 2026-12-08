@@ -683,6 +683,121 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String watchHoursMonth(int percent, String used, String budget) {
+    return '$percent% of this month\'s hours ($used of $budget)';
+  }
+
+  @override
+  String watchAmountMonth(int percent, String used, String budget) {
+    return '$percent% of this month\'s amount ($used of $budget)';
+  }
+
+  @override
+  String watchPrepaid(int percent, String used, String budget) {
+    return '$percent% of the prepaid hours ($used of $budget)';
+  }
+
+  @override
+  String budgetMonthUsed(int percent, int hours) {
+    return '$percent% of $hours h monthly retainer';
+  }
+
+  @override
+  String budgetMonthAmountUsed(int percent, String amount) {
+    return '$percent% of $amount monthly retainer';
+  }
+
+  @override
+  String prepaidLeft(String used, String bought, String left) {
+    return 'Prepaid: $used of $bought, $left left';
+  }
+
+  @override
+  String prepaidOver(String over, String used, String bought) {
+    return 'Prepaid hours exceeded by $over ($used of $bought)';
+  }
+
+  @override
+  String get prepaidEmpty => 'Prepaid hours, no top-up yet';
+
+  @override
+  String get budgetPeriod => 'Budget';
+
+  @override
+  String get budgetPeriodTotal => 'Project envelope';
+
+  @override
+  String get budgetPeriodMonth => 'Monthly retainer';
+
+  @override
+  String get budgetPeriodPrepaid => 'Prepaid hours';
+
+  @override
+  String get budgetPeriodTotalHelp => 'Hours and amount for the whole project.';
+
+  @override
+  String get budgetPeriodMonthHelp =>
+      'Hours and amount for each calendar month, no carry-over.';
+
+  @override
+  String get budgetPeriodPrepaidHelp =>
+      'The budget is the sum of the top-ups; the balance can go below zero.';
+
+  @override
+  String get budgetCountsBillable =>
+      'Only billable time counts, rounded by the workspace rule.';
+
+  @override
+  String get budgetHoursMonth => 'Hours per month';
+
+  @override
+  String get budgetAmountMonth => 'Amount per month';
+
+  @override
+  String get budgetCredits => 'Top-ups';
+
+  @override
+  String budgetCreditsTotal(String hours) {
+    return '$hours bought';
+  }
+
+  @override
+  String get noBudgetCredits => 'No top-up yet.';
+
+  @override
+  String get addBudgetCredit => 'Add a top-up';
+
+  @override
+  String get budgetCreditHours => 'Hours bought';
+
+  @override
+  String get budgetCreditAmount => 'Price paid (optional)';
+
+  @override
+  String get budgetTracking => 'Budget tracking';
+
+  @override
+  String budgetReportName(String client) {
+    return 'Budget tracking · $client';
+  }
+
+  @override
+  String get budgetReportsHelp =>
+      'A read-only link for the client, no account needed: the budgets of their projects (envelope, this month\'s retainer, prepaid hours), their tickets and, optionally, the entries. Only billable time counts, rounded by the workspace rule, with no person names.';
+
+  @override
+  String get noBudgetReports => 'No shared tracking for this client.';
+
+  @override
+  String get shareBudget => 'Share tracking';
+
+  @override
+  String get budgetReportPeriod => 'Period of the entries detail';
+
+  @override
+  String get budgetDetailed => 'Entries of the period (descriptions included)';
+
+  @override
   String get calendar => 'Calendar';
 
   @override

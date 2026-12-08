@@ -7,6 +7,7 @@ import '../../core/l10n.dart';
 import '../../core/session.dart';
 import '../../core/widgets/common.dart';
 import '../../data/drift/database.dart';
+import '../reports/saved_reports.dart' show showBudgetReports;
 
 class ClientsPage extends StatefulWidget {
   const ClientsPage({super.key});
@@ -56,6 +57,8 @@ class _ClientsPageState extends State<ClientsPage> {
                               switch (v) {
                                 case 'edit':
                                   await _edit(context, c);
+                                case 'budget':
+                                  await showBudgetReports(context, clientId: c.id, clientName: c.name);
                                 case 'archive':
                                   await catalogRepo.updateClient(c.id, archived: !c.archived);
                                 case 'delete':
@@ -65,6 +68,8 @@ class _ClientsPageState extends State<ClientsPage> {
                             },
                             itemBuilder: (_) => [
                               PopupMenuItem(value: 'edit', child: Text(l.edit)),
+                              // Lien du client vers ses budgets (plans/24-suivi-de-budget.md, lot 2).
+                              PopupMenuItem(value: 'budget', child: Text(l.budgetTracking)),
                               PopupMenuItem(value: 'archive', child: Text(c.archived ? l.restore : l.archive)),
                               PopupMenuItem(value: 'delete', child: Text(l.delete)),
                             ],

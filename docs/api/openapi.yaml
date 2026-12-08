@@ -1387,7 +1387,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SavedReport" }
         "400":
-          description: "`workspace_id is required`, nom absent ou trop long, période, dates, filtres, options, fréquence ou destinataires invalides."
+          description: "`workspace_id is required`, nom absent ou trop long, type, période, dates, filtres, options, fréquence ou destinataires invalides ; suivi de budget sans client du workspace."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1466,6 +1466,10 @@ paths:
       description: |
         Période relative calculée à l'ouverture, dans le fuseau et la langue du créateur. Totaux, temps et montants
         (selon l'option) par projet et tâche ; les descriptions seulement avec l'option « détail des entrées ».
+        Un suivi de budget (`kind = budget`, plan 24) montre les budgets des projets du client (enveloppe, forfait du
+        mois et des 6 précédents, carnet d'heures et ses recharges), ses tickets (estimation et consommé), le temps
+        facturé de la période et, avec l'option, ses entrées facturables : temps facturable retenu par la règle de
+        durée du workspace, un seul total, ni nom de personne, ni temps non facturable, ni note de recharge.
         En-têtes : `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer` ;
         la page HTML n'a ni script ni ressource externe (`Content-Security-Policy`).
       security: []
@@ -1566,6 +1570,14 @@ components:
     SavedReportInput:
       type: object
       properties:
+        kind:
+          type: string
+          enum: [report, budget]
+          description: |
+            À la création seulement (ignoré ensuite) : `report` (défaut), ou `budget`, le suivi de budget d'un client
+            (plans/24-suivi-de-budget.md), qui exige `filters.client_id`, un client du workspace ; ses autres filtres
+            et `rounding` sont ignorés, la règle de durée s'y applique toujours. La période ne sert qu'au détail des
+            entrées et aux tickets terminés.
         name: { type: string, minLength: 1, maxLength: 120 }
         period:
           type: string
@@ -1604,9 +1616,10 @@ components:
           description: Destinataires (membres ou externes), mis en minuscules et sans doublon.
     SavedReport:
       type: object
-      required: [id, name, period, filters, detailed, show_amounts, rounding, public_path, created_at]
+      required: [id, kind, name, period, filters, detailed, show_amounts, rounding, public_path, created_at]
       properties:
         id: { type: string, format: uuid }
+        kind: { type: string, enum: [report, budget] }
         name: { type: string }
         period: { type: string }
         date_from: { type: [string, "null"], format: date }

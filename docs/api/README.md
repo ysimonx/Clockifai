@@ -102,6 +102,7 @@ Les écritures client passent par **upsert** : la politique SELECT doit accepter
 | Journal du jour : propositions, agenda, commits | [journal.md](sequences/journal.md) |
 | Assistant « Demander à Clockifai » | [assistant.md](sequences/assistant.md) |
 | Rapport partagé par lien public | [rapport-partage.md](sequences/rapport-partage.md) |
+| Suivi de budget d'un client par lien public | [suivi-de-budget.md](sequences/suivi-de-budget.md) |
 | Fidwork (prévu, non implémenté) | [fidwork.md](sequences/fidwork.md) |
 
 ## Tenir à jour

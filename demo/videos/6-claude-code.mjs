@@ -46,6 +46,7 @@ export async function run(browser, failures) {
         'Suivre ses tâches : fiche, commits et plans de Claude',
         'Contrôler et corriger le temps de son agent, et ce qu’il coûte',
         'Facturer ses heures et celles de Claude',
+        'Suivre ses budgets, et les partager avec ses clients',
       ], 7000);
       await h.hideCard();
 
@@ -235,6 +236,50 @@ export async function run(browser, failures) {
           'Le temps de l’agent se facture comme celui d’un humain ; un réglage de l’entreprise (ou du projet) peut le rendre non facturable.', ROLE, 7000);
         await h.clickLast(/^Fermer$/, 1200);
       });
+
+      await h.scene('budgets', async () => {
+        await h.nav('Projets');
+        await h.clickNear(/^Appli de rendez-vous/, /^Afficher le menu$/, 1000);
+        await h.menuItem('Modifier', 2000);
+        // Le menu déroulant porte aussi son libellé (« Budget ») et son aide : pas d'ancre.
+        await h.reveal(/Enveloppe du projet/, 300);
+        await h.click(/Enveloppe du projet/, 900);
+        await h.pick(/^Forfait mensuel$/, 1200);
+        await h.typeInto('Heures par mois', '30');
+        await h.caption(C('Projets'), 'Un forfait mensuel',
+          'Budget : Enveloppe du projet, Forfait mensuel ou Carnet d’heures. Le cabinet Dupuis paie 30 h par mois pour son appli ; ce qui reste ne se reporte pas.', ROLE, 6500);
+        await h.clickLast(/^Enregistrer$/, 2000);
+        await h.reveal(/du forfait mensuel de 30 h/, 360);
+        await h.caption(C('Projets'), 'La jauge du mois en cours',
+          'Seul le temps facturable compte, celui d’Alex comme celui de Claude, arrondi selon la règle de l’entreprise. À 80 % puis à 100 %, Alex reçoit un email ; le client, jamais.', ROLE, 7000);
+        // Sous le titre du projet, dans le même nœud d'accessibilité : pas d'ancre.
+        await h.reveal(/Carnet : \d/, 360);
+        await h.caption(C('Projets'), 'Un carnet d’heures',
+          'La boulangerie achète ses heures par 20 : chaque recharge s’ajoute au carnet, et la jauge montre ce qui reste, puis le dépassement.', ROLE, 6500);
+      });
+
+      await h.scene('suivi client', async () => {
+        await h.nav('Clients');
+        // La ligne commence par l'initiale de l'avatar.
+        await h.clickNear(/Boulangerie Martin/, /^Afficher le menu$/, 1000);
+        await h.menuItem('Suivi de budget', 2500);
+        await h.click(/^Partager le suivi$/, 1500);
+        await h.click(/^Détail des entrées de la période/, 900);
+        await h.caption(C('Clients'), 'Partager le suivi avec la boulangerie',
+          'Un lien sans compte, avec ou sans le détail des entrées et les montants. Il peut aussi partir par email chaque semaine ou chaque mois.', ROLE, 6500);
+        await h.clickLast(/^Enregistrer$/, 2500);
+        const token = psql(`select r.public_token from clockifai_private.saved_reports r
+          join auth.users u on u.id = r.created_by
+          where u.email = 'alex@demo.clockifai.fr' and r.kind = 'budget' and r.deleted_at is null
+          order by r.created_at desc limit 1`);
+        await h.page.goto(`${PUBLIC_URL}/api/reports/public/${token}`);
+        await h.wait(1500);
+        await h.caption(C('Lien du client'), 'Ce que voit la boulangerie',
+          'Son carnet : heures achetées, consommées, le solde et ses recharges ; ses tickets, leur estimation et le temps passé. Un seul total pour Alex et Claude, sans nom de personne ni temps non facturable.', ROLE, 8500);
+        await h.scroll(640, 500, 4, 240, 600);
+        await h.caption(C('Lien du client'), 'Le détail, en option',
+          'Les entrées facturables de la période, avec leur description ; « Télécharger le PDF » donne la même page à imprimer.', ROLE, 6500);
+      });
     });
 
     const end = await record(browser, {}, async (page, clock) => {
@@ -249,6 +294,7 @@ export async function run(browser, failures) {
         'Rien de vos messages ni de votre code ne part vers Clockifai',
         'Le temps de l’agent se contrôle, se corrige et se facture',
         'Son usage de l’IA : tokens et coût estimé de chaque entrée',
+        'Forfait mensuel, carnet d’heures, et un lien de suivi pour chaque client',
       ], 9000);
     });
 

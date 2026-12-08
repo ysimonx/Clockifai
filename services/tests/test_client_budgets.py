@@ -1,0 +1,121 @@
+"""Page « Suivi de budget » d'un client (plans/24-suivi-de-budget.md, lot 2) : calculs et rendu, sans base."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from flask import Flask
+
+from app.services.budgets import consumption
+from app.services.client_budgets import budget_lines, compose_email, hours, render, ticket_lines
+
+PARIS = ZoneInfo("Europe/Paris")
+NOW = datetime(2026, 12, 8, 10, tzinfo=UTC)
+
+
+def _row(project: str, start: datetime, minutes: int, *, task: str | None = None, rate: int = 9000) -> dict:
+    return {"id": f"{project}-{start.isoformat()}", "user_id": "u", "project_id": project, "task_id": task,
+            "client_id": "acme", "start_at": start, "end_at": start + timedelta(minutes=minutes), "billable": True,
+            "duration_seconds": minutes * 60, "rate_cents": rate}
+
+
+def _project(pid: str, period: str, hours_: int | None = None, cents: int | None = None) -> dict:
+    return {"id": pid, "name": pid.capitalize(), "budget_period": period, "budget_hours": hours_,
+            "budget_amount_cents": cents}
+
+
+ROWS = [
+    _row("appli", datetime(2026, 9, 1, 8, tzinfo=UTC), 600),
+    _row("maintenance", datetime(2026, 10, 31, 23, 30, tzinfo=UTC), 120),  # 1er novembre à Paris
+    _row("maintenance", datetime(2026, 12, 2, 8, tzinfo=UTC), 450, task="maj"),
+    _row("carnet", datetime(2026, 11, 3, 8, tzinfo=UTC), 330),
+]
+
+
+def test_budget_lines_by_mode():
+    projects = [_project("appli", "total", 40, 400_000), _project("maintenance", "month", 10),
+                _project("carnet", "prepaid"), _project("regie", "total")]
+    credits = [{"project_id": "carnet", "credited_on": date(2026, 9, 1), "seconds": 5 * 3600, "amount_cents": 45_000}]
+    lines = {b["name"]: b for b in budget_lines(projects, credits, ROWS, PARIS, NOW)}
+    assert set(lines) == {"Appli", "Maintenance", "Carnet"}, "un projet sans budget n'est pas montré"
+    assert lines["Appli"]["hours"] == {"used": 10 * 3600, "budget": 40 * 3600, "percent": 25, "left": 30 * 3600}
+    assert lines["Appli"]["money"]["used"] == 90_000
+    maint = lines["Maintenance"]
+    assert maint["month"] == date(2026, 12, 1) and maint["hours"]["used"] == 450 * 60
+    assert [(h["month"], h["used"]) for h in maint["history"][:2]] == [(date(2026, 11, 1), 7200), (date(2026, 10, 1), 0)]
+    assert len(maint["history"]) == 6
+    carnet = lines["Carnet"]
+    assert (carnet["bought"], carnet["used"], carnet["gauge"]["left"]) == (5 * 3600, 330 * 60, -1800)
+
+
+def test_tickets_open_and_done_in_the_period():
+    def task(name: str, tid: str | None = None, **kw) -> dict:
+        return {"id": tid or name, "project_id": "maintenance", "project_name": "Maintenance", "name": name, "number": None,
+                "ticket_key": None, "ticket_url": None, "estimate_seconds": None, "status": "active",
+                "updated_at": NOW, "children": [], **kw}
+
+    tasks = [
+        task("ENG-7 · Export", ticket_key="ENG-7", ticket_url="https://linear.app/acme/issue/ENG-7"),
+        task("Mises à jour", "maj", number=42, estimate_seconds=10 * 3600, children=["sous"]),
+        task("Vieux", status="done", number=3, updated_at=datetime(2026, 10, 2, tzinfo=UTC)),
+        task("Fini", status="done", number=4, estimate_seconds=3600),
+    ]
+    usage = consumption(ROWS + [_row("maintenance", datetime(2026, 12, 3, 8, tzinfo=UTC), 90, task="sous")], {},
+                        (NOW, NOW))
+    lines = ticket_lines(tasks, usage, "CLK", date(2026, 12, 1), date(2026, 12, 31), PARIS)
+    assert [(k["key"], k["name"], k["done"]) for k in lines] == [
+        ("CLK-42", "Mises à jour", False), ("ENG-7", "Export", False), ("CLK-4", "Fini", True)]
+    assert (lines[0]["used"], lines[0]["percent"]) == (450 * 60 + 90 * 60, 90)
+
+
+def _render(**kw) -> str:
+    report = {"name": "Suivi Acme", "show_amounts": kw.pop("amounts", True)}
+    projects = [_project("appli", "total", 40, 400_000), _project("carnet", "prepaid")]
+    credits = [{"project_id": "carnet", "credited_on": date(2026, 9, 1), "seconds": 5 * 3600, "amount_cents": 45_000}]
+    detail = kw.pop("detail", None)
+    with Flask(__name__).app_context():
+        return render(report, workspace="Studio", client="Acme", currency="EUR", lang="fr", tz=PARIS, now=NOW,
+                  start=date(2026, 12, 1), end=date(2026, 12, 31),
+                  budgets=budget_lines(projects, credits, ROWS, PARIS, NOW), tickets=[], period_rows=ROWS[2:3],
+                  detail=detail, rounding_minutes=15, rounding_mode="minimum", **kw)
+
+
+def test_render_without_detail_shows_no_description_nor_person():
+    html = _render()
+    assert 'name="robots" content="noindex, nofollow"' in html
+    assert "Suivi Acme" in html and "Acme · Suivi de budget" not in html, "le nom contient déjà le client"
+    assert "10 h sur 40 h · 25 %" in html and "reste 30 h" in html
+    assert "dépassé de 0,5 h" in html, "carnet : 5 h 30 sur 5 h"
+    assert "450,00\xa0€" in html, "prix de la recharge"
+    assert "Détail des entrées" not in html
+    assert "Seul le temps facturable compte." in html and "au moins 15 min" in html
+
+
+def test_render_hides_amounts_and_shows_the_detail_on_request():
+    entry = {"start_at": datetime(2026, 12, 2, 8, tzinfo=UTC), "project_name": "Maintenance", "task_name": "MAJ",
+             "subtask_name": None, "description": "Mise à jour de Django", "duration_seconds": 450 * 60,
+             "billable": True, "hourly_rate_cents": 9000, "user_name": "Alex"}
+    html = _render(amounts=False, detail=[entry])
+    assert "Mise à jour de Django" in html and "7:30" in html
+    assert "Alex" not in html, "aucun nom de personne"
+    assert "€" not in html
+
+
+def test_email_lines():
+    budgets = budget_lines([_project("maintenance", "month", 10), _project("carnet", "prepaid")],
+                           [{"project_id": "carnet", "credited_on": date(2026, 9, 1), "seconds": 5 * 3600,
+                             "amount_cents": None}], ROWS, PARIS, NOW)
+    subject, text = compose_email({"name": "Suivi Acme", "show_amounts": True}, budgets, workspace="Studio",
+                                  currency="EUR", lang="fr", creator="Alex", now=NOW, tz=PARIS,
+                                  public_url="https://c.example.fr/api/reports/public/x")
+    assert subject == "Clockifai · Suivi Acme · 8 déc. 2026"
+    assert "- Maintenance : Forfait mensuel · décembre 2026, 7,5 h sur 10 h (75 %, reste 2,5 h)" in text
+    assert "- Carnet : Carnet d'heures, 5,5 h sur 5 h (110 %, dépassé de 0,5 h)" in text
+    assert "https://c.example.fr/api/reports/public/x" in text
+
+
+def test_hours_format():
+    assert hours(12 * 3600 + 1800, "fr") == "12,5 h"
+    assert hours(1234 * 3600, "fr") == "1 234 h"
+    assert hours(-1800, "en") == "-0.5 h"

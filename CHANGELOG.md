@@ -10,6 +10,25 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Forfait mensuel et carnet d'heures** : dans la fenêtre d'un projet, Budget choisit sa forme. Enveloppe du
+  projet (comme avant), Forfait mensuel (heures et montant pour chaque mois, sans report) ou Carnet d'heures, dont
+  le budget est la somme des recharges ajoutées par un manager (date, heures achetées, prix payé). La jauge d'un
+  forfait suit le mois en cours ; celle d'un carnet affiche le solde, puis le dépassement. « À surveiller » et les
+  emails aux managers suivent ces budgets ; un nouveau mois ou une recharge réarme l'alerte (8 décembre 2026).
+- **Suivi de budget pour les clients** : dans Projets et clients › Clients, le menu d'un client propose « Suivi de
+  budget ». Le lien partagé s'ouvre sans compte : budgets de ses projets (enveloppe, forfait du mois et des six
+  précédents, carnet d'heures et son solde), ses tickets avec estimation et temps consommé, le temps facturé de la
+  période et, en option, le détail des entrées. PDF et envoi par email chaque semaine ou chaque mois, comme les
+  rapports partagés (8 décembre 2026).
+
+### Modifié
+
+- **Budgets et estimations en temps facturable** : jauges, « À surveiller » et alertes ne comptent plus que le temps
+  facturable, arrondi selon la règle du workspace, comme sur les factures. Le « Suivi » d'un projet reste tout le
+  temps passé (8 décembre 2026).
+
 ## [0.2.16] — 2026-12-08
 
 ### Modifié

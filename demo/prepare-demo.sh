@@ -206,6 +206,12 @@ begin
   insert into public.tasks (workspace_id, project_id, name) values (wid, p_site, 'Maquettes') returning id into t_maq;
   insert into public.tasks (workspace_id, project_id, name) values (wid, p_site, 'Réunion client') returning id into t_reu;
   insert into public.tasks (workspace_id, project_id, name) values (wid, p_rdv, 'Recette') returning id into t_rec;
+  -- Carnet d'heures de la boulangerie (plan 24) : deux recharges de 20 h ; les maquettes estimées à 16 h.
+  update public.projects set budget_period = 'prepaid' where id = p_site;
+  insert into public.budget_credits (workspace_id, project_id, credited_on, seconds, amount_cents) values
+    (wid, p_site, current_date - 40, 20 * 3600, 130000),
+    (wid, p_site, current_date - 14, 20 * 3600, 130000);
+  update public.tasks set estimate_seconds = 16 * 3600 where id = t_maq;
   -- Dépôts rattachés à leur projet (« Toujours rattacher ce dépôt à ce projet ») : les sessions de Claude y arrivent.
   insert into public.activity_rules (workspace_id, user_id, match_kind, pattern, project_id) values
     (wid, u_alex, 'repo', 'github.com/studio-alex/site-boulangerie', p_site),

@@ -237,6 +237,39 @@ class ModulesRepository {
   Future<void> deleteAssignment(String id) => (db.update(db.scheduleAssignments)..where((t) => t.id.equals(id)))
       .write(ScheduleAssignmentsCompanion(deletedAt: Value(nowUtc())));
 
+  // ======================================================== carnets d'heures (plans/24-suivi-de-budget.md)
+  /// Recharges des carnets du workspace (managers seulement, flux `team_data`), les plus anciennes d'abord ;
+  /// [projectId] : celles d'un projet.
+  Stream<List<BudgetCredit>> watchBudgetCredits(String workspaceId, {String? projectId}) {
+    final q = db.select(db.budgetCredits)
+      ..where((t) {
+        Expression<bool> e = t.workspaceId.equals(workspaceId) & t.deletedAt.isNull();
+        if (projectId != null) e = e & t.projectId.equals(projectId);
+        return e;
+      })
+      ..orderBy([(t) => OrderingTerm.asc(t.creditedOn)]);
+    return q.watch();
+  }
+
+  /// Ajoute [seconds] au carnet du projet, achetées le [day] (pour [amountCents], facultatif).
+  Future<String> addBudgetCredit(String workspaceId, String projectId,
+      {required DateTime day, required int seconds, int? amountCents, String? note}) async {
+    final id = newId();
+    await db.into(db.budgetCredits).insert(BudgetCreditsCompanion.insert(
+          id: Value(id),
+          workspaceId: workspaceId,
+          projectId: projectId,
+          creditedOn: dayKey(day),
+          seconds: seconds,
+          amountCents: Value(amountCents),
+          note: Value(note == null || note.trim().isEmpty ? null : note.trim()),
+        ));
+    return id;
+  }
+
+  Future<void> deleteBudgetCredit(String id) =>
+      (db.update(db.budgetCredits)..where((t) => t.id.equals(id))).write(BudgetCreditsCompanion(deletedAt: Value(nowUtc())));
+
   // ======================================================== facturation
   Stream<List<Invoice>> watchInvoices(String workspaceId) => (db.select(db.invoices)
         ..where((t) => t.workspaceId.equals(workspaceId) & t.deletedAt.isNull())

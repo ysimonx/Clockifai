@@ -1189,6 +1189,192 @@ abstract class AppLocalizations {
   /// **'{percent} % du budget de {hours} h'**
   String budgetUsed(int percent, int hours);
 
+  /// No description provided for @watchHoursMonth.
+  ///
+  /// In fr, this message translates to:
+  /// **'{percent} % du forfait du mois en heures ({used} sur {budget})'**
+  String watchHoursMonth(int percent, String used, String budget);
+
+  /// No description provided for @watchAmountMonth.
+  ///
+  /// In fr, this message translates to:
+  /// **'{percent} % du forfait du mois en montant ({used} sur {budget})'**
+  String watchAmountMonth(int percent, String used, String budget);
+
+  /// No description provided for @watchPrepaid.
+  ///
+  /// In fr, this message translates to:
+  /// **'{percent} % du carnet d\'heures ({used} sur {budget})'**
+  String watchPrepaid(int percent, String used, String budget);
+
+  /// No description provided for @budgetMonthUsed.
+  ///
+  /// In fr, this message translates to:
+  /// **'{percent} % du forfait mensuel de {hours} h'**
+  String budgetMonthUsed(int percent, int hours);
+
+  /// No description provided for @budgetMonthAmountUsed.
+  ///
+  /// In fr, this message translates to:
+  /// **'{percent} % du forfait mensuel de {amount}'**
+  String budgetMonthAmountUsed(int percent, String amount);
+
+  /// No description provided for @prepaidLeft.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carnet : {used} sur {bought}, reste {left}'**
+  String prepaidLeft(String used, String bought, String left);
+
+  /// No description provided for @prepaidOver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carnet dépassé de {over} ({used} sur {bought})'**
+  String prepaidOver(String over, String used, String bought);
+
+  /// No description provided for @prepaidEmpty.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carnet d\'heures sans recharge'**
+  String get prepaidEmpty;
+
+  /// No description provided for @budgetPeriod.
+  ///
+  /// In fr, this message translates to:
+  /// **'Budget'**
+  String get budgetPeriod;
+
+  /// No description provided for @budgetPeriodTotal.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enveloppe du projet'**
+  String get budgetPeriodTotal;
+
+  /// No description provided for @budgetPeriodMonth.
+  ///
+  /// In fr, this message translates to:
+  /// **'Forfait mensuel'**
+  String get budgetPeriodMonth;
+
+  /// No description provided for @budgetPeriodPrepaid.
+  ///
+  /// In fr, this message translates to:
+  /// **'Carnet d\'heures'**
+  String get budgetPeriodPrepaid;
+
+  /// No description provided for @budgetPeriodTotalHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Heures et montant pour toute la durée du projet.'**
+  String get budgetPeriodTotalHelp;
+
+  /// No description provided for @budgetPeriodMonthHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Heures et montant pour chaque mois civil, sans report.'**
+  String get budgetPeriodMonthHelp;
+
+  /// No description provided for @budgetPeriodPrepaidHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le budget est la somme des recharges ; le solde peut passer sous zéro.'**
+  String get budgetPeriodPrepaidHelp;
+
+  /// No description provided for @budgetCountsBillable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Seul le temps facturable compte, arrondi selon la règle du workspace.'**
+  String get budgetCountsBillable;
+
+  /// No description provided for @budgetHoursMonth.
+  ///
+  /// In fr, this message translates to:
+  /// **'Heures par mois'**
+  String get budgetHoursMonth;
+
+  /// No description provided for @budgetAmountMonth.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montant par mois'**
+  String get budgetAmountMonth;
+
+  /// No description provided for @budgetCredits.
+  ///
+  /// In fr, this message translates to:
+  /// **'Recharges'**
+  String get budgetCredits;
+
+  /// No description provided for @budgetCreditsTotal.
+  ///
+  /// In fr, this message translates to:
+  /// **'{hours} achetées'**
+  String budgetCreditsTotal(String hours);
+
+  /// No description provided for @noBudgetCredits.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune recharge pour l\'instant.'**
+  String get noBudgetCredits;
+
+  /// No description provided for @addBudgetCredit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une recharge'**
+  String get addBudgetCredit;
+
+  /// No description provided for @budgetCreditHours.
+  ///
+  /// In fr, this message translates to:
+  /// **'Heures achetées'**
+  String get budgetCreditHours;
+
+  /// No description provided for @budgetCreditAmount.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prix payé (facultatif)'**
+  String get budgetCreditAmount;
+
+  /// No description provided for @budgetTracking.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivi de budget'**
+  String get budgetTracking;
+
+  /// No description provided for @budgetReportName.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivi de budget · {client}'**
+  String budgetReportName(String client);
+
+  /// No description provided for @budgetReportsHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un lien en lecture seule pour le client, sans compte : les budgets de ses projets (enveloppe, forfait du mois, carnet d\'heures), ses tickets et, en option, le détail des entrées. Seul le temps facturable compte, arrondi selon la règle du workspace, sans nom de personne.'**
+  String get budgetReportsHelp;
+
+  /// No description provided for @noBudgetReports.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun suivi partagé pour ce client.'**
+  String get noBudgetReports;
+
+  /// No description provided for @shareBudget.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partager le suivi'**
+  String get shareBudget;
+
+  /// No description provided for @budgetReportPeriod.
+  ///
+  /// In fr, this message translates to:
+  /// **'Période du détail des entrées'**
+  String get budgetReportPeriod;
+
+  /// No description provided for @budgetDetailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Détail des entrées de la période (descriptions comprises)'**
+  String get budgetDetailed;
+
   /// No description provided for @calendar.
   ///
   /// In fr, this message translates to:

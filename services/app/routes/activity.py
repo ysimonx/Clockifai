@@ -1,6 +1,6 @@
 """Suivi de Claude Code et de mon activité (plan 10). Jeton personnel `clk_…` ou JWT de l'app.
 
-  POST /api/activity/events  {events: [...]}        → 202 {accepted, duplicates, rejected, ask_ticket}
+  POST /api/activity/events  {events: [...]}        → 202 {accepted, duplicates, rejected, ask_ticket, agent_plans}
   GET  /api/activity/today                          → mon temps, celui de Claude, la durée calendaire, sessions en cours
   GET  /api/activity/projects                       → projets et tâches actifs du workspace
   POST /api/activity/rules   {remote_key | path_prefix | time_entry_id, project_id, task_id?}
@@ -20,9 +20,11 @@ from ..db import connection
 from ..services.activity import (
     MAX_BATCH,
     parse_event,
+    plans_enabled,
     process_session,
     repo_name,
     store_events,
+    store_plans,
     ticket_wanted,
     write_agent_entry,
 )
@@ -58,6 +60,8 @@ def events():
                        and (json.loads(r["payload"]) if r["payload"] else {}).get("source") != "compact"})
     ask_ticket = {}
     with connection() as conn:
+        # Plans de Claude (plans/23-fiche-de-tache.md, lot 3) : gardés à part ou jetés, avant l'événement brut.
+        store_plans(conn, g.workspace_id, g.user.id, rows)
         inserted = store_events(conn, g.workspace_id, g.user.id, g.token_id, rows)
         for session_id in sessions:
             try:
@@ -72,8 +76,11 @@ def events():
                         ask_ticket[session_id] = project
             except Exception:
                 log.exception("session %s : ticket demandé ou non, inconnu", session_id)
+        # Le plugin ne lit et n'envoie un plan que si le workspace les accepte : il le demande juste avant.
+        agent_plans = plans_enabled(conn, g.workspace_id)
         conn.commit()
-    return jsonify(accepted=inserted, duplicates=len(rows) - inserted, rejected=rejected, ask_ticket=ask_ticket), 202
+    return jsonify(accepted=inserted, duplicates=len(rows) - inserted, rejected=rejected, ask_ticket=ask_ticket,
+                   agent_plans=agent_plans), 202
 
 
 def _union_seconds(spans: list[tuple[datetime, datetime]]) -> int:

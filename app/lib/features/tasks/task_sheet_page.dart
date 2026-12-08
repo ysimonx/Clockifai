@@ -73,9 +73,9 @@ class TaskTime {
   final DateTime? last;
 }
 
-/// Fiche d'une tâche (plans/23-fiche-de-tache.md, lots 1 et 2) : chemin, clé, étape, ticket du client, description,
-/// temps des humains et de Claude, sous-tâches, nom de branche, entrées récentes, lus dans la base locale ; commits, en
-/// ligne.
+/// Fiche d'une tâche (plans/23-fiche-de-tache.md, lots 1 à 3) : chemin, clé, étape, ticket du client, description,
+/// temps des humains et de Claude, sous-tâches, nom de branche, entrées récentes, lus dans la base locale ; plans de
+/// Claude et commits, en ligne.
 class TaskSheetPage extends StatefulWidget {
   const TaskSheetPage({super.key, required this.taskId, this.from});
   final String taskId;
@@ -93,6 +93,16 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
   String? _idsKey;
   Stream<List<EntryRow>>? _entries;
   late Future<List<TaskCommit>> _commits = TasksApi.commits(widget.taskId);
+  late Future<TaskPlans> _plans = TasksApi.plans(widget.taskId);
+
+  // Corps en bloc : setState refuse un callback qui renvoie un Future.
+  void _reloadPlans() => setState(() {
+        _plans = TasksApi.plans(widget.taskId);
+      });
+
+  void _reloadCommits() => setState(() {
+        _commits = TasksApi.commits(widget.taskId);
+      });
 
   /// Le flux des entrées suit la famille de la tâche (une sous-tâche ajoutée le relance).
   Stream<List<EntryRow>> _entriesOf(String workspaceId, List<String> ids) {
@@ -136,6 +146,7 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
               _Header(task: task, onBack: () => _back(context)),
               const SizedBox(height: 16),
               _DescriptionCard(task: task),
+              _PlansCard(plans: _plans, reload: _reloadPlans, taskId: task.id),
               const SizedBox(height: 12),
               _TimeCard(task: task, time: time),
               if (task.parentId == null) ...[
@@ -147,7 +158,7 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
               const SizedBox(height: 12),
               _CommitsCard(
                 commits: _commits,
-                onRetry: () => setState(() => _commits = TasksApi.commits(widget.taskId)),
+                onRetry: _reloadCommits,
                 taskId: task.id,
               ),
               if (rows.isNotEmpty) ...[
@@ -557,6 +568,115 @@ class _CommitsCard extends StatelessWidget {
               ),
         ],
       ),
+    );
+  }
+}
+
+/// Plans de Claude (lot 3), en ligne : le plus récent déplié. Rien ne s'affiche quand le workspace n'accepte pas les
+/// plans et qu'il n'y en a aucun ; hors ligne, la carte ne s'annonce que si le réglage est activé.
+class _PlansCard extends StatelessWidget {
+  const _PlansCard({required this.plans, required this.reload, required this.taskId});
+  final Future<TaskPlans> plans;
+  final VoidCallback reload;
+  final String taskId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final accepted = context.select<SessionController, bool>((s) => s.workspace?.agentPlans == true);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline);
+    return FutureBuilder<TaskPlans>(
+      future: plans,
+      builder: (context, snap) {
+        final data = snap.data;
+        final shown = data == null ? accepted : (data.enabled || data.plans.isNotEmpty);
+        if (!shown) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: _Section(
+            title: l.claudePlans,
+            help: l.claudePlansHelp,
+            trailing: snap.hasError ? TextButton(onPressed: reload, child: Text(l.retry)) : null,
+            children: [
+              if (snap.connectionState != ConnectionState.done)
+                const Align(alignment: Alignment.centerLeft, child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+              else if (snap.hasError)
+                Text(l.plansUnavailable, style: muted)
+              else if (data!.plans.isEmpty)
+                Text(l.noPlans, style: muted)
+              else
+                for (final (i, plan) in data.plans.indexed)
+                  _PlanTile(plan: plan, expanded: i == 0, taskId: taskId, onDeleted: reload),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PlanTile extends StatelessWidget {
+  const _PlanTile({required this.plan, required this.expanded, required this.taskId, required this.onDeleted});
+  final TaskPlan plan;
+  final bool expanded;
+  final String taskId;
+  final VoidCallback onDeleted;
+
+  Future<void> _delete(BuildContext context) async {
+    final l = context.l10n;
+    if (!await confirm(context, title: l.deletePlanTitle, message: l.deletePlanMessage)) return;
+    try {
+      await TasksApi.deletePlan(plan.id);
+      onDeleted();
+    } catch (_) {
+      if (context.mounted) showSnack(context, l.planDeleteFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final catalog = context.watch<CatalogController>();
+    final outline = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
+    return ExpansionTile(
+      key: PageStorageKey('plan-${plan.id}'),
+      initiallyExpanded: expanded,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      expandedAlignment: Alignment.topLeft,
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      leading: const Icon(Icons.description_outlined),
+      title: Text(plan.title ?? plan.fileName),
+      subtitle: Text(
+          [
+            DateFormat.yMMMd(context.localeTag).add_Hm().format(plan.savedAt.toLocal()),
+            memberName(catalog.memberOf(plan.pilotUserId)),
+            if (plan.title != null) plan.fileName,
+            if (plan.taskId != taskId) ?catalog.task(plan.taskId)?.name,
+          ].join(' · '),
+          style: outline),
+      children: [
+        MarkdownText(plan.content),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          TextButton.icon(
+            icon: const Icon(Icons.copy, size: 18),
+            label: Text(l.copy),
+            onPressed: () => _copy(context, plan.content),
+          ),
+          if (plan.canDelete)
+            TextButton.icon(
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: Text(l.delete),
+              style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+              onPressed: () => _delete(context),
+            ),
+        ]),
+      ],
     );
   }
 }

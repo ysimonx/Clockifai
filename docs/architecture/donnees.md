@@ -66,6 +66,7 @@ erDiagram
     text agent_billing "like_humans | never"
     text presence_rounding "NULL ou actual | planning"
     text task_key_prefix "CLK : clés de tâche CLK-42 (0032)"
+    boolean agent_plans "plans de Claude joints aux tâches (0034), false"
     uuid created_by
   }
   workspace_members {
@@ -345,6 +346,7 @@ lit comme l'entrée (`user_id = auth.uid() or manages(workspace_id, user_id)`) e
 | `clockifai_private` | `agent_tasks` | tâches créées par le serveur pour une session de Claude, avec le nom qu'il leur a donné : un nom plus précis les renomme au lieu d'en créer d'autres ; une tâche renommée à la main n'est plus touchée | Flask |
 | `clockifai_private` | `budget_alerts` | seuils d'alerte de budget déjà signalés (projet ou tâche, heures, montant ou estimation, 80 ou 100 %, valeur du budget : un budget relevé réarme) | Flask (job `budget_alerts`) |
 | `clockifai_private` | `saved_reports` | rapports enregistrés par un manager (période, filtres, options), jeton de leur lien public, lisible tant que l'auteur est manager actif, et envoi par email (fréquence, destinataires, dernière période envoyée) | Flask (`/api/reports`, job `send_scheduled_reports`) |
+| `clockifai_private` | `task_plans` | plans de Claude (Markdown, 200 Ko au plus) envoyés par l'outil `save_plan` du plugin si le workspace les accepte (`agent_plans`) : pilote, session, nom du fichier, titre, texte, heure ; rattachés à l'entrée d'agent qui couvre leur heure (`time_entry_id`, recalculé à chaque passage de la session), donc à sa tâche ; un par fichier et par session ; supprimés avec leur entrée, ou après 30 jours s'ils n'ont jamais été rattachés | Flask (`/api/tasks/<id>/plans`, `/api/task-plans/<id>`) |
 | `clockifai_private` | `calendar_sources` | adresse iCal privée de l'agenda d'une personne (un secret : qui la connaît lit l'agenda) ; seul l'hôte est renvoyé à l'app | Flask (`/api/traces`) |
 | `clockifai_meta` | `schema_migrations` | migrations appliquées | `deploy/migrate.sh` |
 
@@ -401,6 +403,8 @@ La colonne « Chef d'équipe » décrit ce qu'il gagne sur son périmètre en pl
 | Approuver ou refuser une absence | non (modifier ou annuler la sienne en attente) | si la politique a `approvers = managers_and_team_managers` | oui, les siennes comprises | oui | oui |
 | Créer une tâche sur un projet actif | si `task_creation = everyone`, puis la renommer seulement | idem | oui | oui | oui |
 | Changer la description et l'étape d'une tâche (`À faire`, `En cours`) | oui, toute tâche | oui | oui | oui | oui |
+| Lire les plans de Claude d'une tâche (Flask) | ceux de son agent | + ceux des agents de son équipe | tous | tous | tous |
+| Supprimer un plan de Claude | les siens | les siens | tous | tous | tous |
 | Gérer clients, projets, tâches, tags | non | non | oui | oui | oui |
 | Planning : voir | ses affectations | ses affectations | tout | tout | tout |
 | Planning : affecter | non | non | oui | oui | oui |

@@ -1,4 +1,4 @@
-// Fiche de tâche et liste des tâches (plans/23-fiche-de-tache.md, lot 1), sur base Drift en mémoire.
+// Fiche de tâche et liste des tâches (plans/23-fiche-de-tache.md, lots 1 à 3), sur base Drift en mémoire.
 import 'package:clockifai/core/catalog.dart';
 import 'package:clockifai/core/di.dart';
 import 'package:clockifai/core/session.dart';
@@ -94,11 +94,14 @@ void main() {
     await entry(claude, ids['Export']!, DateTime.utc(2026, 12, 2, 14), 45);
     await entry(claude, ids['Fiche de tâche']!, DateTime.utc(2026, 12, 3, 10), 30);
     catalog = CatalogController(repo, WorkspaceRepository(db), TeamRepository(db))..bind(ws);
+    TasksApi.plansOverride = (_) async => (enabled: false, plans: const <TaskPlan>[]);
     await Future<void>.delayed(const Duration(milliseconds: 100));
   });
 
   tearDown(() async {
     TasksApi.override = null;
+    TasksApi.plansOverride = null;
+    TasksApi.deletePlanOverride = null;
     catalog.dispose();
     await getIt.reset();
     await db.close();
@@ -255,6 +258,63 @@ void main() {
     TasksApi.override = (_) async => const [];
     await show(tester, TaskSheetPage(taskId: ids['Export']!));
     expect(find.textContaining('Pas encore de description'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('plans de Claude : le plus récent déplié, suppression par son pilote', (tester) async {
+    TasksApi.override = (_) async => const [];
+    final recent = TaskPlan(
+      id: 'plan-1',
+      fileName: 'fiche.md',
+      title: 'Plan de la fiche',
+      content: '## Étapes\n- Export **CSV**',
+      savedAt: DateTime.utc(2026, 12, 8, 9),
+      taskId: ids['Export']!,
+      pilotUserId: me,
+      canDelete: true,
+    );
+    final older = TaskPlan(
+      id: 'plan-2',
+      fileName: 'ancien.md',
+      content: 'Ancien contenu',
+      savedAt: DateTime.utc(2026, 12, 1, 9),
+      taskId: ids['Fiche de tâche']!,
+      pilotUserId: me,
+    );
+    var plans = [recent, older];
+    final deleted = <String>[];
+    TasksApi.plansOverride = (_) async => (enabled: true, plans: plans);
+    TasksApi.deletePlanOverride = (id) async {
+      deleted.add(id);
+      plans = plans.where((p) => p.id != id).toList();
+    };
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!), manager: false);
+    expect(find.text('Plans de Claude'), findsOneWidget);
+    expect(find.text('Plan de la fiche'), findsOneWidget);
+    expect(find.textContaining('Étapes', findRichText: true), findsOneWidget, reason: 'le plus récent, déplié');
+    expect(find.textContaining('Yannick · fiche.md · Export'), findsOneWidget, reason: 'pilote, fichier, sous-tâche');
+    expect(find.text('ancien.md'), findsOneWidget, reason: 'sans titre, le nom du fichier');
+    expect(find.textContaining('Ancien contenu', findRichText: true), findsNothing, reason: 'replié');
+    expect(find.widgetWithText(TextButton, 'Supprimer'), findsOneWidget, reason: 'seul le pilote ou un manager');
+    await tester.tap(find.widgetWithText(TextButton, 'Supprimer'));
+    await settle(tester);
+    expect(find.text('Supprimer ce plan ?'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Supprimer')));
+    await settle(tester);
+    expect(deleted, ['plan-1']);
+    expect(find.text('Plan de la fiche'), findsNothing);
+    expect(find.textContaining('Ancien contenu', findRichText: true), findsOneWidget, reason: 'le suivant, déplié');
+    await close(tester);
+  });
+
+  testWidgets('plans : rien si le workspace ne les accepte pas, une invite s’il les accepte', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
+    expect(find.text('Plans de Claude'), findsNothing);
+    await close(tester);
+    TasksApi.plansOverride = (_) async => (enabled: true, plans: const <TaskPlan>[]);
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
+    expect(find.text('Aucun plan pour l\'instant : Claude joint le sien quand vous le validez.'), findsOneWidget);
     await close(tester);
   });
 

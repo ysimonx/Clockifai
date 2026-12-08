@@ -440,6 +440,11 @@
           <li><span class="ui">Commits</span> : ceux faits pendant les sessions de Claude Code rangées dans la tâche ou
             ses sous-tâches, avec un lien vers GitHub, GitLab ou Bitbucket. Ils demandent le réseau : « Commits
             indisponibles : le serveur ne répond pas. » ;</li>
+          <li><span class="ui">Plans de Claude</span>, si votre entreprise les accepte : les plans validés pendant les
+            sessions de Claude Code rangées dans la tâche ou ses sous-tâches (<a href="#claude-plans">voir plus
+            bas</a>), le plus récent déplié. Vous voyez les vôtres, ceux de votre équipe si vous l’encadrez, et tous si
+            vous êtes manager. <span class="ui">Copier</span> copie le texte ; <span class="ui">Supprimer</span>
+            l’efface du serveur pour de bon (le vôtre, ou tous pour un manager). Ils demandent le réseau ;</li>
           <li><span class="ui">Entrées</span> : les plus récentes, à ouvrir pour les corriger.</li>
         </ul>
       </section>
@@ -567,7 +572,8 @@
             qu’une fois.</li>
           <li>L’entrée est décrite par le sujet que Claude a nommé (« Version 0.2.6 des applications »), sinon par les
             messages des commits faits pendant la session, sinon par le dépôt et la branche. Seuls le dépôt, la branche, le dossier, la durée des outils et l’usage de l’IA (ci-dessous) partent
-            vers Clockifai : jamais vos messages, ni les réponses de Claude, ni le contenu des fichiers.</li>
+            vers Clockifai : jamais vos messages, ni les réponses de Claude, ni le contenu des fichiers, à une exception
+            près, que votre entreprise choisit : le plan que vous validez (<a href="#claude-plans">ci-dessous</a>).</li>
           <li>Tant qu’une session tourne, une pastille au robot l’affiche en haut de chaque page, à côté de votre
             chronomètre, avec sa description et sa durée (sur téléphone, le robot seul) ; touchez-la pour voir les
             sessions en cours. Le bandeau <span class="ui">Claude travaille</span>, en haut de la
@@ -614,6 +620,16 @@
             projet facturé par ticket, Claude vous demande le ticket au début de chaque session s’il ne le trouve ni dans
             votre message ni dans le nom de la branche ; répondez « aucun » s’il n’y en a pas. Mettez à jour le plugin
             (<code>claude plugin update clockifai@clockifai</code>).</li>
+          <li id="claude-cle">Reprendre une tâche de Clockifai : donnez sa clé à Claude (« reprends CLK-42 »). La session
+            va dans cette tâche, même si elle est dans un autre projet, et le sujet de Claude en devient une sous-tâche ;
+            une tâche terminée se rouvre. Une branche nommée avec la clé (« clk-42-export-pdf », le nom proposé sur la
+            fiche de la tâche) fait de même. Une clé inconnue est ignorée.</li>
+          <li id="claude-plans">Plans de Claude : si votre entreprise a activé le réglage
+            <span class="ui">Plans de Claude</span>, le plan que vous validez (à la sortie du mode plan de Claude Code,
+            ou un plan Markdown que Claude écrit à votre demande) est joint à la tâche de la session. Il apparaît sur la
+            fiche de la tâche, pour vous, vos chefs d’équipe et les managers ; jamais dans les rapports, factures ni
+            exports. Seul ce fichier part, s’il fait 200 Ko au plus et se trouve dans le dossier de la session ou dans
+            celui des plans de Claude Code. Réglage désactivé (par défaut) : aucun plan ne quitte votre ordinateur.</li>
           <li>Vous pouvez aussi donner une tâche à la session : dans la fenêtre de l’entrée, une fois le
             projet choisi, <span class="ui">Nouvelle tâche</span> la crée et la sélectionne. Si la session reprend plus
             tard, même le lendemain, son temps continue dans cette tâche, tant que la branche git ne change pas.</li>

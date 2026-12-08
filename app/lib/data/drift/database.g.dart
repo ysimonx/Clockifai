@@ -1088,6 +1088,20 @@ class $WorkspacesTable extends Workspaces
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _agentPlansMeta = const VerificationMeta(
+    'agentPlans',
+  );
+  @override
+  late final GeneratedColumn<bool> agentPlans = GeneratedColumn<bool>(
+    'agent_plans',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("agent_plans" IN (0, 1))',
+    ),
+  );
   static const VerificationMeta _createdByMeta = const VerificationMeta(
     'createdBy',
   );
@@ -1157,6 +1171,7 @@ class $WorkspacesTable extends Workspaces
     agentBilling,
     presenceRounding,
     taskKeyPrefix,
+    agentPlans,
     createdBy,
     createdAt,
     updatedAt,
@@ -1356,6 +1371,12 @@ class $WorkspacesTable extends Workspaces
         ),
       );
     }
+    if (data.containsKey('agent_plans')) {
+      context.handle(
+        _agentPlansMeta,
+        agentPlans.isAcceptableOrUnknown(data['agent_plans']!, _agentPlansMeta),
+      );
+    }
     if (data.containsKey('created_by')) {
       context.handle(
         _createdByMeta,
@@ -1477,6 +1498,10 @@ class $WorkspacesTable extends Workspaces
         DriftSqlType.string,
         data['${effectivePrefix}task_key_prefix'],
       ),
+      agentPlans: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}agent_plans'],
+      ),
       createdBy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}created_by'],
@@ -1539,6 +1564,10 @@ class Workspace extends DataClass implements Insertable<Workspace> {
 
   /// Préfixe des clés de tâche « CLK-42 » (plans/04-tickets.md, lot 0 ; nullable côté client : rempli par la sync).
   final String? taskKeyPrefix;
+
+  /// Plans de Claude joints aux tâches (plans/23-fiche-de-tache.md, lot 3 ; admins, désactivé par défaut ; nullable
+  /// côté client : rempli par la sync).
+  final bool? agentPlans;
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -1566,6 +1595,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     this.agentBilling,
     this.presenceRounding,
     this.taskKeyPrefix,
+    this.agentPlans,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
@@ -1615,6 +1645,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     }
     if (!nullToAbsent || taskKeyPrefix != null) {
       map['task_key_prefix'] = Variable<String>(taskKeyPrefix);
+    }
+    if (!nullToAbsent || agentPlans != null) {
+      map['agent_plans'] = Variable<bool>(agentPlans);
     }
     if (!nullToAbsent || createdBy != null) {
       map['created_by'] = Variable<String>(createdBy);
@@ -1675,6 +1708,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       taskKeyPrefix: taskKeyPrefix == null && nullToAbsent
           ? const Value.absent()
           : Value(taskKeyPrefix),
+      agentPlans: agentPlans == null && nullToAbsent
+          ? const Value.absent()
+          : Value(agentPlans),
       createdBy: createdBy == null && nullToAbsent
           ? const Value.absent()
           : Value(createdBy),
@@ -1720,6 +1756,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       agentBilling: serializer.fromJson<String?>(json['agentBilling']),
       presenceRounding: serializer.fromJson<String?>(json['presenceRounding']),
       taskKeyPrefix: serializer.fromJson<String?>(json['taskKeyPrefix']),
+      agentPlans: serializer.fromJson<bool?>(json['agentPlans']),
       createdBy: serializer.fromJson<String?>(json['createdBy']),
       createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
@@ -1752,6 +1789,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       'agentBilling': serializer.toJson<String?>(agentBilling),
       'presenceRounding': serializer.toJson<String?>(presenceRounding),
       'taskKeyPrefix': serializer.toJson<String?>(taskKeyPrefix),
+      'agentPlans': serializer.toJson<bool?>(agentPlans),
       'createdBy': serializer.toJson<String?>(createdBy),
       'createdAt': serializer.toJson<DateTime?>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
@@ -1782,6 +1820,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     Value<String?> agentBilling = const Value.absent(),
     Value<String?> presenceRounding = const Value.absent(),
     Value<String?> taskKeyPrefix = const Value.absent(),
+    Value<bool?> agentPlans = const Value.absent(),
     Value<String?> createdBy = const Value.absent(),
     Value<DateTime?> createdAt = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
@@ -1821,6 +1860,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     taskKeyPrefix: taskKeyPrefix.present
         ? taskKeyPrefix.value
         : this.taskKeyPrefix,
+    agentPlans: agentPlans.present ? agentPlans.value : this.agentPlans,
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
@@ -1886,6 +1926,9 @@ class Workspace extends DataClass implements Insertable<Workspace> {
       taskKeyPrefix: data.taskKeyPrefix.present
           ? data.taskKeyPrefix.value
           : this.taskKeyPrefix,
+      agentPlans: data.agentPlans.present
+          ? data.agentPlans.value
+          : this.agentPlans,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1918,6 +1961,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
           ..write('agentBilling: $agentBilling, ')
           ..write('presenceRounding: $presenceRounding, ')
           ..write('taskKeyPrefix: $taskKeyPrefix, ')
+          ..write('agentPlans: $agentPlans, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1950,6 +1994,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     agentBilling,
     presenceRounding,
     taskKeyPrefix,
+    agentPlans,
     createdBy,
     createdAt,
     updatedAt,
@@ -1981,6 +2026,7 @@ class Workspace extends DataClass implements Insertable<Workspace> {
           other.agentBilling == this.agentBilling &&
           other.presenceRounding == this.presenceRounding &&
           other.taskKeyPrefix == this.taskKeyPrefix &&
+          other.agentPlans == this.agentPlans &&
           other.createdBy == this.createdBy &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -2010,6 +2056,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
   final Value<String?> agentBilling;
   final Value<String?> presenceRounding;
   final Value<String?> taskKeyPrefix;
+  final Value<bool?> agentPlans;
   final Value<String?> createdBy;
   final Value<DateTime?> createdAt;
   final Value<DateTime?> updatedAt;
@@ -2038,6 +2085,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     this.agentBilling = const Value.absent(),
     this.presenceRounding = const Value.absent(),
     this.taskKeyPrefix = const Value.absent(),
+    this.agentPlans = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2067,6 +2115,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     this.agentBilling = const Value.absent(),
     this.presenceRounding = const Value.absent(),
     this.taskKeyPrefix = const Value.absent(),
+    this.agentPlans = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2096,6 +2145,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     Expression<String>? agentBilling,
     Expression<String>? presenceRounding,
     Expression<String>? taskKeyPrefix,
+    Expression<bool>? agentPlans,
     Expression<String>? createdBy,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2126,6 +2176,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
       if (agentBilling != null) 'agent_billing': agentBilling,
       if (presenceRounding != null) 'presence_rounding': presenceRounding,
       if (taskKeyPrefix != null) 'task_key_prefix': taskKeyPrefix,
+      if (agentPlans != null) 'agent_plans': agentPlans,
       if (createdBy != null) 'created_by': createdBy,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2157,6 +2208,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     Value<String?>? agentBilling,
     Value<String?>? presenceRounding,
     Value<String?>? taskKeyPrefix,
+    Value<bool?>? agentPlans,
     Value<String?>? createdBy,
     Value<DateTime?>? createdAt,
     Value<DateTime?>? updatedAt,
@@ -2186,6 +2238,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
       agentBilling: agentBilling ?? this.agentBilling,
       presenceRounding: presenceRounding ?? this.presenceRounding,
       taskKeyPrefix: taskKeyPrefix ?? this.taskKeyPrefix,
+      agentPlans: agentPlans ?? this.agentPlans,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2263,6 +2316,9 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     if (taskKeyPrefix.present) {
       map['task_key_prefix'] = Variable<String>(taskKeyPrefix.value);
     }
+    if (agentPlans.present) {
+      map['agent_plans'] = Variable<bool>(agentPlans.value);
+    }
     if (createdBy.present) {
       map['created_by'] = Variable<String>(createdBy.value);
     }
@@ -2306,6 +2362,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
           ..write('agentBilling: $agentBilling, ')
           ..write('presenceRounding: $presenceRounding, ')
           ..write('taskKeyPrefix: $taskKeyPrefix, ')
+          ..write('agentPlans: $agentPlans, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -18156,6 +18213,7 @@ typedef $$WorkspacesTableCreateCompanionBuilder = WorkspacesCompanion Function({
   Value<String?> agentBilling,
   Value<String?> presenceRounding,
   Value<String?> taskKeyPrefix,
+  Value<bool?> agentPlans,
   Value<String?> createdBy,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
@@ -18185,6 +18243,7 @@ typedef $$WorkspacesTableUpdateCompanionBuilder = WorkspacesCompanion Function({
   Value<String?> agentBilling,
   Value<String?> presenceRounding,
   Value<String?> taskKeyPrefix,
+  Value<bool?> agentPlans,
   Value<String?> createdBy,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
@@ -18308,6 +18367,11 @@ class $$WorkspacesTableFilterComposer
 
   ColumnFilters<String> get taskKeyPrefix => $composableBuilder(
     column: $table.taskKeyPrefix,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get agentPlans => $composableBuilder(
+    column: $table.agentPlans,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18451,6 +18515,11 @@ class $$WorkspacesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get agentPlans => $composableBuilder(
+    column: $table.agentPlans,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get createdBy => $composableBuilder(
     column: $table.createdBy,
     builder: (column) => ColumnOrderings(column),
@@ -18583,6 +18652,11 @@ class $$WorkspacesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get agentPlans => $composableBuilder(
+    column: $table.agentPlans,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get createdBy =>
       $composableBuilder(column: $table.createdBy, builder: (column) => column);
 
@@ -18649,6 +18723,7 @@ class $$WorkspacesTableTableManager
                 Value<String?> agentBilling = const Value.absent(),
                 Value<String?> presenceRounding = const Value.absent(),
                 Value<String?> taskKeyPrefix = const Value.absent(),
+                Value<bool?> agentPlans = const Value.absent(),
                 Value<String?> createdBy = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -18677,6 +18752,7 @@ class $$WorkspacesTableTableManager
                 agentBilling: agentBilling,
                 presenceRounding: presenceRounding,
                 taskKeyPrefix: taskKeyPrefix,
+                agentPlans: agentPlans,
                 createdBy: createdBy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -18707,6 +18783,7 @@ class $$WorkspacesTableTableManager
                 Value<String?> agentBilling = const Value.absent(),
                 Value<String?> presenceRounding = const Value.absent(),
                 Value<String?> taskKeyPrefix = const Value.absent(),
+                Value<bool?> agentPlans = const Value.absent(),
                 Value<String?> createdBy = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
@@ -18735,6 +18812,7 @@ class $$WorkspacesTableTableManager
                 agentBilling: agentBilling,
                 presenceRounding: presenceRounding,
                 taskKeyPrefix: taskKeyPrefix,
+                agentPlans: agentPlans,
                 createdBy: createdBy,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

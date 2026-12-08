@@ -61,7 +61,7 @@ def create_app(config: type[Config] | None = None) -> Flask:
     app.register_blueprint(traces_bp, url_prefix="/api/traces")
     app.register_blueprint(assistant_bp, url_prefix="/api/assistant")
     app.register_blueprint(reports_bp, url_prefix="/api/reports")
-    app.register_blueprint(tasks_bp, url_prefix="/api/tasks")
+    app.register_blueprint(tasks_bp, url_prefix="/api")
 
     origins = {o.strip() for o in app.config["CORS_ORIGINS"].split(",") if o.strip()}
 

@@ -2906,6 +2906,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'Commits unavailable: the server isn\'t responding.';
 
   @override
+  String get claudePlans => 'Claude\'s plans';
+
+  @override
+  String get claudePlansHelp =>
+      'Plans approved during Claude Code sessions filed under this task or its subtasks. Visible to the person driving Claude, their team leads and managers.';
+
+  @override
+  String get noPlans =>
+      'No plans yet: Claude attaches its plan when you approve it.';
+
+  @override
+  String get plansUnavailable =>
+      'Plans unavailable: the server isn\'t responding.';
+
+  @override
+  String get deletePlanTitle => 'Delete this plan?';
+
+  @override
+  String get deletePlanMessage =>
+      'It will be erased from the server for good. The file stays on the computer where Claude wrote it.';
+
+  @override
+  String get planDeleteFailed =>
+      'The plan couldn\'t be deleted: the server isn\'t responding.';
+
+  @override
+  String get agentPlans => 'Claude\'s plans';
+
+  @override
+  String get agentPlansHelp =>
+      'Claude Code attaches the plan you approve (a Markdown file) to the task. Shown on the task sheet to the person driving Claude, their team leads and managers; never in reports, invoices or exports. When off, no plan leaves the computers.';
+
+  @override
   String get recentEntries => 'Entries';
 
   @override

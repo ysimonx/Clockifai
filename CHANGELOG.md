@@ -22,6 +22,13 @@ la date d'arrivée de chaque évolution.
 - **Description et étape des tâches** : chaque tâche a une description en Markdown et une étape, À faire, En cours
   ou Terminée, que tout membre change sur la fiche (terminer reste aux managers). Claude passe « En cours » les
   tâches où il travaille ; la liste des tâches filtre par étape (8 décembre 2026).
+- **Plans de Claude** : quand un administrateur l'active (Paramètres › Réglages du workspace › Plans de Claude,
+  désactivé par défaut), Claude Code joint à la tâche le plan que vous validez ; il s'affiche sur la fiche de la
+  tâche pour vous, vos chefs d'équipe et les managers, et se supprime d'un geste. Désactivé, aucun plan ne quitte
+  les ordinateurs. Mettez à jour le plugin (`claude plugin update clockifai@clockifai`) (8 décembre 2026).
+- **Reprendre une tâche par sa clé** : dites à Claude « reprends CLK-42 », ou travaillez sur une branche
+  « clk-42-… » : le temps de la session va dans cette tâche, et le sujet de Claude en devient une sous-tâche
+  (8 décembre 2026).
 
 ## [0.2.14] — 2026-12-07
 

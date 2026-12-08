@@ -93,7 +93,9 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
     setState(() => _busy = true);
     try {
       await action();
-      setState(() => _reports = _load());
+      setState(() {
+        _reports = _load();
+      });
     } catch (e) {
       if (mounted) showSnack(context, e is ServicesException ? e.message : context.l10n.onlineOnly);
     } finally {

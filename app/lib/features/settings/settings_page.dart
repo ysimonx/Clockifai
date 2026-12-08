@@ -629,6 +629,13 @@ class _WorkspaceSettingsState extends State<_WorkspaceSettings> {
           ),
         ]),
       ),
+      // Plans de Claude joints aux tâches (plans/23-fiche-de-tache.md, lot 3) : désactivé, le plugin n'en envoie aucun.
+      SwitchListTile(
+        title: Text(l.agentPlans),
+        subtitle: Text(l.agentPlansHelp),
+        value: ws.agentPlans ?? false,
+        onChanged: !e ? null : (v) => _update(WorkspacesCompanion(agentPlans: Value(v))),
+      ),
       ListTile(
         title: Text(l.presenceRounding),
         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

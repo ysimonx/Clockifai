@@ -2931,6 +2931,39 @@ class AppLocalizationsFr extends AppLocalizations {
       'Commits indisponibles : le serveur ne répond pas.';
 
   @override
+  String get claudePlans => 'Plans de Claude';
+
+  @override
+  String get claudePlansHelp =>
+      'Plans validés pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches. Visibles par la personne qui pilotait Claude, ses chefs d\'équipe et les managers.';
+
+  @override
+  String get noPlans =>
+      'Aucun plan pour l\'instant : Claude joint le sien quand vous le validez.';
+
+  @override
+  String get plansUnavailable =>
+      'Plans indisponibles : le serveur ne répond pas.';
+
+  @override
+  String get deletePlanTitle => 'Supprimer ce plan ?';
+
+  @override
+  String get deletePlanMessage =>
+      'Il sera effacé du serveur, sans retour possible. Le fichier reste sur l\'ordinateur où Claude l\'a écrit.';
+
+  @override
+  String get planDeleteFailed =>
+      'Le plan n\'a pas pu être supprimé : le serveur ne répond pas.';
+
+  @override
+  String get agentPlans => 'Plans de Claude';
+
+  @override
+  String get agentPlansHelp =>
+      'Claude Code joint à la tâche le plan que vous validez (fichier Markdown). Visible sur la fiche de la tâche par la personne qui pilotait Claude, ses chefs d\'équipe et les managers ; jamais dans les rapports, factures ni exports. Désactivé, aucun plan ne quitte les ordinateurs.';
+
+  @override
   String get recentEntries => 'Entrées';
 
   @override

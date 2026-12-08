@@ -4842,6 +4842,60 @@ abstract class AppLocalizations {
   /// **'Commits indisponibles : le serveur ne répond pas.'**
   String get commitsUnavailable;
 
+  /// No description provided for @claudePlans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans de Claude'**
+  String get claudePlans;
+
+  /// No description provided for @claudePlansHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans validés pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches. Visibles par la personne qui pilotait Claude, ses chefs d\'équipe et les managers.'**
+  String get claudePlansHelp;
+
+  /// No description provided for @noPlans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun plan pour l\'instant : Claude joint le sien quand vous le validez.'**
+  String get noPlans;
+
+  /// No description provided for @plansUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans indisponibles : le serveur ne répond pas.'**
+  String get plansUnavailable;
+
+  /// No description provided for @deletePlanTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer ce plan ?'**
+  String get deletePlanTitle;
+
+  /// No description provided for @deletePlanMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il sera effacé du serveur, sans retour possible. Le fichier reste sur l\'ordinateur où Claude l\'a écrit.'**
+  String get deletePlanMessage;
+
+  /// No description provided for @planDeleteFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le plan n\'a pas pu être supprimé : le serveur ne répond pas.'**
+  String get planDeleteFailed;
+
+  /// No description provided for @agentPlans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans de Claude'**
+  String get agentPlans;
+
+  /// No description provided for @agentPlansHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Claude Code joint à la tâche le plan que vous validez (fichier Markdown). Visible sur la fiche de la tâche par la personne qui pilotait Claude, ses chefs d\'équipe et les managers ; jamais dans les rapports, factures ni exports. Désactivé, aucun plan ne quitte les ordinateurs.'**
+  String get agentPlansHelp;
+
   /// No description provided for @recentEntries.
   ///
   /// In fr, this message translates to:

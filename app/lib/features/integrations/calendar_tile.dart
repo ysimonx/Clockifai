@@ -16,7 +16,9 @@ class CalendarTile extends StatefulWidget {
 class _CalendarTileState extends State<CalendarTile> {
   late Future<Map<String, dynamic>> _source = TracesApi.calendarSource();
 
-  void _reload() => setState(() => _source = TracesApi.calendarSource());
+  void _reload() => setState(() {
+        _source = TracesApi.calendarSource();
+      });
 
   @override
   Widget build(BuildContext context) {

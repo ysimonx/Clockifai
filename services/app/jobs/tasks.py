@@ -111,6 +111,13 @@ def purge_activity_events(older_than_days: int = 30) -> int:
         "delete from clockifai_private.activity_events where received_at < now() - make_interval(days => %(d)s)",
         {"d": older_than_days},
     )
+    # Plans de Claude jamais rattachés à une entrée (agent désactivé, session ignorée) : même délai. Les autres partent
+    # avec leur entrée (plans/23-fiche-de-tache.md, lot 3).
+    count += execute(
+        "delete from clockifai_private.task_plans where time_entry_id is null "
+        "and saved_at < now() - make_interval(days => %(d)s)",
+        {"d": older_than_days},
+    )
     if count:
         log.info("purge des événements d'activité : %s ligne(s)", count)
     return count

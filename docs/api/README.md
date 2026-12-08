@@ -98,6 +98,7 @@ Les écritures client passent par **upsert** : la politique SELECT doit accepter
 | Facture et PDF | [facture-pdf.md](sequences/facture-pdf.md) |
 | Barre de menus macOS | [barre-de-menus-macos.md](sequences/barre-de-menus-macos.md) |
 | Suivi de Claude Code : jeton, hooks, entrées de l'agent | [claude-code.md](sequences/claude-code.md) |
+| Plan de Claude joint à une tâche | [plan-de-claude.md](sequences/plan-de-claude.md) |
 | Journal du jour : propositions, agenda, commits | [journal.md](sequences/journal.md) |
 | Assistant « Demander à Clockifai » | [assistant.md](sequences/assistant.md) |
 | Rapport partagé par lien public | [rapport-partage.md](sequences/rapport-partage.md) |

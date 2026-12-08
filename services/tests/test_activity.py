@@ -15,6 +15,7 @@ from app.services.activity import (
     cost_micros,
     match_rule,
     parse_event,
+    plan_heading,
     price_for,
     repo_name,
     usage_entry,
@@ -107,6 +108,31 @@ def test_usage_event_is_checked_on_arrival():
                 {"cache_read_tokens": 10**13}):
         assert parse_event(raw(kind="agent_usage", payload=dict(USAGE, **bad)), NOW)[1].startswith("agent_usage payload")
     assert parse_event(raw(kind="agent_usage", session_id=None, payload=USAGE), NOW) == (None, "session_id is required")
+
+
+def test_plan_event_keeps_its_text_out_of_the_raw_event():
+    """Plans de Claude (plans/23-fiche-de-tache.md, lot 3) : le texte va à part (store_plans), l'événement brut ne garde
+    que le nom du fichier et le titre ; 200 Ko au plus."""
+    plan = {"file_name": "fiche.md", "content": "# Plan 23 — Fiche\n\n" + "é" * 99_000, "title": "  "}
+    row, reason = parse_event(raw(kind="session_plan", payload=plan, duration_ms=10), NOW)
+    assert reason is None and row["actor"] == "agent"
+    assert row["plan"] == {"file_name": "fiche.md", "title": "Plan 23 — Fiche", "content": plan["content"]}
+    assert row["payload"] == '{"file_name": "fiche.md", "title": "Plan 23 — Fiche"}'
+    titled, _ = parse_event(raw(kind="session_plan", payload=dict(plan, title=" Mon   plan ")), NOW)
+    assert titled["plan"]["title"] == "Mon plan"
+    untitled, _ = parse_event(raw(kind="session_plan", payload={"file_name": "a.MD", "content": "texte"}), NOW)
+    assert untitled["plan"]["title"] is None and untitled["payload"] == '{"file_name": "a.MD"}'
+    for bad in ({"file_name": "notes.txt"}, {"file_name": "../x.md"}, {"file_name": "dossier/x.md"},
+                {"file_name": ".md"}, {"file_name": "x\n.md"}, {"file_name": None}, {"content": "   "},
+                {"content": "é" * 100_001}, {"content": "a\x00b"}, {"content": "\ud800"}, {"content": 12}):
+        assert parse_event(raw(kind="session_plan", payload=dict(plan, **bad)), NOW)[1].startswith(
+            "session_plan payload"), bad
+    assert parse_event(raw(kind="session_plan", session_id=None, payload=plan), NOW) == (None, "session_id is required")
+
+
+def test_plan_heading():
+    assert plan_heading("intro\n## Contexte\n# Plan 23 · Fiche ##\n# Autre") == "Plan 23 · Fiche"
+    assert plan_heading("#Pas un titre\n## Sous-titre") is None
 
 
 def test_price_of_a_dated_model_and_unknown_model():

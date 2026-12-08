@@ -1,6 +1,6 @@
 # Plan 23 — Fiche de tâche : numéro, description, étape, commits et plans de Claude
 
-> Statut : **en cours** (8 décembre 2026 ; lots 0 et 1 faits le 7 décembre, lot 2 le 8). Demandé par Yannick : « il ne manque pas grand
+> Statut : **fait** (8 décembre 2026 ; lots 0 et 1 faits le 7 décembre, lots 2 et 3 le 8). Demandé par Yannick : « il ne manque pas grand
 > chose pour ajouter les fonctionnalités de Linear ou de Jira ici ; et comme nous utilisons une IA type Claude, on
 > pourrait y stocker le plan, les références aux éventuels commits ». Puis : « je voudrais être sûr que cet outil de
 > ticketing interne pourra être utilisé si je n'utilise pas déjà un autre outil comme Jira ou Linear ».
@@ -29,8 +29,8 @@
    liste blanche D6 du plan 10, sur le modèle de D18 : seul le fichier désigné quitte le poste, et seulement si un
    admin l'a permis pour le workspace (désactivé par défaut).
 4. **Une clé seule** (`CLK-42`) passée à `set_current_task` désigne la tâche Clockifai si elle a le préfixe du
-   workspace et un numéro existant ; sinon, c'est la clé d'un ticket client (plan 19). Une URL est toujours le
-   ticket d'un client.
+   workspace : la session va dans la tâche de ce numéro, et une clé de ce préfixe au numéro inconnu est ignorée.
+   Une clé d'un autre préfixe est celle d'un ticket client (plan 19). Une URL est toujours le ticket d'un client.
 
 ## Lot 0 — Numéro de tâche `CLK-42` (plan 04, lot 0)
 
@@ -107,6 +107,29 @@ Fait le 8 décembre 2026 (migration `0033_task_sheet.sql`), avec ces précisions
 - `set_current_task` accepte `CLK-42` dans `ticket` : la session va dans cette tâche, l'objectif devenant sa
   sous-tâche (comme un ticket client, plan 19).
 
+Fait le 8 décembre 2026 (migration `0034_task_plans.admin.sql`, `services/app/routes/tasks.py`, plugin), avec ces
+précisions :
+- **rien ne quitte le poste si le réglage est désactivé** : au `save_plan`, le hook demande d'abord le réglage au
+  serveur (réponse `agent_plans` de `POST /api/activity/events`, lot vide au besoin) et ne lit le fichier que s'il
+  est activé ; instance injoignable, rien ne part. Flask jette encore un plan reçu si le réglage a changé entre-temps ;
+- `task_plans` est dans `clockifai_private` (hors API, hors réplication), comme les autres données que seul Flask
+  lit ; unique par pilote, session et nom de fichier ; une version plus ancienne rejouée par la file locale ne
+  remplace pas la plus récente ; l'événement brut ne garde que le nom du fichier et le titre (rien si le réglage
+  est désactivé) ;
+- le plan va à l'entrée de la session qui couvre son heure, sinon à la dernière commencée avant ; recalculé à chaque
+  passage de la session. Il part avec son entrée (purge des entrées effacées) ; un plan jamais rattaché est purgé
+  après 30 jours, avec les événements bruts. La suppression depuis la fiche est définitive ; désactiver le réglage
+  n'efface pas les plans déjà reçus ;
+- lecture : le pilote, ses chefs d'équipe, les managers ; suppression : le pilote ou un manager (un chef d'équipe
+  reçoit 403) ;
+- titre : celui que donne Claude, sinon le premier titre `# …` du texte, sinon le nom du fichier ; dossiers lus :
+  celui de la session, `~/.claude/plans` et `$CLAUDE_CONFIG_DIR/plans` ;
+- reprise par la clé : aussi par le nom de la branche (`clk-42-…`, plan 10, D9) ; la clé d'une sous-tâche y range
+  l'entrée directement (un seul niveau) ; une tâche d'un autre projet emmène la session, sauf projet choisi à la main
+  pour l'entrée ; une tâche terminée se rouvre, comme pour un ticket ;
+- fiche : volet « Plans de Claude », le plus récent déplié, rendu Markdown (`MarkdownText`), Copier et Supprimer ;
+  caché quand le workspace n'accepte pas les plans et qu'il n'y en a aucun ; réglage dans Paramètres du workspace.
+
 ## Lots
 
 | Lot | Contenu | Taille | État |
@@ -114,7 +137,7 @@ Fait le 8 décembre 2026 (migration `0033_task_sheet.sql`), avec ces précisions
 | 0 Numéro de tâche | Migration 0032 (préfixe, compteur, trigger), analyseurs Python et Dart, clé dans la page Projets, réglage du préfixe | S | fait (7 décembre 2026) |
 | 1 Fiche et liste | Fiche `/tasks/:id`, commits par `GET /api/tasks/<id>/code`, onglet Tâches | M | fait (7 décembre 2026) |
 | 2 Description et étape | Colonnes, garde, sélecteur, étape posée par Claude | S | fait (8 décembre 2026) |
-| 3 Plans et reprise | Réglage, outil `save_plan`, hook, `task_plans`, routes, volet Plans ; `CLK-42` dans `set_current_task` | M | validé |
+| 3 Plans et reprise | Réglage, outil `save_plan`, hook, `task_plans`, routes, volet Plans ; `CLK-42` dans `set_current_task` | M | fait (8 décembre 2026) |
 
 ## Hors de ce plan
 

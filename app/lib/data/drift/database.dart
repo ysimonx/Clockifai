@@ -74,6 +74,9 @@ class Workspaces extends Table {
   TextColumn get presenceRounding => text().nullable()();
   /// Préfixe des clés de tâche « CLK-42 » (plans/04-tickets.md, lot 0 ; nullable côté client : rempli par la sync).
   TextColumn get taskKeyPrefix => text().nullable()();
+  /// Plans de Claude joints aux tâches (plans/23-fiche-de-tache.md, lot 3 ; admins, désactivé par défaut ; nullable
+  /// côté client : rempli par la sync).
+  BoolColumn get agentPlans => boolean().nullable()();
   TextColumn get createdBy => text().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
   DateTimeColumn get updatedAt => dateTime().nullable()();

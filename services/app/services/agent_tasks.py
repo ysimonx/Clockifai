@@ -10,6 +10,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .profiles import DEFAULT_TZ, zone
+from .task_keys import task_number
 from .tickets import Ticket, ticket_task_name
 
 TASK_NAME_MAX = 80
@@ -219,6 +220,8 @@ def step_task(conn, workspace_id: str, session_id: str, project_id: str | None, 
     cette entrée. (None, None) sans étape ou sans droit de création : l'entrée reste sur l'objectif."""
     if not project_id or not parent_id or not step:
         return None, None
+    if conn.execute("select 1 from public.tasks where id = %s and parent_id is not null", (parent_id,)).fetchone():
+        return None, None  # sous-tâche donnée par sa clé (« CLK-43 ») : un seul niveau, l'entrée y reste
     _lock_name(conn, parent_id, step)
     own = None
     if entry_id and current_task_id and current_task_id != parent_id:
@@ -256,12 +259,39 @@ def _ticket_row(conn, workspace_id: str, ticket: Ticket, project_id: str | None)
     ).fetchone()
 
 
+def key_number(conn, workspace_id: str, ticket: Ticket) -> int | None:
+    """Numéro d'une clé seule au préfixe du workspace (« CLK-42 », plans/23-fiche-de-tache.md) : elle désigne une tâche
+    Clockifai, pas le ticket d'un client. None pour une URL ou une clé d'un autre préfixe."""
+    if ticket.url or not ticket.key:
+        return None
+    row = conn.execute("select task_key_prefix from public.workspaces where id = %s", (workspace_id,)).fetchone()
+    return task_number(ticket.key, row["task_key_prefix"]) if row else None
+
+
+def numbered_task(conn, workspace_id: str, number: int) -> dict | None:
+    """Tâche (ou sous-tâche) de ce numéro, non effacée, dans un projet actif."""
+    return conn.execute(
+        "select t.id, t.project_id from public.tasks t "
+        "join public.projects p on p.id = t.project_id and p.deleted_at is null and not p.archived "
+        "where t.workspace_id = %s and t.number = %s and t.deleted_at is null",
+        (workspace_id, number),
+    ).fetchone()
+
+
 def ticket_task(conn, workspace_id: str, session_id: str, project_id: str | None, ticket: Ticket,
                 title: str | None, *, may_move: bool = True) -> tuple[str, str] | None:
     """(projet, tâche) du ticket d'une session (plans/19-tickets-clients.md) : la tâche du ticket dans le projet de
     l'entrée, sinon (si [may_move]) celle d'un autre projet de l'espace, sinon une nouvelle dans le projet, nommée
     « ENG-123 · Titre ». Un titre donné après coup complète le nom de la tâche créée par le serveur (« ENG-123 »),
-    jamais celui d'une tâche nommée à la main. None sans projet ni tâche existante, ou sans droit de création."""
+    jamais celui d'une tâche nommée à la main. None sans projet ni tâche existante, ou sans droit de création.
+    Une clé au préfixe du workspace (« CLK-42 ») désigne la tâche Clockifai de ce numéro, sans en créer : inconnue, ou
+    dans un autre projet que celui choisi à la main pour l'entrée, elle est ignorée (None)."""
+    number = key_number(conn, workspace_id, ticket)
+    if number is not None:
+        row = numbered_task(conn, workspace_id, number)
+        if row is None or (not may_move and project_id and str(row["project_id"]) != project_id):
+            return None
+        return str(row["project_id"]), str(row["id"])
     conn.execute("select pg_advisory_xact_lock(hashtextextended('ticket:' || %s || ':' || lower(%s), 0))",
                  (workspace_id, ticket.label))
     row = _ticket_row(conn, workspace_id, ticket, project_id) if project_id else None

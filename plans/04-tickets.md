@@ -109,3 +109,5 @@ dans Clockifai.
 - 7 décembre 2026 : le **lot 0** est livré par le plan 23 (fiche de tâche), avec une précision : le numéro envoyé par
   un client est ignoré en silence, y compris ensuite (trigger `tasks_number`), plutôt que refusé, pour qu'une ligne
   locale rejouée ne bloque jamais la file d'envoi. Description et étape (lot S) passent au plan 23, lot 2.
+- 8 décembre 2026 : description et étape faites (plan 23, lot 2) ; Claude reprend une tâche par sa clé, donnée à
+  `set_current_task` ou dans le nom de la branche (plan 23, lot 3).

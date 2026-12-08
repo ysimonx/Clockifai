@@ -48,6 +48,7 @@ const schema = Schema([
     Column.text('agent_billing'),
     Column.text('presence_rounding'),
     Column.text('task_key_prefix'),
+    Column.integer('agent_plans'),
     Column.text('created_by'),
     ..._audit,
     ..._softDelete,

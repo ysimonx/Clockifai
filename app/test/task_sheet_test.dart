@@ -9,6 +9,7 @@ import 'package:clockifai/data/repositories/time_entry_repository.dart';
 import 'package:clockifai/data/repositories/workspace_repository.dart';
 import 'package:clockifai/features/tasks/task_sheet_page.dart';
 import 'package:clockifai/features/tasks/tasks_api.dart';
+import 'package:clockifai/features/tasks/task_stage.dart';
 import 'package:clockifai/features/tasks/tasks_page.dart';
 import 'package:clockifai/l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -160,6 +161,12 @@ void main() {
     expect(names(query: '42'), ['Fiche de tâche']);
     expect(names(query: 'ecran'), ['Écran des projets']);
     expect(names(query: 'fiche'), ['Fiche de tâche', 'Export'], reason: 'le chemin « Fiche de tâche › Export »');
+    await catalogRepo.updateTask(ids['Écran des projets']!, stage: const Value('in_progress'));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(taskList(catalog, prefix: 'CLK', lastActivity: last, stage: TaskStage.inProgress).map((t) => t.name),
+        ['Écran des projets']);
+    expect(taskList(catalog, prefix: 'CLK', lastActivity: last, stage: TaskStage.todo).map((t) => t.name),
+        ['Fiche de tâche'], reason: 'étape nulle : « À faire »');
   });
 
   testWidgets('fiche : clé, temps des humains et de Claude, sous-tâches, branche et commits', (tester) async {
@@ -176,7 +183,7 @@ void main() {
     await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
     expect(find.text('CLK-42'), findsOneWidget);
     expect(find.text('Fiche de tâche'), findsNWidgets(2), reason: 'le titre, et l’entrée de Claude sans description');
-    expect(find.text('Ouverte'), findsOneWidget);
+    expect(find.text('À faire'), findsOneWidget, reason: 'étape nulle : « À faire »');
     // Total, humains, Claude.
     expect(find.text('2:45'), findsOneWidget);
     expect(find.text('1:30'), findsNWidgets(3), reason: 'les humains, Yannick, et son entrée');
@@ -200,6 +207,54 @@ void main() {
     expect(find.text('Aucun temps sur cette tâche pour l\'instant.'), findsOneWidget);
     expect(find.text('Commits indisponibles : le serveur ne répond pas.'), findsOneWidget);
     expect(find.byTooltip('Modifier la tâche'), findsNothing, reason: 'actions des managers');
+    await close(tester);
+  });
+
+  Future<Task> task(WidgetTester tester, String name) async =>
+      (await tester.runAsync(() => (db.select(db.tasks)..where((t) => t.id.equals(ids[name]!))).getSingle()))!;
+
+  testWidgets('étape : un membre passe la tâche en cours, sans pouvoir la terminer', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await show(tester, TaskSheetPage(taskId: ids['Écran des projets']!), manager: false);
+    final done = tester.widget<SegmentedButton<TaskStage>>(find.byType(SegmentedButton<TaskStage>));
+    expect(done.segments.firstWhere((s) => s.value == TaskStage.done).enabled, isFalse);
+    await tester.tap(find.text('En cours'));
+    await settle(tester);
+    expect((await task(tester, 'Écran des projets')).stage, 'in_progress');
+    await close(tester);
+  });
+
+  testWidgets('étape : un manager termine la tâche, puis la rouvre « À faire »', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await show(tester, TaskSheetPage(taskId: ids['Écran des projets']!));
+    await tester.tap(find.text('Terminée'));
+    await settle(tester);
+    expect((await task(tester, 'Écran des projets')).status, 'done');
+    await tester.tap(find.text('À faire'));
+    await settle(tester);
+    final t = await task(tester, 'Écran des projets');
+    expect((t.status, t.stage), ('active', 'todo'));
+    await close(tester);
+  });
+
+  testWidgets('description : rendue en Markdown, sans charger les images', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await tester.runAsync(() => catalogRepo.updateTask(ids['Fiche de tâche']!,
+        description: const Value('  ## Besoin\n- Export **PDF**\n\n![maquette](https://exemple.fr/m.png)  ')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect((await task(tester, 'Fiche de tâche')).description, startsWith('## Besoin'), reason: 'blancs retirés');
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
+    expect(find.textContaining('Besoin', findRichText: true), findsOneWidget);
+    expect(find.textContaining('PDF', findRichText: true), findsOneWidget);
+    expect(find.text('maquette'), findsOneWidget, reason: 'le texte de l’image, pas l’image');
+    expect(find.byType(Image), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('fiche sans description', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await show(tester, TaskSheetPage(taskId: ids['Export']!));
+    expect(find.textContaining('Pas encore de description'), findsOneWidget);
     await close(tester);
   });
 

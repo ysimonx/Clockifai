@@ -113,7 +113,9 @@ publiés et raccorde `clockifai-web` au reverse proxy commun `~/edge` (modèle `
   de 0 × 0 px) ; ailleurs, un `AutofillGroup`. La session Supabase est dans le `localStorage` du site, pas en cookie.
 - Tâches (`features/tasks/`, plan 23) : onglet Tâches de Projets et clients (`/tasks`, hors ligne) et fiche
   `/tasks/:id?from=…` (temps des entrées présentes sur l'appareil, sous-tâches, branche ; commits en ligne,
-  `TasksApi`). Le dialogue de tâche (`showTaskDialog`) sert aussi à la page Projets.
+  `TasksApi`). Le dialogue de tâche (`showTaskDialog`) sert aussi à la page Projets. Étape (`TaskStage` :
+  `stage` nulle ou `todo`, `in_progress`, ou `status = 'done'`) et description Markdown (`MarkdownText`, images
+  jamais chargées) : tout membre les change (0033) ; Claude passe « en cours » sa tâche (`start_task`, Flask).
 - Raccourcis clavier : `core/shortcuts.dart` (écoute `HardwareKeyboard` ; une touche seule seulement hors saisie, `plainKey`) ; ceux d'une page dans `PageShortcuts`, ceux de l'app dans la coquille ; palette ⌘K dans `features/commands/`. Annuler : `showUndo` (bandeau, ⌘Z).
 
 ### macOS (`plans/06-macos-barre-de-menus.md`)

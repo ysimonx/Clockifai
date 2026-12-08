@@ -326,13 +326,34 @@ def project_for(conn, workspace_id: str, rules: list[Rule], ctx: dict) -> tuple[
     return None, None
 
 
+# Une entrée d'agent terminée depuis plus longtemps (recalcul, règle appliquée après coup) ne change pas l'étape.
+STAGE_RECENT = timedelta(hours=1)
+
+
 def write_agent_entry(conn, entry_id: str, workspace_id: str, agent_id: str, pilot_id: str, start: datetime,
                       end: datetime | None, project_id, task_id, description: str, billable: bool,
                       rate: int | None) -> str:
-    return conn.execute(
+    status = conn.execute(
         "select public.agent_entry_write(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) as status",
         (entry_id, workspace_id, agent_id, pilot_id, start, end, project_id, task_id, description, billable, rate),
     ).fetchone()["status"]
+    if status == "ok" and task_id and (end is None or end > datetime.now(UTC) - STAGE_RECENT):
+        start_task(conn, task_id)
+    return status
+
+
+def start_task(conn, task_id: str) -> None:
+    """Claude travaille la tâche : elle passe « en cours », avec sa tâche si c'est une sous-tâche, sauf si elle est
+    terminée ou déjà en cours (plans/23-fiche-de-tache.md, lot 2)."""
+    conn.execute(
+        """
+        update public.tasks set stage = 'in_progress'
+         where id in (select id from public.tasks where id = %(t)s
+                      union select parent_id from public.tasks where id = %(t)s and parent_id is not null)
+           and status = 'active' and deleted_at is null and stage is distinct from 'in_progress'
+        """,
+        {"t": task_id},
+    )
 
 
 def process_session(conn: psycopg.Connection, workspace_id: str, pilot_id: str, session_id: str,

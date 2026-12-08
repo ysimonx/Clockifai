@@ -415,14 +415,21 @@
         <p><span class="ui">Projets et clients</span>, onglet <span class="ui">Tâches</span> : les tâches ouvertes de
           tous les projets, celles travaillées le plus récemment en tête, avec leur clé (« CLK-42 »), leur projet, leurs
           sous-tâches et la date de leur dernière activité. Cherchez par clé (« CLK-42 », ou simplement « 42 ») ou par
-          nom, sous-tâches et projets archivés compris ; filtrez par projet ; <span class="ui">Terminées</span> ajoute
-          les tâches finies. Selon le réglage <span class="ui">Création de tâches</span>,
-          <span class="ui">Nouvelle tâche</span> en crée une : projet, nom, et le ticket d’un client s’il y en a un. Tout
-          fonctionne hors ligne.</p>
+          nom, sous-tâches et projets archivés compris ; filtrez par projet et par étape (<span class="ui">À
+          faire</span>, <span class="ui">En cours</span>) ; <span class="ui">Terminées</span> ajoute les tâches finies.
+          Selon le réglage <span class="ui">Création de tâches</span>, <span class="ui">Nouvelle tâche</span> en crée
+          une : projet, nom, description, et le ticket d’un client s’il y en a un. Tout fonctionne hors ligne.</p>
         <p>Touchez une tâche, ici ou dans <span class="ui">Projets</span>, pour ouvrir sa fiche :</p>
         <ul>
-          <li>sa clé (touchez-la pour la copier), son projet et son client, son statut, le ticket du client et le bouton
-            pour l’ouvrir ; une tâche créée hors ligne reçoit sa clé à la synchronisation suivante ;</li>
+          <li>sa clé (touchez-la pour la copier), son projet et son client, le ticket du client et le bouton pour
+            l’ouvrir ; une tâche créée hors ligne reçoit sa clé à la synchronisation suivante ;</li>
+          <li>son étape, <span class="ui">À faire</span>, <span class="ui">En cours</span> ou
+            <span class="ui">Terminée</span> : tout le monde passe une tâche ouverte d’« À faire » à « En cours » et
+            inversement ; la terminer ou la rouvrir reste aux managers. Claude la passe « En cours » de lui-même quand il
+            y travaille ;</li>
+          <li><span class="ui">Description</span> : le besoin, les critères d’acceptation, des liens. Tout le monde peut
+            l’écrire ou la corriger, en Markdown (# titres, - listes, [liens](https://…), `code`) ; les images ne
+            s’affichent pas, seul leur texte de remplacement ;</li>
           <li><span class="ui">Temps passé</span>, sous-tâches comprises : le total, la part des humains et celle de
             Claude, le temps de chacun, l’estimation s’il y en a une, et la dernière activité. Le calcul porte sur les
             entrées que vous voyez : les vôtres, celles de votre agent Claude, et celles de votre équipe si vous l’encadrez ;</li>

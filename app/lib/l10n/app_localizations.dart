@@ -3747,7 +3747,7 @@ abstract class AppLocalizations {
   /// No description provided for @noDescription.
   ///
   /// In fr, this message translates to:
-  /// **'(sans description)'**
+  /// **'Pas encore de description : le besoin, les critères d\'acceptation, des liens.'**
   String get noDescription;
 
   /// No description provided for @noEntriesInPeriod.
@@ -4740,11 +4740,41 @@ abstract class AppLocalizations {
   /// **'Terminée'**
   String get taskDone;
 
-  /// No description provided for @taskOpen.
+  /// No description provided for @stageTodo.
   ///
   /// In fr, this message translates to:
-  /// **'Ouverte'**
-  String get taskOpen;
+  /// **'À faire'**
+  String get stageTodo;
+
+  /// No description provided for @stageInProgress.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours'**
+  String get stageInProgress;
+
+  /// No description provided for @allStages.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes les étapes'**
+  String get allStages;
+
+  /// No description provided for @taskDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Description'**
+  String get taskDescription;
+
+  /// No description provided for @addDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get addDescription;
+
+  /// No description provided for @descriptionHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Markdown : # titres, - listes, [liens](https://…), `code`'**
+  String get descriptionHint;
 
   /// No description provided for @timeSpent.
   ///

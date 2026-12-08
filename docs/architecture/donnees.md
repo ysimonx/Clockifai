@@ -109,6 +109,8 @@ erDiagram
     int estimate_seconds
     text ticket_url "ticket du client, Jira, Linear, GitHub (0027)"
     text ticket_key "clé du ticket, ENG-123 : retrouve la tâche"
+    text description "Markdown, 20 000 caractères (0033)"
+    text stage "todo | in_progress, nulle : à faire (0033)"
     uuid created_by
   }
   tags {
@@ -398,6 +400,7 @@ La colonne « Chef d'équipe » décrit ce qu'il gagne sur son périmètre en pl
 | Demander une absence | pour soi | pour soi | pour n'importe qui | pour n'importe qui | pour n'importe qui |
 | Approuver ou refuser une absence | non (modifier ou annuler la sienne en attente) | si la politique a `approvers = managers_and_team_managers` | oui, les siennes comprises | oui | oui |
 | Créer une tâche sur un projet actif | si `task_creation = everyone`, puis la renommer seulement | idem | oui | oui | oui |
+| Changer la description et l'étape d'une tâche (`À faire`, `En cours`) | oui, toute tâche | oui | oui | oui | oui |
 | Gérer clients, projets, tâches, tags | non | non | oui | oui | oui |
 | Planning : voir | ses affectations | ses affectations | tout | tout | tout |
 | Planning : affecter | non | non | oui | oui | oui |
@@ -465,7 +468,7 @@ non nul) : Flask, connecté en rôle `postgres`, et les triggers internes qui po
 | `workspace_members` | `workspace_members_agents_follow` | un pilote désactivé ou retiré entraîne ses agents ; jamais l'inverse |
 | `workspace_members` | `workspace_members_agent_stop` (0023) | un agent désactivé ou retiré : son entrée en cours s'arrête à sa dernière activité (`agent_entries.last_activity_at`), avec `bypass_guard` |
 | `activity_rules` | `activity_rules_guard` | avec un JWT, seul `deleted_at` change |
-| `tasks` | `tasks_guard` (0022) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) |
+| `tasks` | `tasks_guard` (0033) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) ; sur une tâche dont on n'est pas l'auteur, la description et l'étape seulement (politique `tasks_update_members`) |
 | `tasks` | `tasks_number` (0032) | numéro de la clé `<task_key_prefix>-<n>`, continu par workspace (`clockifai_private.task_counters`) ; une valeur envoyée par un client est ignorée, un upsert rejoué garde son numéro, et le numéro ne change plus ensuite, pour personne |
 | `tasks` | `tasks_parent_guard` (0022), `tasks_cascade_children` (0021) | sous-tâche : parent du même projet, sans parent lui-même, et une tâche qui a des sous-tâches n'en devient pas une ; créée sous une tâche déjà supprimée (hors ligne), elle est supprimée avec elle ; supprimer ou restaurer une tâche emporte ses sous-tâches, la déplacer d'un projet aussi |
 | `timesheet_submissions` | `timesheet_submissions_guard` | une feuille commence `submitted` ; période et propriétaire immuables ; sans `manages()`, seulement `submitted` / `withdrawn` et pas de retour sur une feuille approuvée ; `decided_by` / `decided_at` posés |

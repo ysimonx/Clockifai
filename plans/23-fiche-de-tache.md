@@ -1,6 +1,6 @@
 # Plan 23 — Fiche de tâche : numéro, description, étape, commits et plans de Claude
 
-> Statut : **en cours** (7 décembre 2026 ; lots 0 et 1 faits le 7 décembre). Demandé par Yannick : « il ne manque pas grand
+> Statut : **en cours** (8 décembre 2026 ; lots 0 et 1 faits le 7 décembre, lot 2 le 8). Demandé par Yannick : « il ne manque pas grand
 > chose pour ajouter les fonctionnalités de Linear ou de Jira ici ; et comme nous utilisons une IA type Claude, on
 > pourrait y stocker le plan, les références aux éventuels commits ». Puis : « je voudrais être sûr que cet outil de
 > ticketing interne pourra être utilisé si je n'utilise pas déjà un autre outil comme Jira ou Linear ».
@@ -81,6 +81,19 @@ Fait le 7 décembre 2026 (`app/lib/features/tasks/`, `services/app/routes/tasks.
 - Claude passe la tâche « en cours » quand il y écrit une entrée (`agent_entry_write`), si l'étape est vide ou
   « à faire ».
 
+Fait le 8 décembre 2026 (migration `0033_task_sheet.sql`), avec ces précisions :
+- « Tout membre » : nouvelle politique `tasks_update_members` ; `tasks_guard` compare la ligne sans `description`,
+  `stage`, `number` et `updated_at`. Une tâche créée par le serveur (Claude) n'a pas d'auteur : personne ne la
+  renomme hors managers. Le créateur garde ses droits d'avant (renommer, ticket) tant que la création est ouverte ;
+- Claude pose l'étape dans `write_agent_entry` (`services/activity.py`), côté Flask, pour la tâche et sa tâche
+  parente, seulement pour une entrée en cours ou finie depuis moins d'une heure : un recalcul ou une règle appliquée
+  après coup ne remet pas « en cours » une tâche qu'on a repassée « à faire » ;
+- Markdown rendu par `flutter_markdown_plus` (éditeur foresightmobile.com) ; les images ne sont jamais chargées (une
+  adresse externe saurait qui ouvre la fiche), leur texte de remplacement s'affiche ; seuls les liens http(s)
+  s'ouvrent ;
+- la description se saisit aussi dans le dialogue de tâche (création et modification) ; la liste filtre par étape
+  et montre l'étape de chaque tâche, comme la page Projets (icône).
+
 ## Lot 3 — Plans de Claude, et reprise d'une tâche par sa clé
 
 - Réglage `workspaces.agent_plans` (admins, désactivé par défaut) : désactivé, le serveur jette le plan reçu.
@@ -100,7 +113,7 @@ Fait le 7 décembre 2026 (`app/lib/features/tasks/`, `services/app/routes/tasks.
 |---|---|---|---|
 | 0 Numéro de tâche | Migration 0032 (préfixe, compteur, trigger), analyseurs Python et Dart, clé dans la page Projets, réglage du préfixe | S | fait (7 décembre 2026) |
 | 1 Fiche et liste | Fiche `/tasks/:id`, commits par `GET /api/tasks/<id>/code`, onglet Tâches | M | fait (7 décembre 2026) |
-| 2 Description et étape | Colonnes, garde, sélecteur, étape posée par Claude | S | validé |
+| 2 Description et étape | Colonnes, garde, sélecteur, étape posée par Claude | S | fait (8 décembre 2026) |
 | 3 Plans et reprise | Réglage, outil `save_plan`, hook, `task_plans`, routes, volet Plans ; `CLK-42` dans `set_current_task` | M | validé |
 
 ## Hors de ce plan

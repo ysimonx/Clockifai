@@ -1,4 +1,5 @@
-"""Fiche de tâche, partie en ligne (plans/23-fiche-de-tache.md, lot 1) : commits d'une tâche et de ses sous-tâches."""
+"""Fiche de tâche (plans/23-fiche-de-tache.md) : commits d'une tâche et de ses sous-tâches (lot 1), description et
+étape (lot 2)."""
 
 from __future__ import annotations
 
@@ -78,3 +79,36 @@ def test_a_deleted_task_or_entry_hides_its_commits(sheet):
     assert api("GET", f"/api/tasks/{sheet['other']}/code", sheet["owner"])[1]["commits"] == []
     assert rest("PATCH", f"tasks?id=eq.{sheet['other']}", sheet["owner"], {"deleted_at": iso(_ago(0))})[0] == 200
     assert api("GET", f"/api/tasks/{sheet['other']}/code", sheet["owner"])[0] == 404
+
+
+def _patch(sheet, task_id: str, token: str, body: dict):
+    return rest("PATCH", f"tasks?id=eq.{task_id}", token, body)
+
+
+def test_claude_puts_its_task_and_goal_in_progress(sheet):
+    """Lot 2 : l'entrée de Claude passe sa sous-tâche et sa tâche « en cours »."""
+    _, rows = rest("GET", f"tasks?id=in.({sheet['goal']},{sheet['step']})&select=stage", SERVICE)
+    assert [r["stage"] for r in rows] == ["in_progress", "in_progress"]
+
+
+def test_any_member_changes_the_description_and_stage_only(sheet):
+    """Lot 2 : « marc », simple membre, n'a pas créé la tâche (Claude l'a fait) : il en change la description et
+    l'étape, rien d'autre."""
+    status, rows = _patch(sheet, sheet["goal"], sheet["marc"], {"description": "## Plan\n- export PDF", "stage": "todo"})
+    assert status == 200 and (rows[0]["description"], rows[0]["stage"]) == ("## Plan\n- export PDF", "todo"), rows
+    status, rows = _patch(sheet, sheet["goal"], sheet["marc"], {"stage": None, "description": None})
+    assert status == 200 and (rows[0]["description"], rows[0]["stage"]) == (None, None)
+    for change in ({"name": "Renommée"}, {"ticket_key": "ENG-1"}, {"status": "done"}, {"estimate_seconds": 3600},
+                   {"stage": "todo", "name": "Avec l'étape"}):
+        status, err = _patch(sheet, sheet["goal"], sheet["marc"], change)
+        assert status >= 400 and err["code"] == "42501", (change, err)
+    for bad in ({"stage": "done"}, {"description": "x" * 20001}):
+        status, err = _patch(sheet, sheet["goal"], sheet["marc"], bad)
+        assert status >= 400 and err["code"] == "23514", (bad, err)
+    # Un manager change tout, et l'étape d'une tâche terminée reste ce qu'elle était.
+    status, rows = _patch(sheet, sheet["goal"], sheet["owner"], {"name": "Fiche de tâche", "stage": "in_progress"})
+    assert status == 200 and rows[0]["stage"] == "in_progress"
+    # Quelqu'un d'un autre workspace, rien.
+    stranger_t, _ = signup("curieux")
+    status, rows = _patch(sheet, sheet["goal"], stranger_t, {"stage": "todo"})
+    assert status == 200 and rows == []

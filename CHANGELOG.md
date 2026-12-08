@@ -19,6 +19,9 @@ la date d'arrivée de chaque évolution.
   à chercher par clé ou par nom, et en crée de nouvelles. Une tâche s'ouvre sur sa fiche : temps des humains et de
   Claude, sous-tâches, nom de branche à copier, commits des sessions de Claude Code avec leur lien GitHub ou GitLab,
   entrées récentes (7 décembre 2026).
+- **Description et étape des tâches** : chaque tâche a une description en Markdown et une étape, À faire, En cours
+  ou Terminée, que tout membre change sur la fiche (terminer reste aux managers). Claude passe « En cours » les
+  tâches où il travaille ; la liste des tâches filtre par étape (8 décembre 2026).
 
 ## [0.2.14] — 2026-12-07
 

@@ -12,8 +12,10 @@ import '../../core/text_search.dart';
 import '../../core/widgets/common.dart';
 import '../../data/drift/database.dart';
 import 'task_dialog.dart';
+import 'task_stage.dart';
 
-/// Tâches de la liste : ouvertes de premier niveau (avec [done], les terminées aussi), d'un projet ou de tous ; une
+/// Tâches de la liste : ouvertes de premier niveau (avec [done], les terminées aussi), d'un projet ou de tous, d'une
+/// étape ou de toutes ; une
 /// recherche porte aussi sur les sous-tâches et les projets archivés, par clé (« CLK-42 », « clk-42 » ou « 42 ») ou
 /// par nom, sans accents. Les plus récemment travaillées d'abord, puis les plus récentes.
 List<Task> taskList(
@@ -23,6 +25,7 @@ List<Task> taskList(
   String query = '',
   String? projectId,
   bool done = false,
+  TaskStage? stage,
 }) {
   final q = fold(query.trim());
   final number = taskNumber(query, prefix) ?? int.tryParse(query.trim());
@@ -31,6 +34,7 @@ List<Task> taskList(
   final tasks = catalog.tasks
       .where((t) => (q.isNotEmpty || t.parentId == null) && (done || t.status == 'active'))
       .where((t) => projectId == null || t.projectId == projectId)
+      .where((t) => stage == null || TaskStage.of(t) == stage)
       .where((t) => _visibleProject(catalog.project(t.projectId), searching: q.isNotEmpty))
       .where(matches)
       .toList();
@@ -69,6 +73,7 @@ class _TasksPageState extends State<TasksPage> {
   String _query = '';
   String? _projectId;
   bool _done = false;
+  TaskStage? _stage;
   late final _lastActivity = entriesRepo.watchLastActivity(context.read<SessionController>().workspaceId!);
 
   @override
@@ -117,6 +122,20 @@ class _TasksPageState extends State<TasksPage> {
               ],
               onChanged: (v) => setState(() => _projectId = v),
             ),
+            DropdownButton<TaskStage?>(
+              value: _stage,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(value: null, child: Text(l.allStages)),
+                for (final s in [TaskStage.todo, TaskStage.inProgress])
+                  DropdownMenuItem(value: s, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(s.icon, size: 16),
+                    const SizedBox(width: 8),
+                    Text(s.label(l)),
+                  ])),
+              ],
+              onChanged: (v) => setState(() => _stage = v),
+            ),
             FilterChip(label: Text(l.showDoneTasks), selected: _done, onSelected: (v) => setState(() => _done = v)),
           ]),
         ),
@@ -130,10 +149,11 @@ class _TasksPageState extends State<TasksPage> {
                   lastActivity: last,
                   query: _query,
                   projectId: _projectId,
-                  done: _done);
+                  done: _done,
+                  stage: _stage);
               if (tasks.isEmpty) {
                 return EmptyState(
-                    icon: Icons.task_alt, title: l.noTasks, message: _query.isEmpty && _projectId == null ? l.noTasksMessage : null);
+                    icon: Icons.task_alt, title: l.noTasks, message: _query.isEmpty && _projectId == null && _stage == null ? l.noTasksMessage : null);
               }
               final outline = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
               return ListView.separated(
@@ -149,7 +169,7 @@ class _TasksPageState extends State<TasksPage> {
                       .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
                   final project = catalog.project(t.projectId);
                   return ListTile(
-                    leading: Icon(t.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked, size: 20),
+                    leading: Icon(TaskStage.of(t).icon, size: 20),
                     title: Text.rich(
                       TextSpan(children: [
                         if (key != null) TextSpan(text: '$key  ', style: outline),
@@ -164,6 +184,7 @@ class _TasksPageState extends State<TasksPage> {
                       Flexible(
                         child: Text(
                           [
+                            TaskStage.of(t).label(l),
                             project?.name ?? l.noProject,
                             if (subtasks > 0) l.subtaskCount(subtasks),
                             if (at != null) l.lastActivityOn(DateFormat.yMMMd(locale).format(at.toLocal())),

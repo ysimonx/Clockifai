@@ -27,7 +27,7 @@
 | Coût | Ajout | Mise en œuvre | État |
 |---|---|---|---|
 | **XS — lot 0** | Numéro lisible `CLK-42` | §3 | fait (plan 23, 7 décembre 2026) |
-| **S** | Description, personne assignée, priorité, échéance, étape `todo` / `in_progress` / `done` | Colonnes sur `tasks` ; l'étape est une colonne **à part** (`stage`), le statut `active` / `done` reste tel quel (§4). Description et étape : plan 23, lot 2 | envisagé |
+| **S** | Description, personne assignée, priorité, échéance, étape `todo` / `in_progress` / `done` | Colonnes sur `tasks` ; l'étape est une colonne **à part** (`stage`), le statut `active` / `done` reste tel quel (§4). Description et étape : faites par le plan 23 (lot 2, 8 décembre 2026) ; restent personne assignée, priorité, échéance | envisagé (reste) |
 | **M** | Tableau kanban, liste « mes tickets », commentaires, historique d'activité | Table `task_comments` synchronisée, trigger d'historique, deux écrans Flutter. La fiche de tâche et la liste des tâches sont faites par le plan 23 (lot 1) ; ce lot y ajoute commentaires et historique | envisagé |
 | **L+ (à éviter)** | Pièces jointes hors connexion, notifications, sprints / backlog, workflows personnalisables, épopées et liens entre tickets, recherche avancée façon JQL | Ce qui fait la taille de Jira ; hors du métier d'un outil de temps | — |
 

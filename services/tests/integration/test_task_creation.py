@@ -67,11 +67,11 @@ def test_member_only_renames_own_task(ws):
         status, err = rest("PATCH", f"tasks?id=eq.{mine['id']}", lea_t, change)
         assert status >= 400 and err["code"] == "42501", change
 
-    # Tâche créée par un manager : invisible à la mise à jour pour un membre.
+    # Tâche créée par un manager : un membre n'en change que la description et l'étape (0033, plan 23).
     theirs = _task(ws["wid"], ws["pid"])
     assert upsert("tasks", ws["max"], theirs)[0] == 201
-    status, rows = rest("PATCH", f"tasks?id=eq.{theirs['id']}", lea_t, {"name": "Piratée"})
-    assert status == 200 and rows == []
+    status, err = rest("PATCH", f"tasks?id=eq.{theirs['id']}", lea_t, {"name": "Piratée"})
+    assert status >= 400 and err["code"] == "42501", err
 
 
 def test_member_creates_a_ticket_task_like_the_connector(ws):

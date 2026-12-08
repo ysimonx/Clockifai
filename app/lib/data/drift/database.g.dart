@@ -5118,6 +5118,26 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stageMeta = const VerificationMeta('stage');
+  @override
+  late final GeneratedColumn<String> stage = GeneratedColumn<String>(
+    'stage',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -5164,6 +5184,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     ticketUrl,
     ticketKey,
     number,
+    description,
+    stage,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5249,6 +5271,21 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         number.isAcceptableOrUnknown(data['number']!, _numberMeta),
       );
     }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('stage')) {
+      context.handle(
+        _stageMeta,
+        stage.isAcceptableOrUnknown(data['stage']!, _stageMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -5316,6 +5353,14 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.int,
         data['${effectivePrefix}number'],
       ),
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      stage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stage'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5355,6 +5400,11 @@ class Task extends DataClass implements Insertable<Task> {
   /// Numéro de la clé « CLK-42 », posé par le serveur (plans/04-tickets.md, lot 0) : nul tant que la tâche créée
   /// hors ligne n'est pas envoyée. Jamais écrit par l'app.
   final int? number;
+
+  /// Description en Markdown (20 000 caractères au plus) et étape d'une tâche ouverte, `todo` ou `in_progress` (nulle :
+  /// « À faire ») ; « Terminée » reste `status = 'done'` (plans/23-fiche-de-tache.md, lot 2). Tout membre les change.
+  final String? description;
+  final String? stage;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? deletedAt;
@@ -5369,6 +5419,8 @@ class Task extends DataClass implements Insertable<Task> {
     this.ticketUrl,
     this.ticketKey,
     this.number,
+    this.description,
+    this.stage,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
@@ -5395,6 +5447,12 @@ class Task extends DataClass implements Insertable<Task> {
     }
     if (!nullToAbsent || number != null) {
       map['number'] = Variable<int>(number);
+    }
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    if (!nullToAbsent || stage != null) {
+      map['stage'] = Variable<String>(stage);
     }
     if (!nullToAbsent || createdAt != null) {
       map['created_at'] = Variable<DateTime>(createdAt);
@@ -5430,6 +5488,12 @@ class Task extends DataClass implements Insertable<Task> {
       number: number == null && nullToAbsent
           ? const Value.absent()
           : Value(number),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      stage: stage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stage),
       createdAt: createdAt == null && nullToAbsent
           ? const Value.absent()
           : Value(createdAt),
@@ -5458,6 +5522,8 @@ class Task extends DataClass implements Insertable<Task> {
       ticketUrl: serializer.fromJson<String?>(json['ticketUrl']),
       ticketKey: serializer.fromJson<String?>(json['ticketKey']),
       number: serializer.fromJson<int?>(json['number']),
+      description: serializer.fromJson<String?>(json['description']),
+      stage: serializer.fromJson<String?>(json['stage']),
       createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -5477,6 +5543,8 @@ class Task extends DataClass implements Insertable<Task> {
       'ticketUrl': serializer.toJson<String?>(ticketUrl),
       'ticketKey': serializer.toJson<String?>(ticketKey),
       'number': serializer.toJson<int?>(number),
+      'description': serializer.toJson<String?>(description),
+      'stage': serializer.toJson<String?>(stage),
       'createdAt': serializer.toJson<DateTime?>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -5494,6 +5562,8 @@ class Task extends DataClass implements Insertable<Task> {
     Value<String?> ticketUrl = const Value.absent(),
     Value<String?> ticketKey = const Value.absent(),
     Value<int?> number = const Value.absent(),
+    Value<String?> description = const Value.absent(),
+    Value<String?> stage = const Value.absent(),
     Value<DateTime?> createdAt = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -5510,6 +5580,8 @@ class Task extends DataClass implements Insertable<Task> {
     ticketUrl: ticketUrl.present ? ticketUrl.value : this.ticketUrl,
     ticketKey: ticketKey.present ? ticketKey.value : this.ticketKey,
     number: number.present ? number.value : this.number,
+    description: description.present ? description.value : this.description,
+    stage: stage.present ? stage.value : this.stage,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -5530,6 +5602,10 @@ class Task extends DataClass implements Insertable<Task> {
       ticketUrl: data.ticketUrl.present ? data.ticketUrl.value : this.ticketUrl,
       ticketKey: data.ticketKey.present ? data.ticketKey.value : this.ticketKey,
       number: data.number.present ? data.number.value : this.number,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      stage: data.stage.present ? data.stage.value : this.stage,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -5549,6 +5625,8 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('ticketUrl: $ticketUrl, ')
           ..write('ticketKey: $ticketKey, ')
           ..write('number: $number, ')
+          ..write('description: $description, ')
+          ..write('stage: $stage, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -5568,6 +5646,8 @@ class Task extends DataClass implements Insertable<Task> {
     ticketUrl,
     ticketKey,
     number,
+    description,
+    stage,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5586,6 +5666,8 @@ class Task extends DataClass implements Insertable<Task> {
           other.ticketUrl == this.ticketUrl &&
           other.ticketKey == this.ticketKey &&
           other.number == this.number &&
+          other.description == this.description &&
+          other.stage == this.stage &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -5602,6 +5684,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String?> ticketUrl;
   final Value<String?> ticketKey;
   final Value<int?> number;
+  final Value<String?> description;
+  final Value<String?> stage;
   final Value<DateTime?> createdAt;
   final Value<DateTime?> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -5617,6 +5701,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.ticketUrl = const Value.absent(),
     this.ticketKey = const Value.absent(),
     this.number = const Value.absent(),
+    this.description = const Value.absent(),
+    this.stage = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5633,6 +5719,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.ticketUrl = const Value.absent(),
     this.ticketKey = const Value.absent(),
     this.number = const Value.absent(),
+    this.description = const Value.absent(),
+    this.stage = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5651,6 +5739,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? ticketUrl,
     Expression<String>? ticketKey,
     Expression<int>? number,
+    Expression<String>? description,
+    Expression<String>? stage,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -5667,6 +5757,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (ticketUrl != null) 'ticket_url': ticketUrl,
       if (ticketKey != null) 'ticket_key': ticketKey,
       if (number != null) 'number': number,
+      if (description != null) 'description': description,
+      if (stage != null) 'stage': stage,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -5685,6 +5777,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String?>? ticketUrl,
     Value<String?>? ticketKey,
     Value<int?>? number,
+    Value<String?>? description,
+    Value<String?>? stage,
     Value<DateTime?>? createdAt,
     Value<DateTime?>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -5701,6 +5795,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
       ticketUrl: ticketUrl ?? this.ticketUrl,
       ticketKey: ticketKey ?? this.ticketKey,
       number: number ?? this.number,
+      description: description ?? this.description,
+      stage: stage ?? this.stage,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -5741,6 +5837,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (number.present) {
       map['number'] = Variable<int>(number.value);
     }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (stage.present) {
+      map['stage'] = Variable<String>(stage.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5769,6 +5871,8 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('ticketUrl: $ticketUrl, ')
           ..write('ticketKey: $ticketKey, ')
           ..write('number: $number, ')
+          ..write('description: $description, ')
+          ..write('stage: $stage, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -19920,6 +20024,8 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String?> ticketUrl,
   Value<String?> ticketKey,
   Value<int?> number,
+  Value<String?> description,
+  Value<String?> stage,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
   Value<DateTime?> deletedAt,
@@ -19936,6 +20042,8 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String?> ticketUrl,
   Value<String?> ticketKey,
   Value<int?> number,
+  Value<String?> description,
+  Value<String?> stage,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
   Value<DateTime?> deletedAt,
@@ -19997,6 +20105,16 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<int> get number => $composableBuilder(
     column: $table.number,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stage => $composableBuilder(
+    column: $table.stage,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20075,6 +20193,16 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stage => $composableBuilder(
+    column: $table.stage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -20134,6 +20262,14 @@ class $$TasksTableAnnotationComposer
   GeneratedColumn<int> get number =>
       $composableBuilder(column: $table.number, builder: (column) => column);
 
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get stage =>
+      $composableBuilder(column: $table.stage, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -20182,6 +20318,8 @@ class $$TasksTableTableManager
                 Value<String?> ticketUrl = const Value.absent(),
                 Value<String?> ticketKey = const Value.absent(),
                 Value<int?> number = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String?> stage = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20197,6 +20335,8 @@ class $$TasksTableTableManager
                 ticketUrl: ticketUrl,
                 ticketKey: ticketKey,
                 number: number,
+                description: description,
+                stage: stage,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20214,6 +20354,8 @@ class $$TasksTableTableManager
                 Value<String?> ticketUrl = const Value.absent(),
                 Value<String?> ticketKey = const Value.absent(),
                 Value<int?> number = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String?> stage = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20229,6 +20371,8 @@ class $$TasksTableTableManager
                 ticketUrl: ticketUrl,
                 ticketKey: ticketKey,
                 number: number,
+                description: description,
+                stage: stage,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

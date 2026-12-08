@@ -114,6 +114,8 @@ const schema = Schema([
     Column.text('ticket_url'),
     Column.text('ticket_key'),
     Column.integer('number'),
+    Column.text('description'),
+    Column.text('stage'),
     ..._audit,
     ..._softDelete,
   ], indexes: [

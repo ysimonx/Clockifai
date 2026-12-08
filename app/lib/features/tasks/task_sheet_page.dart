@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -17,9 +18,12 @@ import '../../core/widgets/pickers.dart';
 import '../../core/widgets/teammates.dart' show memberName;
 import '../../core/widgets/ticket_link.dart';
 import '../../data/drift/database.dart';
+import '../../data/repositories/catalog_repository.dart' show maxTaskDescription;
 import '../../data/repositories/time_entry_repository.dart';
 import '../time_entries/entry_dialog.dart';
+import 'markdown_text.dart';
 import 'task_dialog.dart';
+import 'task_stage.dart';
 import 'tasks_api.dart';
 
 /// Temps d'une tâche et de ses sous-tâches, d'après les entrées présentes sur l'appareil : total, humains, Claude
@@ -69,8 +73,9 @@ class TaskTime {
   final DateTime? last;
 }
 
-/// Fiche d'une tâche (plans/23-fiche-de-tache.md, lot 1) : chemin, clé, ticket du client, statut, temps des humains
-/// et de Claude, sous-tâches, nom de branche, entrées récentes, lus dans la base locale ; commits, en ligne.
+/// Fiche d'une tâche (plans/23-fiche-de-tache.md, lots 1 et 2) : chemin, clé, étape, ticket du client, description,
+/// temps des humains et de Claude, sous-tâches, nom de branche, entrées récentes, lus dans la base locale ; commits, en
+/// ligne.
 class TaskSheetPage extends StatefulWidget {
   const TaskSheetPage({super.key, required this.taskId, this.from});
   final String taskId;
@@ -130,6 +135,8 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
               _Header(task: task, onBack: () => _back(context)),
               const SizedBox(height: 16),
+              _DescriptionCard(task: task),
+              const SizedBox(height: 12),
               _TimeCard(task: task, time: time),
               if (task.parentId == null) ...[
                 const SizedBox(height: 12),
@@ -155,7 +162,7 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
   }
 }
 
-/// Clé, chemin Projet › Tâche, nom, ticket du client, statut ; actions des managers.
+/// Clé, chemin Projet › Tâche, nom, étape, ticket du client ; « Modifier la tâche » pour les managers.
 class _Header extends StatelessWidget {
   const _Header({required this.task, required this.onBack});
   final Task task;
@@ -206,12 +213,8 @@ class _Header extends StatelessWidget {
               style: theme.textTheme.headlineSmall?.copyWith(
                   decoration: done ? TextDecoration.lineThrough : null, color: done ? theme.colorScheme.outline : null)),
           const SizedBox(height: 6),
-          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Chip(
-              avatar: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, size: 16),
-              label: Text(done ? l.taskDone : l.taskOpen),
-              visualDensity: VisualDensity.compact,
-            ),
+          Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _StageSelector(task: task),
             if (task.ticketKey != null || task.ticketUrl != null)
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('${l.ticket} : ${task.ticketKey ?? task.ticketUrl}', style: outline),
@@ -220,19 +223,103 @@ class _Header extends StatelessWidget {
           ]),
         ]),
       ),
-      if (session.isManager) ...[
-        IconButton(
-          tooltip: done ? l.reopen : l.markDone,
-          icon: Icon(done ? Icons.undo : Icons.done),
-          onPressed: () => done ? catalogRepo.reopenTask(task.id) : catalogRepo.updateTask(task.id, status: 'done'),
-        ),
+      if (session.isManager)
         IconButton(
           tooltip: l.editTask,
           icon: const Icon(Icons.edit_outlined),
           onPressed: () => showTaskDialog(context, task: task),
         ),
-      ],
     ]);
+  }
+}
+
+/// « À faire / En cours / Terminée » (lot 2) : tout membre change l'étape d'une tâche ouverte ; terminer ou rouvrir
+/// reste aux managers.
+class _StageSelector extends StatelessWidget {
+  const _StageSelector({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final manager = context.watch<SessionController>().isManager;
+    final current = TaskStage.of(task);
+    final editable = TaskStage.values.any((s) => s != current && TaskStage.canSet(task, s, manager: manager));
+    return SegmentedButton<TaskStage>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: [
+        for (final s in TaskStage.values)
+          ButtonSegment(
+            value: s,
+            icon: Icon(s.icon, size: 16),
+            label: Text(s.label(l)),
+            enabled: s == current || TaskStage.canSet(task, s, manager: manager),
+          ),
+      ],
+      selected: {current},
+      onSelectionChanged: editable ? (picked) => setTaskStage(task, picked.first) : null,
+    );
+  }
+}
+
+/// Description en Markdown (lot 2), modifiable par tout membre.
+class _DescriptionCard extends StatelessWidget {
+  const _DescriptionCard({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final text = task.description;
+    return _Section(
+      title: l.taskDescription,
+      trailing: TextButton.icon(
+        icon: const Icon(Icons.edit_outlined, size: 18),
+        label: Text(text == null ? l.addDescription : l.edit),
+        onPressed: () => showDescriptionDialog(context, task),
+      ),
+      children: [
+        if (text == null)
+          Text(l.noDescription, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline))
+        else
+          MarkdownText(text),
+      ],
+    );
+  }
+}
+
+/// Saisie de la description : Markdown (titres, listes, liens, code), 20 000 caractères au plus.
+Future<void> showDescriptionDialog(BuildContext context, Task task) async {
+  final l = context.l10n;
+  // Comme `promptText` : pas de dispose, le dialogue l'utilise encore pendant son animation de sortie.
+  final controller = TextEditingController(text: task.description ?? '');
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l.taskDescription),
+      content: SizedBox(
+        width: 640,
+        child: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 10,
+          maxLines: 20,
+          maxLength: maxTaskDescription,
+          keyboardType: TextInputType.multiline,
+          style: const TextStyle(fontFamily: monoFont, fontSize: 13),
+          decoration: InputDecoration(hintText: l.descriptionHint, border: const OutlineInputBorder()),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.save)),
+      ],
+    ),
+  );
+  if (saved == true && controller.text.trim() != (task.description ?? '')) {
+    await catalogRepo.updateTask(task.id, description: Value(controller.text));
   }
 }
 
@@ -361,7 +448,7 @@ class _SubtasksCard extends StatelessWidget {
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(s.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked, size: 18),
+            leading: Icon(TaskStage.of(s).icon, size: 18),
             title: _TaskTitle(task: s),
             trailing: Text(formatHm(time.byTask[s.id] ?? 0)),
             onTap: () => context.go('/tasks/${s.id}?from=/tasks/${task.id}'),

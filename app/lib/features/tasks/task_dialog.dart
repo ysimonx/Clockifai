@@ -10,11 +10,12 @@ import '../../core/session.dart';
 import '../../core/tickets.dart';
 import '../../core/widgets/common.dart';
 import '../../data/drift/database.dart';
+import '../../data/repositories/catalog_repository.dart' show maxTaskDescription;
 
 /// Nouvelle tâche, ou modification de [task] : nom, ticket du client (tâches de premier niveau,
-/// plans/19-tickets-clients.md) et, pour les managers, estimation, qui s'écrit comme une durée (« 4h », « 1:30 »,
-/// « 2,5 »). Sans [project] (liste des tâches, plans/23-fiche-de-tache.md), le projet se choisit dans le dialogue.
-/// Renvoie l'id de la tâche créée.
+/// plans/19-tickets-clients.md), description (Markdown, plans/23-fiche-de-tache.md) et, pour les managers,
+/// estimation, qui s'écrit comme une durée (« 4h », « 1:30 », « 2,5 »). Sans [project] (liste des tâches), le
+/// projet se choisit dans le dialogue. Renvoie l'id de la tâche.
 Future<String?> showTaskDialog(BuildContext context, {Project? project, Task? task}) =>
     showDialog<String>(context: context, builder: (_) => _TaskDialog(project: project, task: task));
 
@@ -30,6 +31,7 @@ class _TaskDialog extends StatefulWidget {
 class _TaskDialogState extends State<_TaskDialog> {
   late final _name = TextEditingController(text: widget.task?.name ?? '');
   late final _ticket = TextEditingController(text: widget.task?.ticketUrl ?? widget.task?.ticketKey ?? '');
+  late final _description = TextEditingController(text: widget.task?.description ?? '');
   late final _estimate =
       TextEditingController(text: widget.task?.estimateSeconds == null ? '' : formatHm(widget.task!.estimateSeconds!));
   late String? _projectId = widget.project?.id ?? widget.task?.projectId;
@@ -40,6 +42,7 @@ class _TaskDialogState extends State<_TaskDialog> {
   void dispose() {
     _name.dispose();
     _ticket.dispose();
+    _description.dispose();
     _estimate.dispose();
     super.dispose();
   }
@@ -73,14 +76,15 @@ class _TaskDialogState extends State<_TaskDialog> {
     final estimate = Value(seconds == 0 ? null : seconds);
     String id;
     if (t == null) {
-      id = await catalogRepo.createTask(project.workspaceId, project.id, name, ticket: ticket);
+      id = await catalogRepo.createTask(project.workspaceId, project.id, name, ticket: ticket, description: _description.text);
       if (seconds != null && seconds > 0) await catalogRepo.updateTask(id, estimateSeconds: estimate);
     } else {
       id = t.id;
       await catalogRepo.updateTask(t.id,
           name: name,
           estimateSeconds: _estimates ? estimate : const Value.absent(),
-          ticket: t.parentId == null ? Value(ticket) : const Value.absent());
+          ticket: t.parentId == null ? Value(ticket) : const Value.absent(),
+          description: Value(_description.text));
     }
     if (mounted) Navigator.pop(context, id);
   }
@@ -127,6 +131,15 @@ class _TaskDialogState extends State<_TaskDialog> {
               decoration: InputDecoration(labelText: l.ticket, hintText: l.ticketHint, errorText: _ticketError, errorMaxLines: 2),
             ),
           ],
+          const SizedBox(height: 12),
+          TextField(
+            controller: _description,
+            minLines: 3,
+            maxLines: 8,
+            maxLength: maxTaskDescription,
+            keyboardType: TextInputType.multiline,
+            decoration: InputDecoration(labelText: l.taskDescription, hintText: l.descriptionHint, alignLabelWithHint: true),
+          ),
           if (_estimates) ...[
             const SizedBox(height: 12),
             TextField(

@@ -2277,7 +2277,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noDataForPeriod => 'Aucune donnée sur cette période';
 
   @override
-  String get noDescription => '(sans description)';
+  String get noDescription =>
+      'Pas encore de description : le besoin, les critères d\'acceptation, des liens.';
 
   @override
   String get noEntriesInPeriod => 'Aucune entrée sur la période';
@@ -2874,7 +2875,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get taskDone => 'Terminée';
 
   @override
-  String get taskOpen => 'Ouverte';
+  String get stageTodo => 'À faire';
+
+  @override
+  String get stageInProgress => 'En cours';
+
+  @override
+  String get allStages => 'Toutes les étapes';
+
+  @override
+  String get taskDescription => 'Description';
+
+  @override
+  String get addDescription => 'Ajouter';
+
+  @override
+  String get descriptionHint =>
+      'Markdown : # titres, - listes, [liens](https://…), `code`';
 
   @override
   String get timeSpent => 'Temps passé';

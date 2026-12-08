@@ -171,6 +171,10 @@ class Tasks extends Table {
   /// Numéro de la clé « CLK-42 », posé par le serveur (plans/04-tickets.md, lot 0) : nul tant que la tâche créée
   /// hors ligne n'est pas envoyée. Jamais écrit par l'app.
   IntColumn get number => integer().nullable()();
+  /// Description en Markdown (20 000 caractères au plus) et étape d'une tâche ouverte, `todo` ou `in_progress` (nulle :
+  /// « À faire ») ; « Terminée » reste `status = 'done'` (plans/23-fiche-de-tache.md, lot 2). Tout membre les change.
+  TextColumn get description => text().nullable()();
+  TextColumn get stage => text().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

@@ -18,6 +18,7 @@ import '../../data/drift/database.dart';
 import '../presence/presence_log.dart' show Site;
 import '../presence/presence_settings.dart';
 import '../tasks/task_dialog.dart';
+import '../tasks/task_stage.dart';
 import 'budget_watch.dart';
 
 class ProjectsPage extends StatefulWidget {
@@ -143,7 +144,7 @@ class _ProjectTile extends StatelessWidget {
           onTap: () => context.go('/tasks/${t.id}?from=/projects'),
           contentPadding: EdgeInsets.only(left: sub ? 40 : 16, right: 8),
           leading: Icon(
-              sub ? Icons.subdirectory_arrow_right : (t.status == 'done' ? Icons.check_circle : Icons.radio_button_unchecked),
+              sub ? Icons.subdirectory_arrow_right : TaskStage.of(t).icon,
               size: 18,
               color: sub ? theme.colorScheme.outline : null),
           title: Text.rich(

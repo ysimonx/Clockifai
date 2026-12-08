@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.15] — 2026-12-08
+
 ### Ajouté
 
 - **Clé de tâche « CLK-42 »** : chaque tâche reçoit un numéro, affiché devant son nom dans Projets, à citer dans un

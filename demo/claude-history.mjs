@@ -25,6 +25,27 @@ const res = await fetch(`${SERVICES}/api/tokens`, {
 });
 if (res.status !== 201) throw new Error(`jeton : ${res.status} ${await res.text()}`);
 const { token } = await res.json();
+// Réglage « Plans de Claude » (désactivé par défaut) : le plan validé de « Rappels par SMS » est joint à la tâche.
+psql(`update public.workspaces set agent_plans = true where id = '${workspaceId}'`);
+const smsPlan = {
+  file_name: 'rappels-sms.md',
+  title: 'Rappels par SMS la veille du rendez-vous',
+  content: [
+    '# Rappels par SMS la veille du rendez-vous',
+    '',
+    '## Contexte',
+    'Des patients du cabinet oublient leur rendez-vous : un SMS la veille, à 18 h, à ceux qui l’ont accepté.',
+    '',
+    '## Étapes',
+    '1. Tâche planifiée chaque soir : rendez-vous du lendemain, patients qui acceptent les SMS.',
+    '2. Modèle du message : nom du cabinet, date, heure et lien d’annulation.',
+    '3. Envoi par le fournisseur de SMS, trois essais en cas d’échec.',
+    '4. Tests : fuseau horaire, rendez-vous annulés, numéros invalides.',
+    '',
+    '## Vérification',
+    '- Un rendez-vous de test demain à 10 h : le SMS arrive ce soir à 18 h.',
+  ].join('\n'),
+};
 
 // Les événements de plus de 7 jours sont refusés : jours ouvrés des 6 derniers jours, du plus ancien au plus récent.
 const days = [];
@@ -38,7 +59,7 @@ const plan = [
     ['appli-rdv', '15:20', 40, 'Formulaire de réservation', ['Formulaire de réservation : choix du créneau']]],
   [['site-boulangerie', '09:40', 35, 'Menu mobile', ['Corrige le menu sur mobile']],
     ['appli-rdv', '14:00', 55, 'Formulaire de réservation', ['Vérifie les champs du formulaire']]],
-  [['appli-rdv', '10:30', 70, 'Rappels par SMS', ['Envoie un rappel la veille du rendez-vous', 'Ajoute le modèle de SMS']],
+  [['appli-rdv', '10:30', 70, 'Rappels par SMS', ['Envoie un rappel la veille du rendez-vous', 'Ajoute le modèle de SMS'], smsPlan],
     ['site-boulangerie', '16:00', 20, 'Page Contact', ["Ajoute le plan d'accès"]]],
   [['site-boulangerie', '11:00', 30, 'Optimisation des images', ['Compresse les photos de la vitrine']],
     ['appli-rdv', '15:00', 45, 'Tests du paiement', ["Teste le paiement de l'acompte"]]],
@@ -48,11 +69,11 @@ const plan = [
 
 let last;
 for (const [i, sessions] of plan.entries()) {
-  for (const [repoName, time, minutes, task, commits] of sessions) {
+  for (const [repoName, time, minutes, task, commits, sessionPlan] of sessions) {
     const start = new Date(days[i]);
     const [h, m] = time.split(':').map(Number);
     start.setHours(h, m, 0, 0);
-    await postEvents(token, pastSession({ repo: repoName, start, minutes, task, commits }));
+    await postEvents(token, pastSession({ repo: repoName, start, minutes, task, commits, plan: sessionPlan }));
     last = new Date(start.getTime() + minutes * 60000);
   }
 }

@@ -10,7 +10,7 @@ dans un navigateur (Playwright) sur la pile locale :
 | `3-julien-manager.mp4` | Julien, conducteur de travaux, manager | Toute l'entreprise : équipe et taux, approbation d'une feuille et d'une absence hors de l'équipe de Karim, affectation au planning, rapports et export Excel, budgets, réglages en lecture seule |
 | `4-sophie-gestion-workspace.mp4` | Sophie, propriétaire | Rôles, groupes, chefs d'équipe, invitations, règles (saisie pour autrui, verrouillage, arrondi), projets, absences, planning, rapports, factures, kiosque |
 | `5-admin-installation.mp4` | Administrateur de l'installation | Supabase Studio (comptes, données, SQL), paramétrage `deploy/.env`, commandes d'exploitation, récapitulatif des rôles |
-| `6-alex-claude-code.mp4` | Alex, développeur indépendant, et son agent Claude | Connexion d'un poste, installation du plugin (terminal en incrustation), session de Claude Code en direct, réglage « Tâches de Claude », postes connectés, fiche de l'agent, rapports humains / agents et détaillé, correction d'une entrée, facture détaillée par tâche |
+| `6-alex-claude-code.mp4` | Alex, développeur indépendant, et son agent Claude | Connexion d'un poste, installation du plugin (terminal en incrustation), session de Claude Code en direct, réglage « Tâches de Claude », postes connectés, fiche de l'agent, onglet Tâches et fiche d'une tâche (description, plan de Claude, commits), tâche reprise par sa clé, rapports humains / agents et détaillé, correction d'une entrée, facture détaillée par tâche |
 
 ## Tourner
 
@@ -49,7 +49,7 @@ laissés par les tests automatiques.
 L'historique de Claude (vidéo 6) passe par le vrai chemin : `claude-history.mjs` connecte le « Mac mini »
 d'Alex (`POST /api/tokens`, qui crée son agent) puis poste les événements de ses sessions des derniers jours
 ouvrés (`POST /api/activity/events`, `lib/claude.mjs`), usage IA compris (`agent_usage` par tranche de 5 minutes,
-Opus 5.5 et un sous-agent Haiku) ; le serveur en tire les entrées, tâches, descriptions et coûts estimés. Le Flask
+Opus 5.5 et un sous-agent Haiku) et le plan validé d'une session (`session_plan`, réglage « Plans de Claude » activé pour le studio) ; le serveur en tire les entrées, tâches, descriptions et coûts estimés. Le Flask
 local doit tourner. Pendant le tournage, la vidéo poste de même une session en direct, avec le jeton que le lien
 de connexion vient de lui donner : elle fait ce que ferait le hook du plugin (`POST /api/claude/link`, validation à
 l'écran, `POST /api/claude/link/poll`).

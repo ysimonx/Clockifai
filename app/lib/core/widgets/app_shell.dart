@@ -38,6 +38,9 @@ class _Dest {
   final bool Function(TeamRights)? visibleIf;
 
   bool visible(SessionController session, TeamRights rights) => visibleIf?.call(rights) ?? (!managerOnly || session.isManager);
+
+  /// La page elle-même, ou l'une de ses pages filles (`/tasks/<id>` pour `/tasks`).
+  bool matches(String location) => location == path || (path != '/' && location.startsWith('$path/'));
 }
 
 const _today = _Dest('/today', Icons.wb_sunny_outlined, _todayLabel);
@@ -52,6 +55,7 @@ const _teamEntry = _Dest('/team-entry', Icons.group_add_outlined, _teamEntryLabe
 const _schedule = _Dest('/schedule', Icons.view_timeline_outlined, _scheduleLabel);
 const _timeOff = _Dest('/time-off', Icons.beach_access_outlined, _timeOffLabel);
 const _projects = _Dest('/projects', Icons.folder_outlined, _projectsLabel);
+const _tasks = _Dest('/tasks', Icons.task_alt_outlined, _tasksLabel);
 const _clients = _Dest('/clients', Icons.business_outlined, _clientsLabel);
 const _tags = _Dest('/tags', Icons.sell_outlined, _tagsLabel);
 const _settings = _Dest('/settings', Icons.settings_outlined, _settingsLabel);
@@ -69,6 +73,7 @@ String _teamEntryLabel(AppLocalizations l) => l.teamEntry;
 String _scheduleLabel(AppLocalizations l) => l.schedule;
 String _timeOffLabel(AppLocalizations l) => l.timeOff;
 String _projectsLabel(AppLocalizations l) => l.projects;
+String _tasksLabel(AppLocalizations l) => l.tasks;
 String _clientsLabel(AppLocalizations l) => l.clients;
 String _tagsLabel(AppLocalizations l) => l.tags;
 String _settingsLabel(AppLocalizations l) => l.settings;
@@ -89,7 +94,7 @@ class _Section {
   final bool tabs;
 
   List<_Dest> visiblePages(SessionController session, TeamRights rights) => pages.where((p) => p.visible(session, rights)).toList();
-  bool contains(String location) => pages.any((p) => p.path == location);
+  bool contains(String location) => pages.any((p) => p.matches(location));
 }
 
 /// Le menu des maquettes : cinq rubriques de travail, puis la gestion.
@@ -101,7 +106,7 @@ const _mainSections = [
   _Section(Icons.groups_outlined, Icons.groups, _teamLabel, [_people, _approvals, _teamEntry, _schedule, _timeOff], tabs: true),
 ];
 const _manageSections = [
-  _Section(Icons.folder_outlined, Icons.folder, _projectsClientsLabel, [_projects, _clients, _tags], tabs: true),
+  _Section(Icons.folder_outlined, Icons.folder, _projectsClientsLabel, [_projects, _tasks, _clients, _tags], tabs: true),
   _Section(Icons.settings_outlined, Icons.settings, _settingsLabel, [_settings]),
 ];
 
@@ -499,20 +504,20 @@ class _SectionTabs extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 2),
             child: Material(
-              color: p.path == location ? theme.colorScheme.surface : Colors.transparent,
+              color: p.matches(location) ? theme.colorScheme.surface : Colors.transparent,
               borderRadius: BorderRadius.circular(9),
-              elevation: p.path == location ? 0.5 : 0,
+              elevation: p.matches(location) ? 0.5 : 0,
               child: InkWell(
                 borderRadius: BorderRadius.circular(9),
                 onTap: () => context.go(p.path),
                 child: Semantics(
-                  selected: p.path == location,
+                  selected: p.matches(location),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     child: Text((p.tabLabel ?? p.label)(l),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: p.path == location ? FontWeight.w600 : FontWeight.w400,
-                          color: p.path == location ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
+                          fontWeight: p.matches(location) ? FontWeight.w600 : FontWeight.w400,
+                          color: p.matches(location) ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
                         )),
                   ),
                 ),

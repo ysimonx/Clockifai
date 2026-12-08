@@ -47,6 +47,8 @@ const schema = Schema([
     Column.integer('max_running_timers'),
     Column.text('agent_billing'),
     Column.text('presence_rounding'),
+    Column.text('task_key_prefix'),
+    Column.integer('agent_plans'),
     Column.text('created_by'),
     ..._audit,
     ..._softDelete,
@@ -112,6 +114,9 @@ const schema = Schema([
     Column.text('status'),
     Column.text('ticket_url'),
     Column.text('ticket_key'),
+    Column.integer('number'),
+    Column.text('description'),
+    Column.text('stage'),
     ..._audit,
     ..._softDelete,
   ], indexes: [

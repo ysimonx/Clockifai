@@ -3747,7 +3747,7 @@ abstract class AppLocalizations {
   /// No description provided for @noDescription.
   ///
   /// In fr, this message translates to:
-  /// **'(sans description)'**
+  /// **'Pas encore de description : le besoin, les critères d\'acceptation, des liens.'**
   String get noDescription;
 
   /// No description provided for @noEntriesInPeriod.
@@ -4661,6 +4661,252 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Qui peut créer une tâche depuis le sélecteur de projet (chronomètre, saisie).'**
   String get taskCreationHelp;
+
+  /// No description provided for @taskKeyPrefix.
+  ///
+  /// In fr, this message translates to:
+  /// **'Préfixe des tâches'**
+  String get taskKeyPrefix;
+
+  /// No description provided for @taskKeyPrefixHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chaque tâche reçoit une clé, comme {example}, à citer dans un message de commit ou à donner à Claude pour reprendre la tâche.'**
+  String taskKeyPrefixHelp(String example);
+
+  /// No description provided for @taskKeyPrefixInvalid.
+  ///
+  /// In fr, this message translates to:
+  /// **'De 2 à 10 lettres ou chiffres, en commençant par une lettre.'**
+  String get taskKeyPrefixInvalid;
+
+  /// No description provided for @tasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tâches'**
+  String get tasks;
+
+  /// No description provided for @searchTasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Clé ou nom'**
+  String get searchTasks;
+
+  /// No description provided for @showDoneTasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminées'**
+  String get showDoneTasks;
+
+  /// No description provided for @noTasksMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créez une tâche ici, ou laissez Claude Code les créer : il range chaque session dans une tâche.'**
+  String get noTasksMessage;
+
+  /// No description provided for @lastActivityOn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dernière activité le {date}'**
+  String lastActivityOn(String date);
+
+  /// No description provided for @taskNotFound.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tâche introuvable'**
+  String get taskNotFound;
+
+  /// No description provided for @taskNotFoundMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'Elle a été supprimée, ou n\'est pas encore arrivée sur cet appareil.'**
+  String get taskNotFoundMessage;
+
+  /// No description provided for @copyTaskKey.
+  ///
+  /// In fr, this message translates to:
+  /// **'Copier la clé'**
+  String get copyTaskKey;
+
+  /// No description provided for @taskKeyPending.
+  ///
+  /// In fr, this message translates to:
+  /// **'Clé attribuée à la prochaine synchronisation'**
+  String get taskKeyPending;
+
+  /// No description provided for @taskDone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminée'**
+  String get taskDone;
+
+  /// No description provided for @stageTodo.
+  ///
+  /// In fr, this message translates to:
+  /// **'À faire'**
+  String get stageTodo;
+
+  /// No description provided for @stageInProgress.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours'**
+  String get stageInProgress;
+
+  /// No description provided for @allStages.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes les étapes'**
+  String get allStages;
+
+  /// No description provided for @taskDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Description'**
+  String get taskDescription;
+
+  /// No description provided for @addDescription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get addDescription;
+
+  /// No description provided for @descriptionHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Markdown : # titres, - listes, [liens](https://…), `code`'**
+  String get descriptionHint;
+
+  /// No description provided for @timeSpent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Temps passé'**
+  String get timeSpent;
+
+  /// No description provided for @timeSpentHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sous-tâches comprises, d\'après les entrées que vous voyez.'**
+  String get timeSpentHelp;
+
+  /// No description provided for @noTimeOnTask.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun temps sur cette tâche pour l\'instant.'**
+  String get noTimeOnTask;
+
+  /// No description provided for @noSubtasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune sous-tâche.'**
+  String get noSubtasks;
+
+  /// No description provided for @branch.
+  ///
+  /// In fr, this message translates to:
+  /// **'Branche'**
+  String get branch;
+
+  /// No description provided for @branchHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom proposé pour une branche Git, avec la clé de la tâche.'**
+  String get branchHelp;
+
+  /// No description provided for @copyBranchName.
+  ///
+  /// In fr, this message translates to:
+  /// **'Copier le nom de branche'**
+  String get copyBranchName;
+
+  /// No description provided for @commits.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commits'**
+  String get commits;
+
+  /// No description provided for @commitsHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commits faits pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches.'**
+  String get commitsHelp;
+
+  /// No description provided for @noCommits.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun commit pour l\'instant.'**
+  String get noCommits;
+
+  /// No description provided for @commitsUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Commits indisponibles : le serveur ne répond pas.'**
+  String get commitsUnavailable;
+
+  /// No description provided for @claudePlans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans de Claude'**
+  String get claudePlans;
+
+  /// No description provided for @claudePlansHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans validés pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches. Visibles par la personne qui pilotait Claude, ses chefs d\'équipe et les managers.'**
+  String get claudePlansHelp;
+
+  /// No description provided for @noPlans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun plan pour l\'instant : Claude joint le sien quand vous le validez.'**
+  String get noPlans;
+
+  /// No description provided for @plansUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans indisponibles : le serveur ne répond pas.'**
+  String get plansUnavailable;
+
+  /// No description provided for @deletePlanTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer ce plan ?'**
+  String get deletePlanTitle;
+
+  /// No description provided for @deletePlanMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il sera effacé du serveur, sans retour possible. Le fichier reste sur l\'ordinateur où Claude l\'a écrit.'**
+  String get deletePlanMessage;
+
+  /// No description provided for @planDeleteFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le plan n\'a pas pu être supprimé : le serveur ne répond pas.'**
+  String get planDeleteFailed;
+
+  /// No description provided for @agentPlans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plans de Claude'**
+  String get agentPlans;
+
+  /// No description provided for @agentPlansHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Claude Code joint à la tâche le plan que vous validez (fichier Markdown). Visible sur la fiche de la tâche par la personne qui pilotait Claude, ses chefs d\'équipe et les managers ; jamais dans les rapports, factures ni exports. Désactivé, aucun plan ne quitte les ordinateurs.'**
+  String get agentPlansHelp;
+
+  /// No description provided for @recentEntries.
+  ///
+  /// In fr, this message translates to:
+  /// **'Entrées'**
+  String get recentEntries;
+
+  /// No description provided for @recentEntriesHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les {count} plus récentes.'**
+  String recentEntriesHelp(int count);
 
   /// No description provided for @taskCreationManagers.
   ///

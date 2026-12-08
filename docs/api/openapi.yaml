@@ -58,6 +58,10 @@ tags:
     description: |
       Traces d'une journée pour la page « Aujourd'hui » (plan 13, lots 4 et 11) : agenda de la personne (adresse
       iCal privée, lue par le serveur) et ses propres commits. JWT de l'utilisateur.
+  - name: tâches
+    description: |
+      Fiche d'une tâche, partie en ligne (plan 23) : ce qui n'est pas synchronisé vers les appareils. Le reste de la
+      fiche (tâche, sous-tâches, temps) est lu dans la base locale. JWT de l'utilisateur.
   - name: assistant
     description: |
       « Demander à Clockifai » (plan 13, lot 12) : questions sur le temps passé, réponses de Claude (API Anthropic)
@@ -643,6 +647,114 @@ paths:
       responses:
         "204": { description: Agenda retiré. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/tasks/{task_id}/code:
+    get:
+      tags: [tâches]
+      operationId: getTaskCode
+      summary: Commits d'une tâche et de ses sous-tâches
+      description: |
+        Commits rattachés par l'entrée d'agent de leur session (`code_commits.time_entry_id`) à la tâche ou à l'une
+        de ses sous-tâches, les plus récents d'abord (200 au plus). Lisibles par tout membre actif du workspace de la
+        tâche, comme `code_commits` par PostgREST. `url` : page du commit sur GitHub, GitLab (`gitlab.com` ou hôte
+        `gitlab.…`) ou Bitbucket, déduite de la clé du dépôt ; nulle pour un dépôt local ou une autre forge.
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Commits de la tâche.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commits]
+                properties:
+                  commits:
+                    type: array
+                    items:
+                      type: object
+                      required: [sha, subject, repository, task_id]
+                      properties:
+                        sha: { type: string }
+                        subject: { type: string }
+                        branch: { type: [string, "null"] }
+                        at: { type: [string, "null"], format: date-time, description: "Date du commit, sinon date où le poste l'a vu." }
+                        repository: { type: string, description: "Nom du dépôt (dernier segment de sa clé)." }
+                        url: { type: [string, "null"], format: uri }
+                        task_id: { type: string, format: uuid, description: "La tâche ou la sous-tâche de l'entrée." }
+                        author_user_id: { type: [string, "null"], format: uuid, description: "Auteur reconnu par son email." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Tâche inconnue ou supprimée, ou d'un workspace dont l'utilisateur n'est pas membre actif (`task not found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/tasks/{task_id}/plans:
+    get:
+      tags: [tâches]
+      operationId: getTaskPlans
+      summary: Plans de Claude d'une tâche et de ses sous-tâches
+      description: |
+        Plans que Claude a joints par l'outil `save_plan` du plugin (plan 23, lot 3), rattachés par l'entrée d'agent
+        de leur session à la tâche ou à l'une de ses sous-tâches, les plus récents d'abord (20 au plus). Chacun ne voit
+        que les plans qu'il peut lire : les siens (pilote), ceux des personnes dont il est chef d'équipe
+        (`team_scope`), tous pour un manager. Stockés hors API et hors réplication (`clockifai_private.task_plans`),
+        jamais repris par les rapports, factures, exports ni l'assistant. `enabled` : réglage « Plans de Claude » du
+        workspace (`workspaces.agent_plans`) ; désactiver le réglage n'efface pas les plans déjà reçus.
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Plans de la tâche.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, plans]
+                properties:
+                  enabled: { type: boolean }
+                  plans:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, file_name, saved_at, content, task_id, pilot_user_id, can_delete]
+                      properties:
+                        id: { type: string, format: uuid }
+                        title: { type: [string, "null"], description: "Donné par Claude, sinon le premier titre `# …` du texte." }
+                        file_name: { type: string, description: "Nom du fichier .md, sans son dossier." }
+                        saved_at: { type: string, format: date-time }
+                        content: { type: string, description: "Texte Markdown, 200 Ko au plus." }
+                        task_id: { type: string, format: uuid, description: "La tâche ou la sous-tâche de l'entrée." }
+                        pilot_user_id: { type: string, format: uuid, description: "La personne dont Claude a écrit le plan." }
+                        can_delete: { type: boolean, description: "Son pilote ou un manager." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Tâche inconnue ou supprimée, ou d'un workspace dont l'utilisateur n'est pas membre actif (`task not found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/task-plans/{plan_id}:
+    delete:
+      tags: [tâches]
+      operationId: deleteTaskPlan
+      summary: Supprimer un plan de Claude
+      description: |
+        Supprime le plan pour de bon (pas de corbeille) : son pilote ou un manager du workspace. Le fichier reste sur
+        le poste où Claude l'a écrit.
+      parameters:
+        - { name: plan_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Plan supprimé. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Chef d'équipe du pilote, qui lit le plan sans pouvoir le supprimer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Plan inconnu, ou que l'utilisateur ne peut pas lire (`plan not found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/tokens:
     post:
       tags: [jetons personnels]
@@ -821,6 +933,13 @@ paths:
         commits revendiqués par la session sont rattachés à son entrée. L'usage IA (`agent_usage`, D17) est
         cumulé dans `public.agent_usage` pour l'entrée qui couvre son heure, par modèle, effort et vitesse, avec
         un coût estimé au tarif de `public.ai_model_prices`. Rien n'est écrit pour un agent désactivé ou retiré.
+
+        Un plan de Claude (`session_plan`, plan 23, lot 3) est gardé dans `clockifai_private.task_plans` si le
+        workspace accepte les plans (`agent_plans`), et rattaché comme un commit à l'entrée de sa session ; sinon il
+        est jeté. L'événement brut ne garde que le nom du fichier et le titre (rien si le réglage est désactivé). Le
+        même fichier réenregistré dans la session remplace le plan précédent. Une clé de tâche Clockifai
+        (`CLK-42`, préfixe du workspace) dans le `ticket` d'un `session_task`, ou dans le nom de la branche
+        (`clk-42-…`), range la session dans cette tâche ; inconnue, elle est ignorée.
       security:
         - apiToken: []
         - supabaseJwt: []
@@ -1710,8 +1829,8 @@ components:
         kind:
           type: string
           enum: [prompt, agent_tool, agent_stop, agent_wait, session_start, session_end, session_task,
-                 session_description, agent_usage, focus_start, focus_alive, focus_end, edit, terminal, commit,
-                 presence]
+                 session_description, agent_usage, session_plan, focus_start, focus_alive, focus_end, edit, terminal,
+                 commit, presence]
         occurred_at: { type: string, format: date-time, description: "Avec fuseau (ex. `Z`)." }
         session_id: { type: string, description: Requis pour un événement d'agent. }
         window_id: { type: string, description: Fenêtre VSCode (extension). }
@@ -1725,7 +1844,7 @@ components:
         duration_ms: { type: integer, minimum: 0, description: "`agent_tool` : durée de l'outil." }
         payload:
           type: object
-          description: "`session_task` : `{task_name, step_name?, ticket?, ticket_title?}` (nom de l'objectif et de l'étape donnés par Claude, 80 caractères : tâche et sous-tâche reprises ou créées dans le projet de l'entrée ; `ticket`, l'adresse ou la clé du ticket d'un client, 500 caractères, et son titre : le ticket devient la tâche, collante pour la session, l'objectif sa sous-tâche) ou `{task_id, project_id}` ; `session_description` : `{description}` ; `agent_usage` : `{model, effort, speed, requests, input_tokens, output_tokens, cache_write_5m_tokens, cache_write_1h_tokens, cache_read_tokens}` (totaux d'une tranche de 5 minutes de la transcription, entiers positifs ; `effort` et `speed` facultatifs, `speed` vaut `standard` par défaut). 2000 caractères JSON au plus."
+          description: "`session_task` : `{task_name, step_name?, ticket?, ticket_title?}` (nom de l'objectif et de l'étape donnés par Claude, 80 caractères : tâche et sous-tâche reprises ou créées dans le projet de l'entrée ; `ticket`, l'adresse ou la clé du ticket d'un client, 500 caractères, et son titre : le ticket devient la tâche, collante pour la session, l'objectif sa sous-tâche) ou `{task_id, project_id}` ; `session_description` : `{description}` ; `agent_usage` : `{model, effort, speed, requests, input_tokens, output_tokens, cache_write_5m_tokens, cache_write_1h_tokens, cache_read_tokens}` (totaux d'une tranche de 5 minutes de la transcription, entiers positifs ; `effort` et `speed` facultatifs, `speed` vaut `standard` par défaut) ; `session_plan` : `{file_name, content, title?}` (nom d'un fichier .md sans dossier, texte UTF-8 de 200 Ko au plus, titre de 120 caractères). Dans `session_task`, `ticket` peut aussi être la clé d'une tâche Clockifai (`CLK-42`). 2000 caractères JSON au plus, hors texte d'un plan."
         editor: { type: string }
         machine: { type: string }
         active: { type: boolean }
@@ -1733,8 +1852,11 @@ components:
 
     ActivityEventsResult:
       type: object
-      required: [accepted, duplicates, rejected, ask_ticket]
+      required: [accepted, duplicates, rejected, ask_ticket, agent_plans]
       properties:
+        agent_plans:
+          type: boolean
+          description: "Réglage « Plans de Claude » du workspace : le plugin le demande (lot vide accepté) avant de lire et d'envoyer un plan."
         ask_ticket:
           type: object
           additionalProperties: { type: string }

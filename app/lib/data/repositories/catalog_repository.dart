@@ -83,7 +83,8 @@ class CatalogRepository {
   // ------------------------------------------------------------------ tâches
   /// Nouvelle tâche du projet, ou sous-tâche de [parentId] (même projet, un seul niveau : le serveur le vérifie).
   /// [ticket] : la tâche d'un ticket client (plans/19-tickets-clients.md), de premier niveau seulement.
-  Future<String> createTask(String workspaceId, String projectId, String name, {String? parentId, TicketRef? ticket}) async {
+  Future<String> createTask(String workspaceId, String projectId, String name,
+      {String? parentId, TicketRef? ticket, String? description}) async {
     final id = newId();
     await db.into(db.tasks).insert(TasksCompanion.insert(
           id: Value(id),
@@ -93,20 +94,29 @@ class CatalogRepository {
           name: name.trim(),
           ticketUrl: Value(ticket?.url),
           ticketKey: Value(ticket?.key),
+          description: Value(cleanDescription(description)),
         ));
     return id;
   }
 
   /// [estimateSeconds] : `Value(null)` retire l'estimation (managers seulement, `tasks_guard`).
   /// [ticket] : `Value(null)` retire le ticket de la tâche.
+  /// [description] et [stage] : tout membre (plans/23-fiche-de-tache.md, lot 2) ; le reste, les managers ou le créateur.
   Future<void> updateTask(String id,
-          {String? name, String? status, Value<int?> estimateSeconds = const Value.absent(), Value<TicketRef?> ticket = const Value.absent()}) =>
+          {String? name,
+          String? status,
+          Value<int?> estimateSeconds = const Value.absent(),
+          Value<TicketRef?> ticket = const Value.absent(),
+          Value<String?> description = const Value.absent(),
+          Value<String?> stage = const Value.absent()}) =>
       (db.update(db.tasks)..where((t) => t.id.equals(id))).write(TasksCompanion(
         name: name == null ? const Value.absent() : Value(name.trim()),
         status: status == null ? const Value.absent() : Value(status),
         estimateSeconds: estimateSeconds,
         ticketUrl: ticket.present ? Value(ticket.value?.url) : const Value.absent(),
         ticketKey: ticket.present ? Value(ticket.value?.key) : const Value.absent(),
+        description: description.present ? Value(cleanDescription(description.value)) : const Value.absent(),
+        stage: stage,
       ));
 
   /// Rouvre une tâche terminée, avec sa tâche si c'est une sous-tâche : sinon elle resterait cachée sous une tâche
@@ -160,4 +170,13 @@ class CatalogRepository {
   Future<void> restoreTag(Tag before) => db.transaction(() => db.restoreRow(db.tags, before.toCompanion(false)));
 
   static String? _blankToNull(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+}
+
+/// Longueur maximale d'une description de tâche (contrainte de la migration 0033).
+const maxTaskDescription = 20000;
+
+/// Description enregistrée : sans blancs autour, nulle si vide.
+String? cleanDescription(String? text) {
+  final t = text?.trim() ?? '';
+  return t.isEmpty ? null : t;
 }

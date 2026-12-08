@@ -65,6 +65,8 @@ erDiagram
     smallint max_running_timers "1 ; 0 = illimité"
     text agent_billing "like_humans | never"
     text presence_rounding "NULL ou actual | planning"
+    text task_key_prefix "CLK : clés de tâche CLK-42 (0032)"
+    boolean agent_plans "plans de Claude joints aux tâches (0034), false"
     uuid created_by
   }
   workspace_members {
@@ -102,11 +104,14 @@ erDiagram
     uuid id PK
     uuid project_id FK
     uuid parent_id FK "sous-tâche (0021) : un niveau"
+    int number "clé CLK-42 : posé par le serveur, immuable (0032)"
     text name
     text status "active | done ; Claude : done après 7 jours sans temps (plan 20)"
     int estimate_seconds
     text ticket_url "ticket du client, Jira, Linear, GitHub (0027)"
     text ticket_key "clé du ticket, ENG-123 : retrouve la tâche"
+    text description "Markdown, 20 000 caractères (0033)"
+    text stage "todo | in_progress, nulle : à faire (0033)"
     uuid created_by
   }
   tags {
@@ -333,6 +338,7 @@ lit comme l'entrée (`user_id = auth.uid() or manages(workspace_id, user_id)`) e
 |---|---|---|---|
 | `clockifai_private` | `member_pins` | PIN kiosque haché (bcrypt) par `(workspace_id, user_id)` | RPC `set_kiosk_pin` / `has_kiosk_pin` (security definer) et Flask ; ni PostgREST, ni réplication |
 | `clockifai_private` | `invoice_counters` | dernier numéro de facture par `(workspace_id, year)` | trigger `invoices_before_write` |
+| `clockifai_private` | `task_counters` | dernier numéro de tâche par workspace (clé `CLK-42`) | trigger `tasks_number` |
 | `clockifai_private` | `api_tokens` | jetons personnels `clk_…` hachés (SHA-256), un par poste, pour un utilisateur et un workspace | Flask |
 | `clockifai_private` | `device_links` | liens de connexion d'un poste, supprimés au retrait du jeton ou à expiration : empreintes SHA-256 de `code` et `poll`, machine, et une fois validé utilisateur, workspace et nom | Flask (`/api/claude/link`) |
 | `clockifai_private` | `activity_events` | événements bruts des hooks Claude Code et de l'extension VSCode, sans contenu de prompt ni de fichier ; purgés après 30 jours | Flask |
@@ -340,6 +346,7 @@ lit comme l'entrée (`user_id = auth.uid() or manages(workspace_id, user_id)`) e
 | `clockifai_private` | `agent_tasks` | tâches créées par le serveur pour une session de Claude, avec le nom qu'il leur a donné : un nom plus précis les renomme au lieu d'en créer d'autres ; une tâche renommée à la main n'est plus touchée | Flask |
 | `clockifai_private` | `budget_alerts` | seuils d'alerte de budget déjà signalés (projet ou tâche, heures, montant ou estimation, 80 ou 100 %, valeur du budget : un budget relevé réarme) | Flask (job `budget_alerts`) |
 | `clockifai_private` | `saved_reports` | rapports enregistrés par un manager (période, filtres, options), jeton de leur lien public, lisible tant que l'auteur est manager actif, et envoi par email (fréquence, destinataires, dernière période envoyée) | Flask (`/api/reports`, job `send_scheduled_reports`) |
+| `clockifai_private` | `task_plans` | plans de Claude (Markdown, 200 Ko au plus) envoyés par l'outil `save_plan` du plugin si le workspace les accepte (`agent_plans`) : pilote, session, nom du fichier, titre, texte, heure ; rattachés à l'entrée d'agent qui couvre leur heure (`time_entry_id`, recalculé à chaque passage de la session), donc à sa tâche ; un par fichier et par session ; supprimés avec leur entrée, ou après 30 jours s'ils n'ont jamais été rattachés | Flask (`/api/tasks/<id>/plans`, `/api/task-plans/<id>`) |
 | `clockifai_private` | `calendar_sources` | adresse iCal privée de l'agenda d'une personne (un secret : qui la connaît lit l'agenda) ; seul l'hôte est renvoyé à l'app | Flask (`/api/traces`) |
 | `clockifai_meta` | `schema_migrations` | migrations appliquées | `deploy/migrate.sh` |
 
@@ -395,6 +402,9 @@ La colonne « Chef d'équipe » décrit ce qu'il gagne sur son périmètre en pl
 | Demander une absence | pour soi | pour soi | pour n'importe qui | pour n'importe qui | pour n'importe qui |
 | Approuver ou refuser une absence | non (modifier ou annuler la sienne en attente) | si la politique a `approvers = managers_and_team_managers` | oui, les siennes comprises | oui | oui |
 | Créer une tâche sur un projet actif | si `task_creation = everyone`, puis la renommer seulement | idem | oui | oui | oui |
+| Changer la description et l'étape d'une tâche (`À faire`, `En cours`) | oui, toute tâche | oui | oui | oui | oui |
+| Lire les plans de Claude d'une tâche (Flask) | ceux de son agent | + ceux des agents de son équipe | tous | tous | tous |
+| Supprimer un plan de Claude | les siens | les siens | tous | tous | tous |
 | Gérer clients, projets, tâches, tags | non | non | oui | oui | oui |
 | Planning : voir | ses affectations | ses affectations | tout | tout | tout |
 | Planning : affecter | non | non | oui | oui | oui |
@@ -462,7 +472,8 @@ non nul) : Flask, connecté en rôle `postgres`, et les triggers internes qui po
 | `workspace_members` | `workspace_members_agents_follow` | un pilote désactivé ou retiré entraîne ses agents ; jamais l'inverse |
 | `workspace_members` | `workspace_members_agent_stop` (0023) | un agent désactivé ou retiré : son entrée en cours s'arrête à sa dernière activité (`agent_entries.last_activity_at`), avec `bypass_guard` |
 | `activity_rules` | `activity_rules_guard` | avec un JWT, seul `deleted_at` change |
-| `tasks` | `tasks_guard` (0022) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) |
+| `tasks` | `tasks_guard` (0033) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) ; sur une tâche dont on n'est pas l'auteur, la description et l'étape seulement (politique `tasks_update_members`) |
+| `tasks` | `tasks_number` (0032) | numéro de la clé `<task_key_prefix>-<n>`, continu par workspace (`clockifai_private.task_counters`) ; une valeur envoyée par un client est ignorée, un upsert rejoué garde son numéro, et le numéro ne change plus ensuite, pour personne |
 | `tasks` | `tasks_parent_guard` (0022), `tasks_cascade_children` (0021) | sous-tâche : parent du même projet, sans parent lui-même, et une tâche qui a des sous-tâches n'en devient pas une ; créée sous une tâche déjà supprimée (hors ligne), elle est supprimée avec elle ; supprimer ou restaurer une tâche emporte ses sous-tâches, la déplacer d'un projet aussi |
 | `timesheet_submissions` | `timesheet_submissions_guard` | une feuille commence `submitted` ; période et propriétaire immuables ; sans `manages()`, seulement `submitted` / `withdrawn` et pas de retour sur une feuille approuvée ; `decided_by` / `decided_at` posés |
 | `reminders` | `reminders_guard` (0022) | auteur posé depuis le JWT ; personne, semaine et auteur immuables ; la personne relancée ne change que `seen_at`. RLS : relancer ceux qu'on encadre (`manages()`), jamais soi ; lire les siennes et celles de son équipe ; marquer vue la sienne |

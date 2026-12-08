@@ -2,6 +2,7 @@
 // L'app est celle d'une vraie instance (https://clockifai.example.fr, lib/public-instance.mjs) ; l'historique de
 // Claude vient de demo/claude-history.mjs, et la session en direct est envoyée pendant le tournage avec le jeton
 // que la scène « installation » retire de son lien, comme le ferait le plugin.
+import { execSync } from 'node:child_process';
 import { helpers, record } from '../lib/helpers.mjs';
 import { claudeSession, fetchToken, postEvents, requestLink, usagePayload } from '../lib/claude.mjs';
 import { PUBLIC_APP, PUBLIC_URL, routePublic, startPublicApp } from '../lib/public-instance.mjs';
@@ -14,6 +15,20 @@ const frDate = (d) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 
 const today = frDate(new Date());
 // L'historique de Claude couvre les 6 derniers jours (demo/claude-history.mjs), à cheval sur deux semaines selon le jour.
 const weekAgo = frDate(new Date(Date.now() - 6 * 86400000));
+const psql = (sql) => execSync('docker exec -i supabase-db psql -U postgres -v ON_ERROR_STOP=1 -qAt', { input: sql }).toString().trim();
+
+/** Clé (« CLK-9 ») d'une tâche d'Alex : posée par le serveur quand l'app lui a envoyé la tâche. */
+async function taskKey(name) {
+  for (let i = 0; i < 60; i++) {
+    const key = psql(`select w.task_key_prefix || '-' || t.number from public.tasks t
+      join public.workspaces w on w.id = t.workspace_id
+      join public.profiles p on p.default_workspace_id = w.id join auth.users u on u.id = p.id
+      where u.email = 'alex@demo.clockifai.fr' and t.name = '${name}' and t.deleted_at is null and t.number is not null`);
+    if (key) return key;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`pas de clé pour « ${name} »`);
+}
 
 export async function run(browser, failures) {
   const srv = await startPublicApp();
@@ -28,6 +43,7 @@ export async function run(browser, failures) {
         'Connecter son ordinateur, une fois par poste',
         'Chaque session de Claude Code devient du temps, tout seul',
         'Claude nomme la tâche de son travail',
+        'Suivre ses tâches : fiche, commits et plans de Claude',
         'Contrôler et corriger le temps de son agent, et ce qu’il coûte',
         'Facturer ses heures et celles de Claude',
       ], 7000);
@@ -112,6 +128,66 @@ export async function run(browser, failures) {
           'L’agent a sa fiche : ses sessions en cours, son total de la semaine et son coût IA estimé. Un administrateur peut le désactiver ou le retirer.', ROLE, 7000);
       });
 
+      await h.scene('fiche de tâche', async () => {
+        await h.nav('Tâches');
+        await h.reveal(/Rappels par SMS/, 420);
+        await h.caption(C('Tâches'), 'Suivre ses tâches, sans Jira ni Linear',
+          'Les tâches ouvertes de tous les projets, celles d’Alex comme celles de Claude : leur clé, leur étape et le dernier temps passé. Filtres par projet et par étape, recherche par clé ou par nom.', ROLE, 8000);
+        await h.click(/Rappels par SMS/, 2500);
+        await h.caption(C('Tâche'), 'La fiche d’une tâche',
+          'Sa clé, à citer dans un commit ou à donner à Claude, son étape (À faire, En cours, Terminée) et le nom de branche à copier.', ROLE, 6500);
+        await h.click(/^Ajouter$/, 1200);
+        // Le champ du dialogue a déjà le focus ; Entrée y passe à la ligne.
+        await h.page.keyboard.type('Moins de rendez-vous oubliés au cabinet Dupuis.\n- SMS la veille, à 18 h\n- seulement aux patients qui l’ont accepté', { delay: 35 });
+        await h.wait(600);
+        await h.clickLast(/^Enregistrer$/, 1500);
+        await h.caption(C('Tâche'), 'Une description en Markdown',
+          'Le besoin, les critères d’acceptation, des liens : tout membre de l’équipe la complète, et change l’étape, même sur la tâche d’un autre.', ROLE, 6500);
+        // En-tête du plan (le titre de la carte, juste au-dessus, reste visible), pas la carte entière : dépliée, elle
+        // est plus haute que l'écran.
+        await h.reveal(/^Rappels par SMS la veille/, 330);
+        await h.caption(C('Tâche'), 'Le plan validé dans Claude Code',
+          'Joint à la tâche si l’entreprise l’accepte (réglage « Plans de Claude », désactivé par défaut) : sinon, il ne quitte pas l’ordinateur. Lu par Alex, ses chefs d’équipe et les managers.', ROLE, 8000);
+        await h.reveal(/^Commits/, 300);
+        await h.caption(C('Tâche'), 'Temps, sous-tâches et commits',
+          'Le temps d’Alex et celui de Claude, ses sous-tâches, et les commits des sessions de Claude sur cette tâche, avec leur lien vers GitHub.', ROLE, 7500);
+      });
+
+      await h.scene('reprendre par la clé', async () => {
+        await h.nav('Tâches');
+        await h.click(/^Nouvelle tâche$/, 1200);
+        await h.click(/^Projet$/, 900);
+        await h.pick(/^Appli de rendez-vous$/, 900);
+        await h.typeInto('Nom', 'Export des rendez-vous en PDF');
+        await h.clickLast(/^Enregistrer$/, 2500);
+        const key = await taskKey('Export des rendez-vous en PDF');
+        await h.find(new RegExp(`(^|\\s)${key}(\\s|$)`), { timeout: 30000 });
+        await h.caption(C('Tâche'), 'Une nouvelle tâche, et sa clé',
+          `Créée dans Clockifai, elle reçoit sa clé, ${key}, à la synchronisation : le ticket d’un client qui n’a ni Jira ni Linear.`, ROLE, 6000);
+        await h.code('Terminal', 'une nouvelle conversation, dans le dépôt de l’appli de rendez-vous', [
+          'cd ~/code/appli-rdv',
+          'claude',
+          `> Reprends ${key} : génère le PDF des rendez-vous de la semaine`,
+          '',
+          `# Claude range sa session dans ${key} ; « Génération du PDF » en devient une sous-tâche`,
+        ], 7500);
+        // Session commencée pendant que le terminal était à l'écran : quelques minutes déjà au compteur de Claude.
+        const live = claudeSession('appli-rdv');
+        const t0 = new Date(Date.now() - 240000);
+        const at = (s) => new Date(t0.getTime() + s * 1000);
+        await postEvents(token, [
+          live.ev('session_start', at(0), { payload: { source: 'startup' } }), live.ev('prompt', at(5)),
+          live.ev('session_task', at(30), { payload: { task_name: 'Génération du PDF', ticket: key } }),
+          live.ev('agent_tool', at(120), { duration_ms: 20000 }),
+          live.ev('agent_tool', at(215), { duration_ms: 15000 }),
+          live.ev('agent_usage', at(230), { payload: usagePayload(0.6) }),
+        ]);
+        await h.hideCode();
+        await h.find(/Génération du PDF/, { timeout: 30000 });
+        await h.caption(C('Tâche'), 'Claude reprend la tâche par sa clé',
+          `Citer ${key} suffit, ou une branche ${key.toLowerCase()}-… : la session y est rangée, son étape en sous-tâche, et la tâche passe « En cours ».`, ROLE, 8000);
+      });
+
       await h.scene('contrôle', async () => {
         await h.nav('Rapports');
         await h.click(/^Cette semaine$/, 900);
@@ -169,6 +245,7 @@ export async function run(browser, failures) {
         'Un jeton par ordinateur : Paramètres › Intégrations › Claude Code',
         'Chaque session de Claude Code devient du temps de son agent',
         'Claude nomme ses tâches ; le dépôt donne le projet',
+        'Chaque tâche a sa clé et sa fiche : Claude la reprend par sa clé',
         'Rien de vos messages ni de votre code ne part vers Clockifai',
         'Le temps de l’agent se contrôle, se corrige et se facture',
         'Son usage de l’IA : tokens et coût estimé de chaque entrée',

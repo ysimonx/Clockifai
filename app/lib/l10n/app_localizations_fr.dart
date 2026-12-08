@@ -2277,7 +2277,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noDataForPeriod => 'Aucune donnée sur cette période';
 
   @override
-  String get noDescription => '(sans description)';
+  String get noDescription =>
+      'Pas encore de description : le besoin, les critères d\'acceptation, des liens.';
 
   @override
   String get noEntriesInPeriod => 'Aucune entrée sur la période';
@@ -2826,6 +2827,149 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get taskCreationHelp =>
       'Qui peut créer une tâche depuis le sélecteur de projet (chronomètre, saisie).';
+
+  @override
+  String get taskKeyPrefix => 'Préfixe des tâches';
+
+  @override
+  String taskKeyPrefixHelp(String example) {
+    return 'Chaque tâche reçoit une clé, comme $example, à citer dans un message de commit ou à donner à Claude pour reprendre la tâche.';
+  }
+
+  @override
+  String get taskKeyPrefixInvalid =>
+      'De 2 à 10 lettres ou chiffres, en commençant par une lettre.';
+
+  @override
+  String get tasks => 'Tâches';
+
+  @override
+  String get searchTasks => 'Clé ou nom';
+
+  @override
+  String get showDoneTasks => 'Terminées';
+
+  @override
+  String get noTasksMessage =>
+      'Créez une tâche ici, ou laissez Claude Code les créer : il range chaque session dans une tâche.';
+
+  @override
+  String lastActivityOn(String date) {
+    return 'Dernière activité le $date';
+  }
+
+  @override
+  String get taskNotFound => 'Tâche introuvable';
+
+  @override
+  String get taskNotFoundMessage =>
+      'Elle a été supprimée, ou n\'est pas encore arrivée sur cet appareil.';
+
+  @override
+  String get copyTaskKey => 'Copier la clé';
+
+  @override
+  String get taskKeyPending => 'Clé attribuée à la prochaine synchronisation';
+
+  @override
+  String get taskDone => 'Terminée';
+
+  @override
+  String get stageTodo => 'À faire';
+
+  @override
+  String get stageInProgress => 'En cours';
+
+  @override
+  String get allStages => 'Toutes les étapes';
+
+  @override
+  String get taskDescription => 'Description';
+
+  @override
+  String get addDescription => 'Ajouter';
+
+  @override
+  String get descriptionHint =>
+      'Markdown : # titres, - listes, [liens](https://…), `code`';
+
+  @override
+  String get timeSpent => 'Temps passé';
+
+  @override
+  String get timeSpentHelp =>
+      'Sous-tâches comprises, d\'après les entrées que vous voyez.';
+
+  @override
+  String get noTimeOnTask => 'Aucun temps sur cette tâche pour l\'instant.';
+
+  @override
+  String get noSubtasks => 'Aucune sous-tâche.';
+
+  @override
+  String get branch => 'Branche';
+
+  @override
+  String get branchHelp =>
+      'Nom proposé pour une branche Git, avec la clé de la tâche.';
+
+  @override
+  String get copyBranchName => 'Copier le nom de branche';
+
+  @override
+  String get commits => 'Commits';
+
+  @override
+  String get commitsHelp =>
+      'Commits faits pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches.';
+
+  @override
+  String get noCommits => 'Aucun commit pour l\'instant.';
+
+  @override
+  String get commitsUnavailable =>
+      'Commits indisponibles : le serveur ne répond pas.';
+
+  @override
+  String get claudePlans => 'Plans de Claude';
+
+  @override
+  String get claudePlansHelp =>
+      'Plans validés pendant les sessions de Claude Code rangées dans cette tâche ou ses sous-tâches. Visibles par la personne qui pilotait Claude, ses chefs d\'équipe et les managers.';
+
+  @override
+  String get noPlans =>
+      'Aucun plan pour l\'instant : Claude joint le sien quand vous le validez.';
+
+  @override
+  String get plansUnavailable =>
+      'Plans indisponibles : le serveur ne répond pas.';
+
+  @override
+  String get deletePlanTitle => 'Supprimer ce plan ?';
+
+  @override
+  String get deletePlanMessage =>
+      'Il sera effacé du serveur, sans retour possible. Le fichier reste sur l\'ordinateur où Claude l\'a écrit.';
+
+  @override
+  String get planDeleteFailed =>
+      'Le plan n\'a pas pu être supprimé : le serveur ne répond pas.';
+
+  @override
+  String get agentPlans => 'Plans de Claude';
+
+  @override
+  String get agentPlansHelp =>
+      'Claude Code joint à la tâche le plan que vous validez (fichier Markdown). Visible sur la fiche de la tâche par la personne qui pilotait Claude, ses chefs d\'équipe et les managers ; jamais dans les rapports, factures ni exports. Désactivé, aucun plan ne quitte les ordinateurs.';
+
+  @override
+  String get recentEntries => 'Entrées';
+
+  @override
+  String recentEntriesHelp(int count) {
+    return 'Les $count plus récentes.';
+  }
 
   @override
   String get taskCreationManagers => 'Managers et administrateurs';

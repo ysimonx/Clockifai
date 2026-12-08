@@ -382,9 +382,13 @@ def test_mcp_server_names_the_task_without_any_network():
     assert "set_current_task" in init["instructions"] and "simple salutation" in init["instructions"]
     assert "`step`" in init["instructions"] and "plan numéroté" in init["instructions"], "l'objectif, puis l'étape"
     assert "`ticket`" in init["instructions"] and "Linear" in init["instructions"], "le ticket du client (plan 19)"
-    [tool] = replies[2]["result"]["tools"]
+    assert "CLK-42" in init["instructions"], "la clé d'une tâche Clockifai (plan 23)"
+    assert "save_plan" in init["instructions"] and "mode plan" in init["instructions"], "le plan validé (plan 23)"
+    tool, plan_tool = replies[2]["result"]["tools"]
     assert tool["name"] == "set_current_task" and tool["inputSchema"]["required"] == ["name"]
     assert set(tool["inputSchema"]["properties"]) == {"name", "step", "ticket", "ticket_title"}
+    assert plan_tool["name"] == "save_plan" and plan_tool["inputSchema"]["required"] == ["path"]
+    assert set(plan_tool["inputSchema"]["properties"]) == {"path", "title"}
     assert replies[3]["result"]["content"][0]["text"].startswith("Tâche « Export PDF »")
     assert replies[3]["result"]["isError"] is False and replies[4]["result"]["isError"] is True
     assert replies[5]["error"]["code"] == -32601
@@ -435,6 +439,117 @@ def test_hook_relays_the_task_name_and_nothing_else(tmp_path):
         assert kinds.count("session_task") == 4, "seul l'outil du plugin Clockifai nomme la tâche"
     finally:
         server.close()
+
+
+# ---------------------------------------------------------------- plans de Claude (plans/23-fiche-de-tache.md, lot 3)
+PLAN_TOOL = "mcp__plugin_clockifai_clockifai__save_plan"
+
+
+def test_mcp_server_takes_only_the_path_of_a_plan():
+    lines = [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+         "params": {"name": "save_plan", "arguments": {"path": "/Users/a/.claude/plans/plan.md", "title": "Fiche"}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "save_plan", "arguments": {"path": " "}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "save_plan",
+                                                                       "arguments": {"path": "~/.ssh/id_rsa"}}},
+    ]
+    stdin = "\n".join(json.dumps(x) for x in lines) + "\n"
+    out = subprocess.run([PYTHON, str(PLUGIN / "scripts" / "clockifai_mcp.py")], input=stdin, capture_output=True,
+                         text=True, check=True, timeout=20, env={"PATH": os.environ.get("PATH", "")})
+    replies = {r["id"]: r["result"] for r in map(json.loads, out.stdout.splitlines())}
+    assert replies[1]["isError"] is False and "/Users/a/.claude/plans/plan.md" in replies[1]["content"][0]["text"]
+    assert replies[2]["isError"] is True and replies[3]["isError"] is True, "un chemin vide, un fichier non Markdown"
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """Dossier personnel du test : ~/.claude/plans y est créé ; CLAUDE_CONFIG_DIR absent."""
+    path = tmp_path / "maison"
+    (path / ".claude" / "plans").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(path))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    return path
+
+
+def test_plan_file_is_read_only_within_the_session_or_plans_folders(tmp_path, home):
+    session = tmp_path / "depot"
+    (session / "plans").mkdir(parents=True)
+    (session / "plans" / "23-fiche.md").write_text("# Plan 23\n\nÉtapes", encoding="utf-8")
+    (home / ".claude" / "plans" / "twinkly.md").write_text("# Mode plan", encoding="utf-8")
+    outside = tmp_path / "ailleurs"
+    outside.mkdir()
+    (outside / "secret.md").write_text("secret", encoding="utf-8")
+    (session / "notes.txt").write_text("texte", encoding="utf-8")
+    (session / "fuite.md").symlink_to(outside / "secret.md")
+    (session / "faux.md").symlink_to(session / "notes.txt")
+    (session / "lien").symlink_to(outside, target_is_directory=True)
+    (session / "gros.md").write_bytes(b"a" * (hook.PLAN_MAX + 1))
+    (session / "limite.md").write_bytes(b"a" * hook.PLAN_MAX)
+    (session / "latin1.md").write_bytes("café".encode("latin-1"))
+    (session / "vide.md").write_text("  \n", encoding="utf-8")
+    (session / "dossier.md").mkdir()
+
+    read = hook.read_plan
+    assert read("plans/23-fiche.md", str(session)) == ("23-fiche.md", "# Plan 23\n\nÉtapes"), "relatif à la session"
+    assert read(str(session / "plans" / "23-fiche.md"), str(session / "plans"))[0] == "23-fiche.md"
+    assert read("~/.claude/plans/twinkly.md", str(session)) == ("twinkly.md", "# Mode plan"), "plans du mode plan"
+    assert read("limite.md", str(session))[0] == "limite.md"
+    for refused in (str(outside / "secret.md"), "../ailleurs/secret.md", "fuite.md", "faux.md", "lien/secret.md",
+                    "notes.txt", "gros.md", "latin1.md", "vide.md", "dossier.md", "absent.md", "plans"):
+        assert read(refused, str(session)) is None, refused
+
+
+def test_plan_follows_claude_config_dir(tmp_path, home, monkeypatch):
+    config = tmp_path / "config"
+    (config / "plans").mkdir(parents=True)
+    (config / "plans" / "p.md").write_text("# P", encoding="utf-8")
+    assert hook.read_plan(str(config / "plans" / "p.md"), str(tmp_path / "depot")) is None
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    assert hook.read_plan(str(config / "plans" / "p.md"), str(tmp_path / "depot")) == ("p.md", "# P")
+
+
+def test_hook_sends_the_plan_only_when_the_workspace_accepts_plans(tmp_path, home):
+    session = tmp_path / "depot"
+    (session / "plans").mkdir(parents=True)
+    (session / "plans" / "fiche.md").write_text("# Plan 23\n\nLe contenu du plan", encoding="utf-8")
+    call = ev("PostToolUse", session, tool_name=PLAN_TOOL,
+              tool_input={"path": "plans/fiche.md", "title": "  Fiche   de tâche ", "autre": "secret"},
+              tool_response={"content": [{"type": "text", "text": "secret"}]}, duration_ms=5)
+    server = _Server()
+    try:
+        server.answer = {"accepted": 0, "agent_plans": False}
+        assert run_hook(call, server.url, tmp_path / "cache", HOME=str(home)).returncode == 0
+        sent = json.dumps([body for _, _, body in server.received])
+        assert server.received and "Le contenu du plan" not in sent and "fiche.md" not in sent, "réglage désactivé"
+
+        server.received.clear()
+        server.answer = {"accepted": 1, "agent_plans": True}
+        out = run_hook(call, server.url, tmp_path / "cache", HOME=str(home))
+        assert out.returncode == 0 and out.stdout == ""
+        plans = [e for _, _, body in server.received for e in body["events"] if e["kind"] == "session_plan"]
+        [plan] = plans
+        assert set(plan) <= WHITELIST and plan["session_id"] == "s-a"
+        assert plan["payload"] == {"file_name": "fiche.md", "content": "# Plan 23\n\nLe contenu du plan",
+                                   "title": "Fiche de tâche"}
+        sent = json.dumps([body for _, _, body in server.received])
+        assert "secret" not in sent and str(session) not in json.dumps(plan), "ni le reste, ni le chemin du fichier"
+
+        server.received.clear()
+        server.answer = {"accepted": 1, "agent_plans": True}
+        refused = ev("PostToolUse", session, tool_name=PLAN_TOOL, tool_input={"path": "/etc/hosts"})
+        run_hook(refused, server.url, tmp_path / "cache", HOME=str(home))
+        assert not [e for _, _, b in server.received for e in b["events"] if e["kind"] == "session_plan"]
+        assert "plan non joint" in (tmp_path / "cache" / "hook.log").read_text()
+        other = ev("PostToolUse", session, tool_name="mcp__autre__save_plan", tool_input={"path": "plans/fiche.md"})
+        run_hook(other, server.url, tmp_path / "cache", HOME=str(home))
+        assert "Le contenu du plan" not in json.dumps([b for _, _, b in server.received]), "seul l'outil du plugin"
+    finally:
+        server.close()
+
+    down = ev("PostToolUse", session, session="s-b", tool_name=PLAN_TOOL, tool_input={"path": "plans/fiche.md"})
+    assert run_hook(down, "http://127.0.0.1:9", tmp_path / "cache", HOME=str(home)).returncode == 0
+    spooled = (tmp_path / "cache" / "spool.jsonl")
+    assert not spooled.exists() or "Le contenu du plan" not in spooled.read_text(), "serveur muet : rien n'est lu"
 
 
 # ---------------------------------------------------------------- usage IA lu dans la transcription (D17)

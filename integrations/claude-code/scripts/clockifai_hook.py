@@ -3,9 +3,12 @@
 
 Lit l'événement du hook sur stdin et n'en garde que la liste blanche (D6) : session, dépôt, branche, dossier,
 durée de l'outil. Jamais le prompt, les entrées ou sorties des outils, ni la transcription, sauf l'objectif, l'étape
-et le ticket du client que Claude passe à l'outil `set_current_task` du plugin (D18, plans 16 et 19). La commande d'un outil Bash est lue
-sur le poste pour y repérer un `git commit` (D13), jamais envoyée. La transcription est lue sur le poste pour en tirer l'usage de
-l'API (D17) : seuls partent des totaux par modèle, effort et vitesse, jamais le texte des messages.
+et le ticket du client que Claude passe à l'outil `set_current_task` du plugin (D18, plans 16 et 19), et le fichier du
+plan qu'il désigne par l'outil `save_plan` (plans/23-fiche-de-tache.md, lot 3) : ce fichier seulement, lu sur le poste
+et envoyé si le workspace accepte les plans de Claude (le hook le demande au serveur juste avant). La commande d'un
+outil Bash est lue sur le poste pour y repérer un `git commit` (D13), jamais envoyée. La transcription est lue sur le
+poste pour en tirer l'usage de l'API (D17) : seuls partent des totaux par modèle, effort et vitesse, jamais le texte
+des messages.
 
 N'écrit sur stdout (que Claude Code ajoute au contexte) qu'au démarrage d'une session : sur un projet facturé par
 ticket, quand le serveur le demande, la consigne de demander le ticket (plans/19-tickets-clients.md), un texte fixe du
@@ -60,6 +63,11 @@ USAGE_HOOKS = ("Stop", "SubagentStop", "SessionEnd")
 # Outil du serveur MCP du plugin (clockifai_mcp.py) : Claude y nomme la tâche du sujet en cours (D18).
 # Claude Code le nomme mcp__plugin_<plugin>_<serveur>__set_current_task.
 TASK_TOOL = re.compile(r"^mcp__plugin_clockifai_[\w-]+__set_current_task$")
+# Plan validé (plans/23-fiche-de-tache.md, lot 3) : Claude ne passe que le chemin, le hook lit le fichier.
+PLAN_TOOL = re.compile(r"^mcp__plugin_clockifai_[\w-]+__save_plan$")
+PLAN_MAX = 200_000               # octets, comme le serveur
+PLAN_TITLE_MAX = 120
+PLAN_PATH_MAX = 1000
 TASK_NAME_MAX = 80
 TICKET_MAX = 500                 # URL d'un ticket client (plans/19-tickets-clients.md)
 PROJECT_NAME_MAX = 80
@@ -493,6 +501,64 @@ def collect(data: dict, now: float) -> list[dict]:
     return events
 
 
+# ---------------------------------------------------------------- plans de Claude (plan 23, lot 3)
+def plan_dirs() -> list[Path]:
+    """Dossiers des plans de Claude Code (mode plan) : ~/.claude/plans, et celui de CLAUDE_CONFIG_DIR."""
+    dirs = [Path.home() / ".claude" / "plans"]
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        dirs.append(Path(os.environ["CLAUDE_CONFIG_DIR"]).expanduser() / "plans")
+    return dirs
+
+
+def plan_request(data: dict) -> dict | None:
+    """Appel de l'outil `save_plan` : {path, title, cwd} ; None pour tout autre événement."""
+    name = data.get("tool_name")
+    if data.get("hook_event_name") != "PostToolUse" or not data.get("session_id") or not isinstance(name, str) \
+            or not PLAN_TOOL.match(name):
+        return None
+    tool_input = data.get("tool_input")
+    tool_input = tool_input if isinstance(tool_input, dict) else {}
+    path = str(tool_input.get("path") or "").strip()
+    if not path or len(path) > PLAN_PATH_MAX:
+        return None
+    title = " ".join(str(tool_input.get("title") or "").split())[:PLAN_TITLE_MAX]
+    return {"path": path, "title": title, "cwd": data.get("cwd") or os.getcwd()}
+
+
+def read_plan(path: str, cwd: str) -> tuple[str, str] | None:
+    """(nom, texte) du fichier d'un plan : un vrai fichier .md, de 200 Ko au plus, en UTF-8, sous le dossier de la
+    session ou un dossier de plans de Claude Code, liens symboliques résolus. None sinon : rien ne part."""
+    try:
+        target = Path(path).expanduser()
+        if not target.is_absolute():
+            target = Path(cwd) / target
+        real = target.resolve(strict=True)
+        roots = [Path(cwd).resolve()] + [d.resolve() for d in plan_dirs()]
+        if real.suffix.lower() != ".md" or not real.is_file() or not any(real.is_relative_to(r) for r in roots):
+            return None
+        with real.open("rb") as f:
+            raw = f.read(PLAN_MAX + 1)
+        if len(raw) > PLAN_MAX:
+            return None
+        content = raw.decode("utf-8")
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return (real.name, content) if content.strip() and "\x00" not in content else None
+
+
+def plan_event(data: dict, request: dict, now: float) -> dict | None:
+    """Événement `session_plan` : le nom du fichier (sans son dossier), son texte et le titre donné par Claude."""
+    found = read_plan(request["path"], request["cwd"])
+    if found is None:
+        log_error("plan non joint : fichier refusé (.md de 200 Ko au plus, dans le dossier de la session ou des plans)")
+        return None
+    payload = {"file_name": found[0], "content": found[1]}
+    if request["title"]:
+        payload["title"] = request["title"]
+    return {"id": str(uuid.uuid4()), "kind": "session_plan", "occurred_at": iso(now),
+            "session_id": data["session_id"], "payload": payload}
+
+
 # ---------------------------------------------------------------- envoi
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Une redirection ne doit pas emporter le jeton ailleurs : elle est traitée comme une erreur."""
@@ -578,8 +644,12 @@ def take_spool(now: float) -> list[dict]:
 
 
 def deliver(url: str, token: str, events: list[dict], now: float, answer: dict | None = None) -> None:
-    """Envoie les événements, puis la file locale ; [answer] : la réponse du serveur au premier lot. Au démarrage
-    d'une session ([answer] demandé), la file attend le hook suivant : Claude attend ce hook-ci."""
+    """Envoie les événements, puis la file locale ; [answer] : la réponse du serveur au premier lot (demandée même sans
+    événement). Au démarrage d'une session ([answer] demandé), la file attend le hook suivant : Claude attend ce
+    hook-ci."""
+    if answer is not None and not events:
+        post(url, token, [], answer)
+        return
     for i in range(0, len(events), BATCH):  # la première lecture d'une longue transcription peut dépasser un lot
         if post(url, token, events[i:i + BATCH], answer if i == 0 else None) is False:
             spool(events[i:])
@@ -755,8 +825,14 @@ def main() -> None:
     if not token:
         wait_for_connection(url, data, now, starting)
         return
-    answer: dict | None = {} if starting else None
+    plan = plan_request(data)
+    answer: dict | None = {} if starting or plan else None
     deliver(url, token, collect(data, now), now, answer)
+    if plan and answer.get("agent_plans") is True:
+        # Le workspace accepte les plans de Claude : alors seulement, le fichier est lu et part.
+        event = plan_event(data, plan, now)
+        if event:
+            deliver(url, token, [event], now)
     asked = answer.get("ask_ticket") if answer else None
     project = asked.get(data.get("session_id")) if isinstance(asked, dict) else None
     if isinstance(project, str) and project.strip():

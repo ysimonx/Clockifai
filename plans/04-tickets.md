@@ -1,7 +1,7 @@
 # Tickets à la Jira — plan
 
-> Statut : **validé** pour le lot 0, numéro de tâche (23 octobre 2026) ; **envisagé** pour le reste
-> (11 octobre 2026).
+> Statut : **en cours** (7 décembre 2026) : lot 0, numéro de tâche, fait par le plan 23 (`23-fiche-de-tache.md`),
+> qui reprend aussi une partie du lot S (description, étape) ; **envisagé** pour le reste (11 octobre 2026).
 >
 > Objectif : savoir si les **tâches** de Clockifai peuvent servir de tickets à la Jira,
 > et jusqu'où aller.
@@ -26,9 +26,9 @@
 
 | Coût | Ajout | Mise en œuvre | État |
 |---|---|---|---|
-| **XS — lot 0** | Numéro lisible `CLK-42` | §3 | validé |
-| **S** | Description, personne assignée, priorité, échéance, étape `todo` / `in_progress` / `done` | Colonnes sur `tasks` ; l'étape est une colonne **à part** (`stage`), le statut `active` / `done` reste tel quel (§4) | envisagé |
-| **M** | Tableau kanban, liste « mes tickets », commentaires, historique d'activité | Table `task_comments` synchronisée, trigger d'historique, deux écrans Flutter. La fiche de tâche elle-même est créée par le plan 09 (lot 1) ; ce lot y ajoute commentaires et historique | envisagé |
+| **XS — lot 0** | Numéro lisible `CLK-42` | §3 | fait (plan 23, 7 décembre 2026) |
+| **S** | Description, personne assignée, priorité, échéance, étape `todo` / `in_progress` / `done` | Colonnes sur `tasks` ; l'étape est une colonne **à part** (`stage`), le statut `active` / `done` reste tel quel (§4). Description et étape : faites par le plan 23 (lot 2, 8 décembre 2026) ; restent personne assignée, priorité, échéance | envisagé (reste) |
+| **M** | Tableau kanban, liste « mes tickets », commentaires, historique d'activité | Table `task_comments` synchronisée, trigger d'historique, deux écrans Flutter. La fiche de tâche et la liste des tâches sont faites par le plan 23 (lot 1) ; ce lot y ajoute commentaires et historique | envisagé |
 | **L+ (à éviter)** | Pièces jointes hors connexion, notifications, sprints / backlog, workflows personnalisables, épopées et liens entre tickets, recherche avancée façon JQL | Ce qui fait la taille de Jira ; hors du métier d'un outil de temps | — |
 
 ## 3. Lot 0 — numéro de tâche
@@ -45,13 +45,13 @@
   ignorée ;
 - un upsert rejoué par PowerSync déclenche aussi le `before insert` : si une tâche de même `id` existe déjà,
   le trigger reprend son numéro au lieu d'en consommer un nouveau. Pas de trou dans la suite ;
-- le numéro ne change jamais ensuite, pour personne : contrôle ajouté à `tasks_guard`, avant la sortie
-  anticipée des managers ;
+- le numéro ne change jamais ensuite, pour personne, managers compris : le même trigger (`tasks_number`) remet
+  l'ancienne valeur ;
 - une tâche créée hors ligne n'a pas de numéro avant son envoi. L'app affiche la clé dès qu'elle revient, et
   désactive d'ici là le bouton « créer une branche » (plan 09).
 
 **Reconnaissance** : un seul analyseur, partagé par les plans 09 et 10.
-- Côté serveur : `services/app/task_keys.py` ; côté app : son équivalent Dart, pour proposer le nom de branche.
+- Côté serveur : `services/app/services/task_keys.py` ; côté app : son équivalent Dart, pour proposer le nom de branche.
 - Insensible à la casse, borné : `(?<![A-Za-z0-9])<préfixe>-(\d+)(?!\d)`. Il reconnaît `CLK-42` dans un message
   de commit ou un titre de demande de fusion, et `clk-42-ajout-export` dans un nom de branche.
 - Nom de branche proposé : `clk-42-<titre en minuscules, sans accents, mots séparés par des tirets>`, calculé
@@ -106,3 +106,8 @@ dans Clockifai.
   (« tickets légers ») ; L+ exclu.
 - 23 octobre 2026 : le **lot 0** (numéro de tâche) est engagé, parce que les plans 09 et 10 s'en servent pour
   relier branches, commits et sessions de Claude à une tâche. Les lots S et M restent en réflexion.
+- 7 décembre 2026 : le **lot 0** est livré par le plan 23 (fiche de tâche), avec une précision : le numéro envoyé par
+  un client est ignoré en silence, y compris ensuite (trigger `tasks_number`), plutôt que refusé, pour qu'une ligne
+  locale rejouée ne bloque jamais la file d'envoi. Description et étape (lot S) passent au plan 23, lot 2.
+- 8 décembre 2026 : description et étape faites (plan 23, lot 2) ; Claude reprend une tâche par sa clé, donnée à
+  `set_current_task` ou dans le nom de la branche (plan 23, lot 3).

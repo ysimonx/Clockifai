@@ -133,7 +133,7 @@ def test_events_are_validated_and_idempotent(team):
     status, res = api("POST", "/api/activity/events", team["token"], {"events": [ok, bad]})
     assert status == 202 and res["accepted"] == 1 and res["rejected"][0]["index"] == 1
     status, res = api("POST", "/api/activity/events", team["token"], {"events": [ok]})
-    assert res == {"accepted": 0, "duplicates": 1, "rejected": [], "ask_ticket": {}}
+    assert res == {"accepted": 0, "duplicates": 1, "rejected": [], "ask_ticket": {}, "agent_plans": False}
 
 
 def test_a_session_becomes_an_entry_closed_at_its_last_activity(team):

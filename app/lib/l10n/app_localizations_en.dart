@@ -2259,7 +2259,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noDataForPeriod => 'No data for this period';
 
   @override
-  String get noDescription => '(no description)';
+  String get noDescription =>
+      'No description yet: the need, acceptance criteria, links.';
 
   @override
   String get noEntriesInPeriod => 'No entries in this period';
@@ -2802,6 +2803,148 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get taskCreationHelp =>
       'Who can create a task from the project picker (timer, entries).';
+
+  @override
+  String get taskKeyPrefix => 'Task prefix';
+
+  @override
+  String taskKeyPrefixHelp(String example) {
+    return 'Each task gets a key, such as $example, to quote in a commit message or to give Claude to pick the task up again.';
+  }
+
+  @override
+  String get taskKeyPrefixInvalid =>
+      '2 to 10 letters or digits, starting with a letter.';
+
+  @override
+  String get tasks => 'Tasks';
+
+  @override
+  String get searchTasks => 'Key or name';
+
+  @override
+  String get showDoneTasks => 'Done';
+
+  @override
+  String get noTasksMessage =>
+      'Create a task here, or let Claude Code create them: it files each session under a task.';
+
+  @override
+  String lastActivityOn(String date) {
+    return 'Last activity on $date';
+  }
+
+  @override
+  String get taskNotFound => 'Task not found';
+
+  @override
+  String get taskNotFoundMessage =>
+      'It was deleted, or hasn\'t reached this device yet.';
+
+  @override
+  String get copyTaskKey => 'Copy key';
+
+  @override
+  String get taskKeyPending => 'Key assigned at the next sync';
+
+  @override
+  String get taskDone => 'Done';
+
+  @override
+  String get stageTodo => 'To do';
+
+  @override
+  String get stageInProgress => 'In progress';
+
+  @override
+  String get allStages => 'All stages';
+
+  @override
+  String get taskDescription => 'Description';
+
+  @override
+  String get addDescription => 'Add';
+
+  @override
+  String get descriptionHint =>
+      'Markdown: # headings, - lists, [links](https://…), `code`';
+
+  @override
+  String get timeSpent => 'Time spent';
+
+  @override
+  String get timeSpentHelp =>
+      'Including subtasks, from the entries you can see.';
+
+  @override
+  String get noTimeOnTask => 'No time on this task yet.';
+
+  @override
+  String get noSubtasks => 'No subtasks.';
+
+  @override
+  String get branch => 'Branch';
+
+  @override
+  String get branchHelp => 'Suggested Git branch name, with the task key.';
+
+  @override
+  String get copyBranchName => 'Copy branch name';
+
+  @override
+  String get commits => 'Commits';
+
+  @override
+  String get commitsHelp =>
+      'Commits made during Claude Code sessions filed under this task or its subtasks.';
+
+  @override
+  String get noCommits => 'No commits yet.';
+
+  @override
+  String get commitsUnavailable =>
+      'Commits unavailable: the server isn\'t responding.';
+
+  @override
+  String get claudePlans => 'Claude\'s plans';
+
+  @override
+  String get claudePlansHelp =>
+      'Plans approved during Claude Code sessions filed under this task or its subtasks. Visible to the person driving Claude, their team leads and managers.';
+
+  @override
+  String get noPlans =>
+      'No plans yet: Claude attaches its plan when you approve it.';
+
+  @override
+  String get plansUnavailable =>
+      'Plans unavailable: the server isn\'t responding.';
+
+  @override
+  String get deletePlanTitle => 'Delete this plan?';
+
+  @override
+  String get deletePlanMessage =>
+      'It will be erased from the server for good. The file stays on the computer where Claude wrote it.';
+
+  @override
+  String get planDeleteFailed =>
+      'The plan couldn\'t be deleted: the server isn\'t responding.';
+
+  @override
+  String get agentPlans => 'Claude\'s plans';
+
+  @override
+  String get agentPlansHelp =>
+      'Claude Code attaches the plan you approve (a Markdown file) to the task. Shown on the task sheet to the person driving Claude, their team leads and managers; never in reports, invoices or exports. When off, no plan leaves the computers.';
+
+  @override
+  String get recentEntries => 'Entries';
+
+  @override
+  String recentEntriesHelp(int count) {
+    return 'The $count most recent.';
+  }
 
   @override
   String get taskCreationManagers => 'Managers and admins';

@@ -16,6 +16,7 @@ import '../../core/l10n.dart';
 import '../../core/locale_controller.dart';
 import '../../core/services_api.dart';
 import '../../core/session.dart';
+import '../../core/task_keys.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/pickers.dart';
 import '../../data/drift/database.dart';
@@ -573,6 +574,26 @@ class _WorkspaceSettingsState extends State<_WorkspaceSettings> {
           ),
         ]),
       ),
+      // Clés de tâche « CLK-42 » (plans/04-tickets.md, lot 0) : un nouveau préfixe vaut pour toutes les tâches.
+      ListTile(
+        title: Text(l.taskKeyPrefix),
+        subtitle: Text(l.taskKeyPrefixHelp('${taskKeyPrefixOf(ws)}-42')),
+        trailing: e ? const Icon(Icons.edit_outlined) : null,
+        onTap: !e
+            ? null
+            : () async {
+                final prefix = (await promptText(context, title: l.taskKeyPrefix, label: l.taskKeyPrefix,
+                        initial: taskKeyPrefixOf(ws)))
+                    ?.trim()
+                    .toUpperCase();
+                if (prefix == null || prefix == taskKeyPrefixOf(ws)) return;
+                if (!taskKeyPrefixPattern.hasMatch(prefix)) {
+                  if (context.mounted) showSnack(context, l.taskKeyPrefixInvalid);
+                  return;
+                }
+                await _update(WorkspacesCompanion(taskKeyPrefix: Value(prefix)));
+              },
+      ),
       ListTile(
         title: Text(l.autoStopTimers),
         subtitle: Text(l.autoStopTimersHelp),
@@ -607,6 +628,13 @@ class _WorkspaceSettingsState extends State<_WorkspaceSettings> {
             onChanged: !e ? null : (v) => _update(WorkspacesCompanion(agentBilling: Value(v))),
           ),
         ]),
+      ),
+      // Plans de Claude joints aux tâches (plans/23-fiche-de-tache.md, lot 3) : désactivé, le plugin n'en envoie aucun.
+      SwitchListTile(
+        title: Text(l.agentPlans),
+        subtitle: Text(l.agentPlansHelp),
+        value: ws.agentPlans ?? false,
+        onChanged: !e ? null : (v) => _update(WorkspacesCompanion(agentPlans: Value(v))),
       ),
       ListTile(
         title: Text(l.presenceRounding),

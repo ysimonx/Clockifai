@@ -8,7 +8,10 @@
 > décrire ce temps.
 >
 > Prérequis : lot 1 du plan 10 (`10-suivi-claude-code.md` : `code_repositories`, `code_commits`) et lot 0 du
-> plan 04 (`04-tickets.md` : numéro de tâche `CLK-42`).
+> plan 04 (`04-tickets.md` : numéro de tâche `CLK-42`, fait le 7 décembre 2026 par le plan 23). La fiche de tâche
+> (`/tasks/:id`, avec le nom de branche proposé) et la route `GET /api/tasks/<id>/code` (commits vus en local) sont
+> faites par le plan 23 (`23-fiche-de-tache.md`, lot 1, 7 décembre 2026) ; ce plan y ajoutera branches et demandes
+> de fusion.
 
 ## 1. Constat
 
@@ -18,7 +21,7 @@
 | Temps de Claude | Entrées ordinaires d'un membre « agent », une par session de travail | `10-suivi-claude-code.md` D2 |
 | Tâches | Nom, statut `active` / `done`. Numéro lisible `CLK-42` : lot 0 du plan 04, prérequis | `04-tickets.md` §3 |
 | Origine externe d'une tâche | `external_source` / `external_id` sur `tasks` : portés par le lot 4 de ce plan (le plan 02 est en attente) | §5 |
-| Écran des tâches | Simples lignes dans la page Projets ; pas de fiche de tâche | `app/lib/features/projects/projects_page.dart` |
+| Écran des tâches | Fiche `/tasks/:id` et onglet Tâches (plan 23, lot 1) : temps, sous-tâches, nom de branche, commits des sessions de Claude | `app/lib/features/tasks/` |
 | Accès depuis Internet | La production est joignable (`clockifai.kysoe.com`, reverse proxy `~/edge`) ; la pile locale ne l'est pas. Le serveur est un PC à la maison : il peut être éteint | `05-hebergement-maison.md` |
 | Secrets serveur | Schéma `clockifai_private`, hors API et hors réplication ; une table s'y crée par une migration `*.admin.sql` (`postgres` n'y a que `usage`) | `0008_private_schema.admin.sql`, `deploy/migrate.sh` |
 | Capacité de Flask | Un seul worker, 8 threads, 8 connexions Postgres, partagés avec les exports PDF et les événements du plan 10 | `gunicorn.conf.py`, `db.py` |

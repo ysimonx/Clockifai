@@ -1,7 +1,8 @@
 """Événements d'activité (hooks Claude Code, extension VSCode) et entrées des agents Claude.
 
-Plan : plans/10-suivi-claude-code.md (D6, D7, D9, D10, D13, D17). Les fonctions sans `conn` sont pures (testées sans
-base) ; process_session applique le chronomètre (agent_clock) à une session et écrit par agent_entry_write.
+Plan : plans/10-suivi-claude-code.md (D6, D7, D9, D10, D13, D17) ; plans de Claude : plans/23-fiche-de-tache.md (lot 3).
+Les fonctions sans `conn` sont pures (testées sans base) ; process_session applique le chronomètre (agent_clock) à une
+session et écrit par agent_entry_write.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ import psycopg
 
 from .agent_clock import IDLE_TIMEOUT, Create, Event, Existing, Update, plan_session
 from .agent_tasks import (
+    key_number,
+    numbered_task,
     reopen_task,
     root_task,
     session_subject,
@@ -36,7 +39,7 @@ from .tickets import Ticket, branch_key, parse_ticket, ticket_title
 log = logging.getLogger(__name__)
 
 AGENT_KINDS = {"prompt", "agent_tool", "agent_stop", "agent_wait", "session_start", "session_end",
-               "session_task", "session_description", "agent_usage"}
+               "session_task", "session_description", "agent_usage", "session_plan"}
 HUMAN_KINDS = {"focus_start", "focus_alive", "focus_end", "edit", "terminal", "presence"}
 KINDS = AGENT_KINDS | HUMAN_KINDS | {"commit"}
 CLOCK_KINDS = {"prompt", "agent_tool", "agent_stop", "agent_wait", "session_start", "session_end", "session_task"}
@@ -49,6 +52,9 @@ DESCRIPTION_MAX = 500
 USAGE_COUNTERS = ("requests", "input_tokens", "output_tokens", "cache_write_5m_tokens", "cache_write_1h_tokens",
                   "cache_read_tokens")
 USAGE_MAX = 10**12                   # garde-fou par compteur et par événement
+PLAN_MAX = 200_000                   # octets UTF-8 d'un plan de Claude (le plugin n'en lit pas plus)
+PLAN_TITLE_MAX = 120
+PLAN_FILE_MAX = 255
 
 _TEXT_LIMITS = {"session_id": 200, "window_id": 200, "remote_key": 300, "cwd": 1000, "git_branch": 200,
                 "sha": 64, "subject": 200, "author_email": 320, "editor": 50, "machine": 100, "excerpt": 200}
@@ -93,6 +99,13 @@ def parse_event(raw: dict, now: datetime) -> tuple[dict | None, str | None]:
     payload = dict(raw["payload"]) if isinstance(raw.get("payload"), dict) else {}
     if isinstance(raw.get("duration_ms"), int) and raw["duration_ms"] >= 0:
         payload["duration_ms"] = raw["duration_ms"]
+    if kind == "session_plan":
+        # Le texte du plan ne va pas dans l'événement brut : store_plans le garde à part, ou le jette.
+        plan = plan_of(payload)
+        if plan is None:
+            return None, "session_plan payload needs file_name (.md) and content (200 KB at most)"
+        row["plan"] = plan
+        payload = {k: plan[k] for k in ("file_name", "title") if plan[k]}
     text = json.dumps(payload, ensure_ascii=False)
     if len(text) > MAX_PAYLOAD:
         return None, "payload too large"
@@ -100,6 +113,41 @@ def parse_event(raw: dict, now: datetime) -> tuple[dict | None, str | None]:
         return None, "agent_usage payload needs model and non-negative integer counters"
     row["payload"] = text if payload else None
     return row, None
+
+
+# ---------------------------------------------------------------- plans de Claude (plan 23, lot 3)
+def _utf8(text: str) -> bytes | None:
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:  # demi-paire de substitution venue du JSON : Postgres la refuserait
+        return None
+
+
+def plan_heading(content: str) -> str | None:
+    """Premier titre de niveau 1 du Markdown (« # Titre »)."""
+    m = re.search(r"^#[ \t]+(.+?)[ \t#]*$", content, re.MULTILINE)
+    if m is None:
+        return None
+    return " ".join(m.group(1).split())[:PLAN_TITLE_MAX] or None
+
+
+def plan_of(payload: dict) -> dict | None:
+    """Plan envoyé par le plugin (`session_plan` `{file_name, content, title?}`) : nom du fichier (.md, sans dossier),
+    texte (200 Ko au plus) et titre (donné par Claude, sinon le premier titre du texte) ; None s'il est illisible."""
+    name, content = payload.get("file_name"), payload.get("content")
+    if not isinstance(name, str) or not isinstance(content, str):
+        return None
+    name = name.strip()
+    if (len(name) > PLAN_FILE_MAX or not name.lower().endswith(".md") or name.lower() == ".md"
+            or any(c in "/\\" or ord(c) < 32 for c in name) or _utf8(name) is None):
+        return None
+    raw = _utf8(content)
+    if raw is None or len(raw) > PLAN_MAX or "\x00" in content or not content.strip():
+        return None
+    title = " ".join(str(payload.get("title") or "").split())[:PLAN_TITLE_MAX]
+    if title and _utf8(title) is None:
+        title = ""
+    return {"file_name": name, "title": title or plan_heading(content), "content": content}
 
 
 # ---------------------------------------------------------------- usage IA (D17)
@@ -262,10 +310,14 @@ def _billed_by_ticket(conn, project_id: str | None) -> bool:
 
 def _branch_ticket(conn, workspace_id: str, project_id: str | None, branch: str | None) -> Ticket | None:
     """Clé de ticket du nom de la branche, crue si le projet est facturé par ticket ou si un ticket de l'espace a
-    cette clé : « plan-10-lot-1 » ne fait pas un ticket PLAN-10 ailleurs (plans/19-tickets-clients.md)."""
+    cette clé : « plan-10-lot-1 » ne fait pas un ticket PLAN-10 ailleurs (plans/19-tickets-clients.md). Une branche
+    « clk-42-… » mène à la tâche CLK-42 si elle existe (plan 10, D9 ; plans/23-fiche-de-tache.md)."""
     key = branch_key(branch)
     if not key:
         return None
+    number = key_number(conn, workspace_id, Ticket(key, None))
+    if number is not None:
+        return Ticket(key, None) if numbered_task(conn, workspace_id, number) else None
     if _billed_by_ticket(conn, project_id) or conn.execute(
         "select 1 from public.tasks where workspace_id = %s and lower(ticket_key) = lower(%s) and deleted_at is null "
         "limit 1", (workspace_id, key)).fetchone():
@@ -300,6 +352,63 @@ def store_events(conn: psycopg.Connection, workspace_id: str, user_id: str, toke
     return inserted
 
 
+def plans_enabled(conn, workspace_id: str) -> bool:
+    """Réglage « Plans de Claude » du workspace (`workspaces.agent_plans`, admins, désactivé par défaut)."""
+    row = conn.execute("select agent_plans from public.workspaces where id = %s", (workspace_id,)).fetchone()
+    return bool(row and row["agent_plans"])
+
+
+def store_plans(conn: psycopg.Connection, workspace_id: str, user_id: str, rows: list[dict]) -> int:
+    """Plans reçus (`session_plan`, plans/23-fiche-de-tache.md, lot 3), avant store_events : gardés si le workspace
+    les accepte, sinon jetés avec leur nom et leur titre (l'événement brut reste, vide). Un plan réenregistré dans la
+    même session remplace le précédent, jamais par une version plus ancienne (file locale rejouée)."""
+    plans = [r for r in rows if r.get("plan")]
+    if not plans:
+        return 0
+    if not plans_enabled(conn, workspace_id):
+        for r in plans:
+            r["plan"], r["payload"] = None, None
+        return 0
+    kept = 0
+    for r in plans:
+        kept += conn.execute(
+            """
+            insert into clockifai_private.task_plans (workspace_id, pilot_user_id, session_id, file_name, title,
+                                                      content, saved_at)
+            values (%(wid)s, %(uid)s, %(sid)s, %(file_name)s, %(title)s, %(content)s, %(at)s)
+            on conflict (workspace_id, pilot_user_id, session_id, file_name) do update set
+              title = excluded.title, content = excluded.content, saved_at = excluded.saved_at
+            where clockifai_private.task_plans.saved_at <= excluded.saved_at
+            """,
+            {**r["plan"], "wid": workspace_id, "uid": user_id, "sid": r["session_id"], "at": r["occurred_at"]},
+        ).rowcount
+    return kept
+
+
+def link_plans(conn, workspace_id: str, pilot_id: str, session_id: str, agent_id: str) -> None:
+    """Plans de la session rattachés à l'entrée d'agent de leur heure, comme un commit (D13) : celle qui la couvre ou,
+    à défaut, la dernière commencée avant, sinon la première. Recalculé à chaque passage : une entrée recoupée ou
+    effacée laisse son plan à celle qui la remplace, et le plan suit la tâche de l'entrée."""
+    conn.execute(
+        """
+        update clockifai_private.task_plans p set time_entry_id = pick.entry_id
+          from (select p2.id,
+                       (select te.id from clockifai_private.agent_entries ae
+                          join public.time_entries te on te.id = ae.time_entry_id
+                         where ae.workspace_id = p2.workspace_id and ae.session_id = p2.session_id
+                           and ae.agent_user_id = %(agent)s and te.deleted_at is null
+                         order by te.start_at <= p2.saved_at desc,
+                                  case when te.start_at <= p2.saved_at then te.start_at end desc nulls last,
+                                  te.start_at
+                         limit 1) as entry_id
+                  from clockifai_private.task_plans p2
+                 where p2.workspace_id = %(wid)s and p2.pilot_user_id = %(pilot)s and p2.session_id = %(sid)s) pick
+         where p.id = pick.id and pick.entry_id is not null and p.time_entry_id is distinct from pick.entry_id
+        """,
+        {"wid": workspace_id, "pilot": pilot_id, "sid": session_id, "agent": agent_id},
+    )
+
+
 def _rules(conn, workspace_id: str, pilot_id: str) -> list[Rule]:
     rows = conn.execute(
         "select match_kind, pattern, project_id, task_id from public.activity_rules "
@@ -326,13 +435,34 @@ def project_for(conn, workspace_id: str, rules: list[Rule], ctx: dict) -> tuple[
     return None, None
 
 
+# Une entrée d'agent terminée depuis plus longtemps (recalcul, règle appliquée après coup) ne change pas l'étape.
+STAGE_RECENT = timedelta(hours=1)
+
+
 def write_agent_entry(conn, entry_id: str, workspace_id: str, agent_id: str, pilot_id: str, start: datetime,
                       end: datetime | None, project_id, task_id, description: str, billable: bool,
                       rate: int | None) -> str:
-    return conn.execute(
+    status = conn.execute(
         "select public.agent_entry_write(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) as status",
         (entry_id, workspace_id, agent_id, pilot_id, start, end, project_id, task_id, description, billable, rate),
     ).fetchone()["status"]
+    if status == "ok" and task_id and (end is None or end > datetime.now(UTC) - STAGE_RECENT):
+        start_task(conn, task_id)
+    return status
+
+
+def start_task(conn, task_id: str) -> None:
+    """Claude travaille la tâche : elle passe « en cours », avec sa tâche si c'est une sous-tâche, sauf si elle est
+    terminée ou déjà en cours (plans/23-fiche-de-tache.md, lot 2)."""
+    conn.execute(
+        """
+        update public.tasks set stage = 'in_progress'
+         where id in (select id from public.tasks where id = %(t)s
+                      union select parent_id from public.tasks where id = %(t)s and parent_id is not null)
+           and status = 'active' and deleted_at is null and stage is distinct from 'in_progress'
+        """,
+        {"t": task_id},
+    )
 
 
 def process_session(conn: psycopg.Connection, workspace_id: str, pilot_id: str, session_id: str,
@@ -539,6 +669,7 @@ def process_session(conn: psycopg.Connection, workspace_id: str, pilot_id: str, 
 
     link_commits(conn, workspace_id, pilot_id, session_id, rows, now)
     link_usage(conn, workspace_id, agent_id, session_id, rows, now)
+    link_plans(conn, workspace_id, pilot_id, session_id, agent_id)
     return written
 
 

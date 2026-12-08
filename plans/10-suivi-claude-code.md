@@ -197,6 +197,11 @@ hors API et hors PowerSync, et sont purgés après 30 jours. Les données sont r
   opération git qui crée des commits (D13), sans jamais l'envoyer. Des notifications, seules celles de type
   `permission_prompt` partent (`agent_wait`). Lot 7 : le script lit aussi la transcription sur le poste pour
   n'en envoyer que des totaux (modèle, effort, nombres de tokens), jamais son contenu (D17).
+  Exception du plan 23 (lot 3, 8 décembre 2026) : le fichier d'un plan que Claude désigne par l'outil `save_plan`
+  du plugin (`.md`, 200 Ko au plus, sous le dossier de la session ou `~/.claude/plans`), lu sur le poste et envoyé
+  seulement si le workspace accepte les plans de Claude (`workspaces.agent_plans`, désactivé par défaut) : le
+  script le demande au serveur juste avant. Le texte va dans `clockifai_private.task_plans`, jamais dans
+  `activity_events`.
 - **Extension VSCode** : dépôt, branche, type de signal, état de la fenêtre, éditeur (VSCode, Cursor…) et
   machine. Jamais le chemin ni le contenu des fichiers, ni les commandes du terminal.
 
@@ -278,8 +283,8 @@ L'état de chaque entrée d'agent (session, dépôt, valeurs écrites par le ser
 - **Tâche d'une session d'agent**, de la source la plus précise à la moins précise :
   1. la tâche donnée dans la session par l'outil MCP `set_current_task` (commande `/clockifai:tache`), ou
      choisie dans l'app ;
-  2. la tâche de la branche : son numéro dans le nom (`clk-42-…`, plan 04 lot 0), ou un lien de branche posé
-     dans la fiche de la tâche (plan 09) ;
+  2. la tâche de la branche : son numéro dans le nom (`clk-42-…`, plan 04 lot 0 ; fait par le plan 23, lot 3), ou
+     un lien de branche posé dans la fiche de la tâche (plan 09) ;
   3. une règle par chemin : un worktree par tâche donne à chaque session son propre `cwd` ;
   4. une règle par dépôt, puis le projet du dépôt.
 

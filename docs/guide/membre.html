@@ -43,6 +43,7 @@
         <li><a href="#planning">Le planning</a></li>
         <li><a href="#absences">Demander une absence</a></li>
         <li><a href="#rapports">Ses rapports</a></li>
+        <li><a href="#taches">Les tâches et leur fiche</a></li>
         <li><a href="#hors-ligne">Travailler sans réseau</a></li>
         <li><a href="#telephone">Sur téléphone</a></li>
         <li><a href="#mac">Sur Mac</a></li>
@@ -96,8 +97,8 @@
           <li><span class="ui">Rapports</span> : votre temps en chiffres ;</li>
           <li><span class="ui">Équipe</span> : l’annuaire (<span class="ui">Personnes</span>), le
             <span class="ui">Planning</span> (où vous êtes attendu) et vos <span class="ui">Absences</span> ;</li>
-          <li><span class="ui">Projets et clients</span> : la liste de référence, projets, clients et tags (seuls les
-            managers la modifient) ;</li>
+          <li><span class="ui">Projets et clients</span> : la liste de référence, projets, tâches, clients et tags
+            (seuls les managers modifient projets, clients et tags) ;</li>
           <li><span class="ui">Paramètres</span> : votre profil et vos préférences.</li>
         </ul>
         <p>En tête du menu, <span class="ui">Rechercher ou agir</span> ouvre les <a href="#clavier">commandes</a> ; en
@@ -409,6 +410,46 @@
         <p class="watch"><a class="scene" data-video="1-camille-membre" data-scene="rapports" href="videos/1-camille-membre.mp4">Voir les rapports</a></p>
       </section>
 
+      <section aria-labelledby="taches">
+        <h2 id="taches">Les tâches et leur fiche</h2>
+        <p><span class="ui">Projets et clients</span>, onglet <span class="ui">Tâches</span> : les tâches ouvertes de
+          tous les projets, celles travaillées le plus récemment en tête, avec leur clé (« CLK-42 »), leur projet, leurs
+          sous-tâches et la date de leur dernière activité. Cherchez par clé (« CLK-42 », ou simplement « 42 ») ou par
+          nom, sous-tâches et projets archivés compris ; filtrez par projet et par étape (<span class="ui">À
+          faire</span>, <span class="ui">En cours</span>) ; <span class="ui">Terminées</span> ajoute les tâches finies.
+          Selon le réglage <span class="ui">Création de tâches</span>, <span class="ui">Nouvelle tâche</span> en crée
+          une : projet, nom, description, et le ticket d’un client s’il y en a un. Tout fonctionne hors ligne.</p>
+        <p>Touchez une tâche, ici ou dans <span class="ui">Projets</span>, pour ouvrir sa fiche :</p>
+        <ul>
+          <li>sa clé (touchez-la pour la copier), son projet et son client, le ticket du client et le bouton pour
+            l’ouvrir ; une tâche créée hors ligne reçoit sa clé à la synchronisation suivante ;</li>
+          <li>son étape, <span class="ui">À faire</span>, <span class="ui">En cours</span> ou
+            <span class="ui">Terminée</span> : tout le monde passe une tâche ouverte d’« À faire » à « En cours » et
+            inversement ; la terminer ou la rouvrir reste aux managers. Claude la passe « En cours » de lui-même quand il
+            y travaille ;</li>
+          <li><span class="ui">Description</span> : le besoin, les critères d’acceptation, des liens. Tout le monde peut
+            l’écrire ou la corriger, en Markdown (# titres, - listes, [liens](https://…), `code`) ; les images ne
+            s’affichent pas, seul leur texte de remplacement ;</li>
+          <li><span class="ui">Temps passé</span>, sous-tâches comprises : le total, la part des humains et celle de
+            Claude, le temps de chacun, l’estimation s’il y en a une, et la dernière activité. Le calcul porte sur les
+            entrées que vous voyez : les vôtres, celles de votre agent Claude, et celles de votre équipe si vous l’encadrez ;</li>
+          <li><span class="ui">Sous-tâches</span>, avec leur temps : touchez-en une pour ouvrir sa fiche ;
+            <span class="ui">Ajouter une sous-tâche</span> en crée une ;</li>
+          <li><span class="ui">Branche</span> : un nom de branche Git avec la clé de la tâche
+            (« clk-42-export-pdf »), à copier ;</li>
+          <li><span class="ui">Commits</span> : ceux faits pendant les sessions de Claude Code rangées dans la tâche ou
+            ses sous-tâches, avec un lien vers GitHub, GitLab ou Bitbucket. Ils demandent le réseau : « Commits
+            indisponibles : le serveur ne répond pas. » ;</li>
+          <li><span class="ui">Plans de Claude</span>, si votre entreprise les accepte : les plans validés pendant les
+            sessions de Claude Code rangées dans la tâche ou ses sous-tâches (<a href="#claude-plans">voir plus
+            bas</a>), le plus récent déplié. Vous voyez les vôtres, ceux de votre équipe si vous l’encadrez, et tous si
+            vous êtes manager. <span class="ui">Copier</span> copie le texte ; <span class="ui">Supprimer</span>
+            l’efface du serveur pour de bon (le vôtre, ou tous pour un manager). Ils demandent le réseau ;</li>
+          <li><span class="ui">Entrées</span> : les plus récentes, à ouvrir pour les corriger.</li>
+        </ul>
+        <p class="watch"><a class="scene" data-video="6-alex-claude-code" data-scene="fiche de tâche" href="videos/6-alex-claude-code.mp4">Voir la liste des tâches et une fiche</a></p>
+      </section>
+
       <section aria-labelledby="hors-ligne">
         <h2 id="hors-ligne">Travailler sans réseau</h2>
         <p>Pas de réseau sur le chantier ? Continuez comme d’habitude : saisies, chronomètre, feuille de temps
@@ -499,13 +540,16 @@
             valable sans elle.</p>
           <figcaption id="video-claude-texte">Alex, développeur indépendant,
             connecte son ordinateur, installe le plugin, lance une session de Claude Code et la voit s’afficher, règle le
-            rangement des tâches de Claude, contrôle et corrige le temps de son agent et voit ce qu’il coûte, puis facture
+            rangement des tâches de Claude, ouvre la fiche d’une tâche (description, plan de Claude, commits), en crée une
+            que Claude reprend par sa clé, contrôle et corrige le temps de son agent et voit ce qu’il coûte, puis facture
             ses heures et celles de Claude.</figcaption>
           <ol class="chapters" aria-label="Chapitres de la vidéo">
             <li><a class="scene" data-video="6-alex-claude-code" data-scene="connexion" href="videos/6-alex-claude-code.mp4">Connecter un poste</a></li>
             <li><a class="scene" data-video="6-alex-claude-code" data-scene="installation" href="videos/6-alex-claude-code.mp4">Installer le plugin</a></li>
             <li><a class="scene" data-video="6-alex-claude-code" data-scene="session" href="videos/6-alex-claude-code.mp4">Une session en direct</a></li>
             <li><a class="scene" data-video="6-alex-claude-code" data-scene="tâches" href="videos/6-alex-claude-code.mp4">Tâches de Claude et postes connectés</a></li>
+            <li><a class="scene" data-video="6-alex-claude-code" data-scene="fiche de tâche" href="videos/6-alex-claude-code.mp4">La fiche d’une tâche et le plan de Claude</a></li>
+            <li><a class="scene" data-video="6-alex-claude-code" data-scene="reprendre par la clé" href="videos/6-alex-claude-code.mp4">Claude reprend une tâche par sa clé</a></li>
             <li><a class="scene" data-video="6-alex-claude-code" data-scene="contrôle" href="videos/6-alex-claude-code.mp4">Contrôler et corriger, usage IA</a></li>
             <li><a class="scene" data-video="6-alex-claude-code" data-scene="facturation" href="videos/6-alex-claude-code.mp4">Facturer</a></li>
           </ol>
@@ -532,7 +576,8 @@
             qu’une fois.</li>
           <li>L’entrée est décrite par le sujet que Claude a nommé (« Version 0.2.6 des applications »), sinon par les
             messages des commits faits pendant la session, sinon par le dépôt et la branche. Seuls le dépôt, la branche, le dossier, la durée des outils et l’usage de l’IA (ci-dessous) partent
-            vers Clockifai : jamais vos messages, ni les réponses de Claude, ni le contenu des fichiers.</li>
+            vers Clockifai : jamais vos messages, ni les réponses de Claude, ni le contenu des fichiers, à une exception
+            près, que votre entreprise choisit : le plan que vous validez (<a href="#claude-plans">ci-dessous</a>).</li>
           <li>Tant qu’une session tourne, une pastille au robot l’affiche en haut de chaque page, à côté de votre
             chronomètre, avec sa description et sa durée (sur téléphone, le robot seul) ; touchez-la pour voir les
             sessions en cours. Le bandeau <span class="ui">Claude travaille</span>, en haut de la
@@ -579,6 +624,16 @@
             projet facturé par ticket, Claude vous demande le ticket au début de chaque session s’il ne le trouve ni dans
             votre message ni dans le nom de la branche ; répondez « aucun » s’il n’y en a pas. Mettez à jour le plugin
             (<code>claude plugin update clockifai@clockifai</code>).</li>
+          <li id="claude-cle">Reprendre une tâche de Clockifai : donnez sa clé à Claude (« reprends CLK-42 »). La session
+            va dans cette tâche, même si elle est dans un autre projet, et le sujet de Claude en devient une sous-tâche ;
+            une tâche terminée se rouvre. Une branche nommée avec la clé (« clk-42-export-pdf », le nom proposé sur la
+            fiche de la tâche) fait de même. Une clé inconnue est ignorée.</li>
+          <li id="claude-plans">Plans de Claude : si votre entreprise a activé le réglage
+            <span class="ui">Plans de Claude</span>, le plan que vous validez (à la sortie du mode plan de Claude Code,
+            ou un plan Markdown que Claude écrit à votre demande) est joint à la tâche de la session. Il apparaît sur la
+            fiche de la tâche, pour vous, vos chefs d’équipe et les managers ; jamais dans les rapports, factures ni
+            exports. Seul ce fichier part, s’il fait 200 Ko au plus et se trouve dans le dossier de la session ou dans
+            celui des plans de Claude Code. Réglage désactivé (par défaut) : aucun plan ne quitte votre ordinateur.</li>
           <li>Vous pouvez aussi donner une tâche à la session : dans la fenêtre de l’entrée, une fois le
             projet choisi, <span class="ui">Nouvelle tâche</span> la crée et la sélectionne. Si la session reprend plus
             tard, même le lendemain, son temps continue dans cette tâche, tant que la branche git ne change pas.</li>

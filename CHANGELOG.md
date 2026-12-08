@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.16] — 2026-12-08
+
 ### Modifié
 
 - **Semaine : même en-tête pour les trois vues** : le choix Grille, Calendrier, Liste est toujours juste sous le

@@ -283,6 +283,7 @@ export function helpers(page, failures, clock = null) {
     Projets: ['Projets et clients', 'Projets'],
     Clients: ['Projets et clients', 'Clients'],
     Tags: ['Projets et clients', 'Tags'],
+    Tâches: ['Projets et clients', 'Tâches'],
   };
   const nav = async (label, pause = 1800) => {
     const [section, tab] = SECTIONS[label] ?? [label];

@@ -81,8 +81,9 @@ class TaskPlan {
   final bool canDelete;
 }
 
-/// Plans d'une tâche que l'utilisateur peut lire, et réglage du workspace (`enabled`).
-typedef TaskPlans = ({bool enabled, List<TaskPlan> plans});
+/// Plans d'une tâche que l'utilisateur peut lire, et réglage du workspace (`enabled`, nul quand la tâche n'est pas
+/// encore sur le serveur).
+typedef TaskPlans = ({bool? enabled, List<TaskPlan> plans});
 
 /// Partie en ligne de la fiche de tâche (plans/23-fiche-de-tache.md, lots 1 et 3).
 class TasksApi {
@@ -95,20 +96,33 @@ class TasksApi {
 
   static Future<List<TaskCommit>> commits(String taskId) async {
     if (override case final load?) return load(taskId);
-    final json = await ServicesApi.get('/api/tasks/$taskId/code', const {});
+    final json = await _get('/api/tasks/$taskId/code');
+    if (json == null) return const [];
     return [for (final c in (json['commits'] as List? ?? const []).cast<Map<String, dynamic>>()) TaskCommit.fromJson(c)];
   }
 
   static Future<TaskPlans> plans(String taskId) async {
     if (plansOverride case final load?) return load(taskId);
-    final json = await ServicesApi.get('/api/tasks/$taskId/plans', const {});
+    final json = await _get('/api/tasks/$taskId/plans');
+    if (json == null) return (enabled: null, plans: const <TaskPlan>[]);
     return (
       enabled: json['enabled'] as bool? ?? false,
       plans: [for (final p in (json['plans'] as List? ?? const []).cast<Map<String, dynamic>>()) TaskPlan.fromJson(p)],
     );
   }
 
-  /// Supprime le plan pour de bon (son pilote ou un manager).
+  /// Réponse de Flask, ou null sur un 404 : la tâche, créée sur cet appareil, n'est pas encore arrivée au serveur (ni
+  /// commit ni plan à montrer, et ce n'est pas une panne).
+  static Future<Map<String, dynamic>?> _get(String path) async {
+    try {
+      return await ServicesApi.get(path, const {});
+    } on ServicesException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+    /// Supprime le plan pour de bon (son pilote ou un manager).
   static Future<void> deletePlan(String planId) async {
     if (deletePlanOverride case final delete?) return delete(planId);
     await ServicesApi.delete('/api/task-plans/$planId', const {});

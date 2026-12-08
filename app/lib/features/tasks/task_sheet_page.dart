@@ -590,7 +590,7 @@ class _PlansCard extends StatelessWidget {
       future: plans,
       builder: (context, snap) {
         final data = snap.data;
-        final shown = data == null ? accepted : (data.enabled || data.plans.isNotEmpty);
+        final shown = data == null ? accepted : ((data.enabled ?? accepted) || data.plans.isNotEmpty);
         if (!shown) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: 12),

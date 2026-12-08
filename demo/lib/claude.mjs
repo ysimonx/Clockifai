@@ -22,8 +22,9 @@ export const usagePayload = (k = 1, model = 'claude-opus-5-5', effort = 'xhigh')
 });
 
 /** Session terminée : début, prompt, tâche nommée par Claude, outils toutes les 2 min 30, usage IA par tranche de
- *  5 minutes (et un sous-agent Haiku), commits, fin du tour. */
-export function pastSession({ repo, start, minutes, task, commits = [] }) {
+ *  5 minutes (et un sous-agent Haiku), plan validé (`session_plan`, ce qu'envoie le hook après `save_plan` quand le
+ *  workspace accepte les plans), commits, fin du tour. */
+export function pastSession({ repo, start, minutes, task, commits = [], plan }) {
   const s = claudeSession(repo);
   const at = (sec) => new Date(start.getTime() + sec * 1000);
   const end = minutes * 60;
@@ -35,6 +36,7 @@ export function pastSession({ repo, start, minutes, task, commits = [] }) {
   }
   events.push(s.ev('agent_usage', at(Math.round(end / 3)), { payload: usagePayload(0.6, 'claude-haiku-5-5', 'medium') }));
   if (end > 20 * 60) events.push(s.ev('prompt', at(Math.round(end / 2))));
+  if (plan) events.push(s.ev('session_plan', at(240), { payload: plan }));
   commits.forEach((subject, i) => {
     const t = at(end - 90 + i * 10);
     events.push(s.ev('commit', t, { sha: randomBytes(20).toString('hex'), subject, authored_at: t.toISOString() }));

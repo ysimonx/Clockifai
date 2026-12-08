@@ -318,6 +318,21 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('tâche pas encore sur le serveur (404) : ni panne affichée, ni plans hors réglage', (tester) async {
+    // TasksApi rend ceci sur un 404 : la tâche vient d'être créée sur l'appareil, la sync ne l'a pas encore envoyée.
+    TasksApi.override = (_) async => const [];
+    TasksApi.plansOverride = (_) async => (enabled: null, plans: const <TaskPlan>[]);
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
+    expect(find.text('Plans de Claude'), findsNothing);
+    expect(find.text('Réessayer'), findsNothing);
+    await close(tester);
+    workspace = workspace.copyWith(agentPlans: const Value(true));
+    await show(tester, TaskSheetPage(taskId: ids['Fiche de tâche']!));
+    expect(find.text('Aucun plan pour l\'instant : Claude joint le sien quand vous le validez.'), findsOneWidget);
+    expect(find.text('Réessayer'), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('fiche d’une tâche inconnue', (tester) async {
     await show(tester, const TaskSheetPage(taskId: 'inconnue'));
     expect(find.text('Tâche introuvable'), findsOneWidget);

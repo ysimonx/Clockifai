@@ -160,13 +160,16 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// En-tête de page : titre + actions, largeur contrainte sur grand écran.
+/// En-tête de page : titre + actions, largeur contrainte sur grand écran. [header] : sous le titre, aligné sur lui à
+/// gauche (les vues de la semaine, par exemple), hors de la zone qui défile.
 class PageScaffold extends StatelessWidget {
-  const PageScaffold({super.key, required this.title, required this.child, this.actions = const [], this.maxWidth = 1100});
+  const PageScaffold(
+      {super.key, required this.title, required this.child, this.actions = const [], this.maxWidth = 1100, this.header});
   final String title;
   final Widget child;
   final List<Widget> actions;
   final double maxWidth;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -177,11 +180,21 @@ class PageScaffold extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(children: [
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
-              ...actions,
-            ]),
+            // Même hauteur avec ou sans actions : le titre (et l'en-tête dessous) ne bouge pas d'une page à l'autre.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+              child: Row(children: [
+                Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
+                ...actions,
+              ]),
+            ),
           ),
+          if (header != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              // À gauche, à sa taille : un SegmentedButton s'étirerait sur toute la largeur.
+              child: Align(alignment: Alignment.centerLeft, child: header),
+            ),
           Expanded(child: child),
         ]),
       ),

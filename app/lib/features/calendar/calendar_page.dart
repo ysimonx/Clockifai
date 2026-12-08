@@ -60,7 +60,8 @@ class _CalendarPageState extends State<CalendarPage> {
 
     return PageScaffold(
       title: l.navWeek,
-      maxWidth: 1400,
+      maxWidth: weekMaxWidth,
+      header: WeekViews(current: 'calendar', week: first, user: userId == session.userId ? null : userId),
       actions: [
         IconButton(onPressed: () => setState(() => _anchor = addDays(_anchor, -count)), icon: const Icon(Icons.chevron_left)),
         TextButton(
@@ -76,13 +77,13 @@ class _CalendarPageState extends State<CalendarPage> {
         builder: (context, snap) {
           final rows = snap.data ?? const <EntryRow>[];
           return Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Align(alignment: Alignment.centerLeft, child: WeekViews(current: 'calendar', week: first, user: userId == session.userId ? null : userId)),
-            ),
+            // Toute la largeur, comme dans la grille et la liste.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: TeammateBar(userId: userId, onChanged: (v) => setState(() => _userId = v)),
+              child: SizedBox(
+                width: double.infinity,
+                child: TeammateBar(userId: userId, onChanged: (v) => setState(() => _userId = v)),
+              ),
             ),
             // En-têtes des jours avec total.
             Row(children: [

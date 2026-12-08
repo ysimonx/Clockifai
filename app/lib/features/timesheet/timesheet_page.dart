@@ -76,8 +76,31 @@ class _TimesheetPageState extends State<TimesheetPage> {
     final weekEnd = addDays(days.last, 1);
     final locale = context.localeTag;
 
-    return PageScaffold(
+    final mine = userId == session.userId;
+
+    return StreamBuilder<List<ScheduleAssignment>>(
+      stream: modulesRepo.watchAssignments(ws.id, userId: userId, from: days.first, to: days.last),
+      builder: (context, planSnap) {
+        final assignments = planSnap.data ?? const <ScheduleAssignment>[];
+        return PageScaffold(
       title: l.navWeek,
+      maxWidth: weekMaxWidth,
+      header: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        WeekViews(current: widget.view, week: _weekStart, user: mine ? null : userId),
+        if (editable && widget.view == 'grid') ...[
+          OutlinedButton.icon(
+            icon: const Icon(Icons.content_copy_outlined, size: 18),
+            label: Text(l.weekCopyPrevious),
+            onPressed: () => copyPreviousWeek(context, userId: userId, weekStart: _weekStart),
+          ),
+          if (assignments.isNotEmpty)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.event_available_outlined, size: 18),
+              label: Text(l.weekFillPlanning),
+              onPressed: () => fillFromPlanning(context, userId: userId, weekStart: _weekStart, assignments: assignments),
+            ),
+        ],
+      ]),
       actions: [
         IconButton(onPressed: () => _shiftWeek(-1), icon: const Icon(Icons.chevron_left), tooltip: l.previousWeek),
         TextButton(
@@ -86,12 +109,9 @@ class _TimesheetPageState extends State<TimesheetPage> {
         ),
         IconButton(onPressed: () => _shiftWeek(1), icon: const Icon(Icons.chevron_right), tooltip: l.nextWeek),
       ],
-      child: StreamBuilder<List<ScheduleAssignment>>(
-        stream: modulesRepo.watchAssignments(ws.id, userId: userId, from: days.first, to: days.last),
-        builder: (context, planSnap) => StreamBuilder<List<EntryRow>>(
+      child: StreamBuilder<List<EntryRow>>(
         stream: entriesRepo.watchEntries(workspaceId: ws.id, userId: userId, from: days.first, to: weekEnd, includeRunning: true),
         builder: (context, snap) {
-          final assignments = planSnap.data ?? const <ScheduleAssignment>[];
           final allRows = snap.data ?? const <EntryRow>[];
           final rows = [for (final r in allRows) if (r.entry.endAt != null) r];
           final cells = <_RowKey, List<int>>{};
@@ -115,27 +135,9 @@ class _TimesheetPageState extends State<TimesheetPage> {
           final dayTotals = List<int>.generate(7, (i) => cells.values.fold(0, (s, v) => s + v[i]));
           final grand = dayTotals.fold(0, (a, b) => a + b);
 
-          final mine = userId == session.userId;
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                WeekViews(current: widget.view, week: _weekStart, user: mine ? null : userId),
-                if (editable && widget.view == 'grid') ...[
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.content_copy_outlined, size: 18),
-                    label: Text(l.weekCopyPrevious),
-                    onPressed: () => copyPreviousWeek(context, userId: userId, weekStart: _weekStart),
-                  ),
-                  if (assignments.isNotEmpty)
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.event_available_outlined, size: 18),
-                      label: Text(l.weekFillPlanning),
-                      onPressed: () => fillFromPlanning(context, userId: userId, weekStart: _weekStart, assignments: assignments),
-                    ),
-                ],
-              ]),
-              const SizedBox(height: 12),
               TeammateBar(
                 userId: userId,
                 onChanged: (v) => setState(() {
@@ -215,7 +217,8 @@ class _TimesheetPageState extends State<TimesheetPage> {
           );
         },
       ),
-      ),
+    );
+      },
     );
   }
 

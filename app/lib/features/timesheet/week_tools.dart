@@ -14,7 +14,12 @@ import '../today/day_plan.dart' show addDays, atMinute, dayKey, minuteOf;
 /// La semaine (plans/13-ux-moderne.md, lot 5) : une page, trois vues (grille, calendrier, liste), et ce qui la
 /// remplit vite : copie de la semaine précédente, remplissage par le planning, vérification avant soumission.
 
-/// Grille (feuille de temps), calendrier, ou liste des entrées de la semaine ; [week] et la personne affichée
+/// Largeur des trois vues de la semaine : la même partout, pour que le titre et le choix de la vue ne bougent pas
+/// d'une vue à l'autre (le calendrier a besoin de place).
+const weekMaxWidth = 1400.0;
+
+/// Grille (feuille de temps), calendrier, ou liste des entrées de la semaine, sous le titre « Semaine » de chaque
+/// vue (`PageScaffold.header`), aligné à gauche ; [week] et la personne affichée
 /// ([user], null pour soi) suivent d'une vue à l'autre.
 class WeekViews extends StatelessWidget {
   const WeekViews({super.key, required this.current, required this.week, this.user});

@@ -10,6 +10,12 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Modifié
+
+- **Semaine : même en-tête pour les trois vues** : le choix Grille, Calendrier, Liste est toujours juste sous le
+  titre « Semaine », à gauche, et les trois vues ont la même largeur : rien ne bouge quand on passe de l'une à
+  l'autre. Dans la Liste, ce choix n'est plus à droite du titre (8 décembre 2026).
+
 ## [0.2.15] — 2026-12-08
 
 ### Ajouté

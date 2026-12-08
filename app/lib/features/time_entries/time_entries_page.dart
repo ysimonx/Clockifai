@@ -18,7 +18,7 @@ import '../../core/widgets/teammates.dart';
 import '../../data/drift/database.dart';
 import '../../data/repositories/time_entry_repository.dart';
 import '../timer/timer_rules.dart';
-import '../timesheet/week_tools.dart' show WeekViews;
+import '../timesheet/week_tools.dart' show WeekViews, weekMaxWidth;
 import 'agents_banner.dart';
 import 'ai_usage.dart';
 import 'entry_dialog.dart';
@@ -95,18 +95,9 @@ class _TimeEntriesPageState extends State<TimeEntriesPage> {
     return false;
   }
 
-  /// « Semaine » et ses trois vues : cette liste en est la vue Liste (plans/14-coller-aux-maquettes.md).
-  Widget _weekTitle(BuildContext context, DateTime weekStart, String? user) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
-        child: Wrap(spacing: 16, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text(context.l10n.navWeek, style: Theme.of(context).textTheme.headlineSmall),
-          WeekViews(current: 'list', week: weekStart, user: user),
-        ]),
-      );
-
-  /// En-tête de la liste : titre, vues de la semaine, personne affichée, sessions de Claude en cours.
-  List<Widget> _header(BuildContext context, DateTime weekStart, String userId, bool mine) => [
-        _weekTitle(context, weekStart, mine ? null : userId),
+  /// En-tête de la liste (sous « Semaine » et ses vues, posés par `PageScaffold`) : personne affichée, sessions de
+  /// Claude en cours.
+  List<Widget> _header(BuildContext context, String userId) => [
         TeammateBar(
           userId: userId,
           onChanged: (v) => setState(() {
@@ -137,7 +128,13 @@ class _TimeEntriesPageState extends State<TimeEntriesPage> {
     final from = addDays(weekStart, -7 * (_weeks - 1));
     final to = DateTime.now().add(const Duration(days: 2));
 
-    return StreamBuilder<List<EntryRow>>(
+    // « Semaine » et ses trois vues : cette liste en est la vue Liste (plans/14-coller-aux-maquettes.md), avec le même
+    // en-tête que la grille et le calendrier.
+    return PageScaffold(
+      title: l.navWeek,
+      maxWidth: weekMaxWidth,
+      header: WeekViews(current: 'list', week: weekStart, user: mine ? null : userId),
+      child: StreamBuilder<List<EntryRow>>(
       stream: entriesRepo.watchEntries(workspaceId: ws.id, userId: userId, from: from, to: to),
       builder: (context, snap) {
         final rows = snap.data ?? const <EntryRow>[];
@@ -146,12 +143,9 @@ class _TimeEntriesPageState extends State<TimeEntriesPage> {
         }
         if (rows.isEmpty) {
           return Column(children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Column(children: _header(context, weekStart, userId, mine)),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _header(context, userId)),
             ),
             Expanded(
               child: EmptyState(
@@ -200,7 +194,7 @@ class _TimeEntriesPageState extends State<TimeEntriesPage> {
                 else
                   for (final r in byDay[d]!) EntryLine(entryLineKey(r.entry.id), [r], selectable: editable(r)),
             ]);
-            final children = _header(context, weekStart, userId, mine);
+            final children = _header(context, userId);
             DateTime? currentWeek;
             for (final d in days) {
               final w = startOfWeek(d, ws.weekStart);
@@ -228,14 +222,8 @@ class _TimeEntriesPageState extends State<TimeEntriesPage> {
               child: PageShortcuts(
                 onKey: _onKey,
                 child: Stack(children: [
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      // En bas, la place de la barre de sélection.
-                      child: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 88), children: children),
-                    ),
-                  ),
+                  // En bas, la place de la barre de sélection.
+                  ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 88), children: children),
                   const Positioned(left: 12, right: 12, bottom: 16, child: Center(child: SelectionBar())),
                 ]),
               ),
@@ -243,6 +231,7 @@ class _TimeEntriesPageState extends State<TimeEntriesPage> {
           },
         );
       },
+      ),
     );
   }
 }

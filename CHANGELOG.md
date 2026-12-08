@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.17] — 2026-12-08
+
 ### Ajouté
 
 - **Forfait mensuel et carnet d'heures** : dans la fenêtre d'un projet, Budget choisit sa forme. Enveloppe du

@@ -5705,6 +5705,138 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Chaque tâche est le ticket d\'un client. Claude Code demande le ticket au début de chaque session dans les dépôts de ce projet, s\'il n\'est pas dans votre message ni dans le nom de la branche.'**
   String get billedByTicketHelp;
+
+  /// No description provided for @priority.
+  ///
+  /// In fr, this message translates to:
+  /// **'Priorité'**
+  String get priority;
+
+  /// No description provided for @priorityUrgent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Urgente'**
+  String get priorityUrgent;
+
+  /// No description provided for @priorityHigh.
+  ///
+  /// In fr, this message translates to:
+  /// **'Haute'**
+  String get priorityHigh;
+
+  /// No description provided for @priorityMedium.
+  ///
+  /// In fr, this message translates to:
+  /// **'Moyenne'**
+  String get priorityMedium;
+
+  /// No description provided for @priorityLow.
+  ///
+  /// In fr, this message translates to:
+  /// **'Basse'**
+  String get priorityLow;
+
+  /// No description provided for @noPriority.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans priorité'**
+  String get noPriority;
+
+  /// No description provided for @allPriorities.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes les priorités'**
+  String get allPriorities;
+
+  /// No description provided for @dueDate.
+  ///
+  /// In fr, this message translates to:
+  /// **'Échéance'**
+  String get dueDate;
+
+  /// No description provided for @noDueDate.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans échéance'**
+  String get noDueDate;
+
+  /// No description provided for @clearDueDate.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer l\'échéance'**
+  String get clearDueDate;
+
+  /// No description provided for @dueLateOn.
+  ///
+  /// In fr, this message translates to:
+  /// **'En retard · {date}'**
+  String dueLateOn(String date);
+
+  /// No description provided for @assignee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Assignée à'**
+  String get assignee;
+
+  /// No description provided for @unassigned.
+  ///
+  /// In fr, this message translates to:
+  /// **'Personne'**
+  String get unassigned;
+
+  /// No description provided for @assignedTo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Assignée à {name}'**
+  String assignedTo(String name);
+
+  /// No description provided for @myTasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes tâches'**
+  String get myTasks;
+
+  /// No description provided for @lateTasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'En retard'**
+  String get lateTasks;
+
+  /// No description provided for @sortRecent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Récentes d\'abord'**
+  String get sortRecent;
+
+  /// No description provided for @sortByPriority.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par priorité'**
+  String get sortByPriority;
+
+  /// No description provided for @sortByDue.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par échéance'**
+  String get sortByDue;
+
+  /// No description provided for @dueTasksTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes tâches dues'**
+  String get dueTasksTitle;
+
+  /// No description provided for @dueTasksHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Assignées à vous, en retard ou pour aujourd\'hui.'**
+  String get dueTasksHelp;
+
+  /// No description provided for @notAssigned.
+  ///
+  /// In fr, this message translates to:
+  /// **'Non assignée'**
+  String get notAssigned;
 }
 
 class _AppLocalizationsDelegate

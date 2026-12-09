@@ -1,4 +1,5 @@
-// Fiche de tâche et liste des tâches (plans/23-fiche-de-tache.md, lots 1 à 3), sur base Drift en mémoire.
+// Fiche de tâche et liste des tâches (plans/23-fiche-de-tache.md, lots 1 à 3), personne assignée, priorité et
+// échéance (plans/25-assignation-priorite-echeance.md), sur base Drift en mémoire.
 import 'package:clockifai/core/catalog.dart';
 import 'package:clockifai/core/di.dart';
 import 'package:clockifai/core/session.dart';
@@ -7,10 +8,12 @@ import 'package:clockifai/data/repositories/catalog_repository.dart';
 import 'package:clockifai/data/repositories/team_repository.dart';
 import 'package:clockifai/data/repositories/time_entry_repository.dart';
 import 'package:clockifai/data/repositories/workspace_repository.dart';
+import 'package:clockifai/features/tasks/task_fields.dart';
 import 'package:clockifai/features/tasks/task_sheet_page.dart';
 import 'package:clockifai/features/tasks/tasks_api.dart';
 import 'package:clockifai/features/tasks/task_stage.dart';
 import 'package:clockifai/features/tasks/tasks_page.dart';
+import 'package:clockifai/features/today/due_tasks.dart';
 import 'package:clockifai/l10n/app_localizations.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
@@ -23,6 +26,7 @@ import 'time_entry_repository_test.dart' show TestDb;
 const ws = 'ws-1';
 const me = 'user-1';
 const claude = 'agent-1';
+const marc = 'user-2';
 
 class _Session extends ChangeNotifier implements SessionController {
   _Session(this.workspace, {this.isManager = true});
@@ -67,6 +71,8 @@ void main() {
     workspace = await db.select(db.workspaces).getSingle();
     await db.into(db.workspaceMembers).insert(
         WorkspaceMembersCompanion.insert(workspaceId: ws, userId: me, displayName: const Value('Yannick')));
+    await db.into(db.workspaceMembers).insert(
+        WorkspaceMembersCompanion.insert(workspaceId: ws, userId: marc, displayName: const Value('Marc')));
     await db.into(db.workspaceMembers).insert(WorkspaceMembersCompanion.insert(
         workspaceId: ws,
         userId: claude,
@@ -347,6 +353,96 @@ void main() {
     await tester.tap(find.text('Terminées'));
     await settle(tester);
     expect(find.textContaining('CLK-7  Ancienne'), findsOneWidget);
+    await close(tester);
+  });
+
+  // ------------------------------------------------------------ plan 25 : personne assignée, priorité, échéance
+  Future<void> plan(String name, {String? assignee, String? priority, String? due}) async {
+    await catalogRepo.updateTask(ids[name]!, assigneeId: Value(assignee), priority: Value(priority), dueOn: Value(due));
+  }
+
+  test('liste : mes tâches, en retard, priorité, tris par priorité et par échéance', () async {
+    final now = DateTime(2026, 12, 9, 10);
+    await plan('Fiche de tâche', assignee: me, priority: 'low', due: '2026-12-08');
+    await plan('Écran des projets', assignee: marc, priority: 'urgent', due: '2026-12-10');
+    await plan('Export', assignee: marc, due: '2026-12-07');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final last = await TimeEntryRepository(db).watchLastActivity(ws).first;
+    List<String> names({String? assignee, bool late = false, TaskPriority? priority, TaskSort sort = TaskSort.recent}) =>
+        taskList(catalog,
+                prefix: 'CLK', lastActivity: last, assigneeId: assignee, late: late, priority: priority, sort: sort, now: now)
+            .map((t) => t.name)
+            .toList();
+    expect(names(assignee: me), ['Fiche de tâche']);
+    expect(names(assignee: marc), ['Export', 'Écran des projets'],
+        reason: 'la sous-tâche de Marc vient seule : sa tâche est à Yannick');
+    expect(names(late: true), ['Fiche de tâche'], reason: 'sa sous-tâche en retard reste sous elle');
+    expect(names(priority: TaskPriority.urgent), ['Écran des projets']);
+    expect(names(sort: TaskSort.priority), ['Écran des projets', 'Fiche de tâche']);
+    expect(names(sort: TaskSort.due), ['Fiche de tâche', 'Écran des projets']);
+    expect(dueState(catalog.task(ids['Fiche de tâche'])!, now), DueState.late);
+    expect(dueState(catalog.task(ids['Écran des projets'])!, DateTime(2026, 12, 10, 23)), DueState.today);
+  });
+
+  test('mes tâches dues : en retard puis du jour, sans les terminées ni celles à venir', () async {
+    final now = DateTime(2026, 12, 9, 10);
+    await plan('Fiche de tâche', assignee: me, due: '2026-12-09', priority: 'low');
+    await plan('Export', assignee: me, due: '2026-12-09', priority: 'high');
+    await plan('Écran des projets', assignee: me, due: '2026-12-01');
+    await plan('Ancienne', assignee: me, due: '2026-11-01');
+    final later = await catalogRepo.createTask(ws, project, 'Plus tard', assigneeId: me, dueOn: '2026-12-20');
+    await catalogRepo.createTask(ws, project, 'Pour Marc', assigneeId: marc, dueOn: '2026-12-01');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(catalog.task(later)?.dueOn, '2026-12-20');
+    expect(dueTasks(catalog, me, now).map((t) => t.name), ['Écran des projets', 'Export', 'Fiche de tâche']);
+  });
+
+  testWidgets('fiche : un membre s’assigne la tâche d’un autre, la priorise, puis retire son échéance', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await tester.runAsync(() => plan('Écran des projets', assignee: marc, due: '2020-01-15'));
+    await show(tester, TaskSheetPage(taskId: ids['Écran des projets']!), manager: false);
+    expect(find.text('Marc'), findsOneWidget);
+    expect(find.text('En retard · 15 janv. 2020'), findsOneWidget);
+    await tester.tap(find.text('Marc'));
+    await settle(tester);
+    await tester.tap(find.text('Yannick').last);
+    await settle(tester);
+    await tester.tap(find.text('Sans priorité'));
+    await settle(tester);
+    await tester.tap(find.text('Haute').last);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Retirer l\'échéance'));
+    await settle(tester);
+    final t = await task(tester, 'Écran des projets');
+    expect((t.assigneeId, t.priority, t.dueOn), (me, 'high', null));
+    expect(find.text('Sans échéance'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('liste : pastilles de priorité, d’échéance et de personne ; « Mes tâches »', (tester) async {
+    await tester.runAsync(() => plan('Écran des projets', assignee: marc, priority: 'urgent', due: '2020-01-15'));
+    await tester.runAsync(() => plan('Fiche de tâche', assignee: me));
+    await show(tester, const TasksPage());
+    expect(find.text('Urgente'), findsOneWidget);
+    expect(find.text('En retard · 15 janv. 2020'), findsOneWidget);
+    expect(find.text('Marc'), findsOneWidget);
+    await tester.tap(find.text('Mes tâches'));
+    await settle(tester);
+    expect(find.textContaining('Écran des projets'), findsNothing);
+    expect(find.textContaining('CLK-42  Fiche de tâche'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('carte « Mes tâches dues »', (tester) async {
+    await tester.runAsync(() async {
+      await plan('Fiche de tâche', assignee: me, priority: 'urgent', due: '2020-01-15');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await show(tester, DueTasksCard(tasks: [catalog.task(ids['Fiche de tâche'])!]));
+    expect(find.text('MES TÂCHES DUES'), findsOneWidget);
+    expect(find.textContaining('CLK-42  Fiche de tâche'), findsOneWidget);
+    expect(find.text('Urgente'), findsOneWidget);
+    expect(find.text('Yannick'), findsNothing, reason: 'ce sont les miennes');
     await close(tester);
   });
 }

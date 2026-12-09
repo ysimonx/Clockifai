@@ -30,6 +30,7 @@ erDiagram
   clients |o--o{ projects : "client"
   projects ||--o{ tasks : "tâches"
   tasks |o--o{ tasks : "sous-tâches"
+  auth_users |o--o{ tasks : "assignée à"
   workspaces ||--o{ tags : ""
   workspaces ||--o{ time_entries : ""
   auth_users ||--o{ time_entries : "temps de"
@@ -114,6 +115,9 @@ erDiagram
     text ticket_key "clé du ticket, ENG-123 : retrouve la tâche"
     text description "Markdown, 20 000 caractères (0033)"
     text stage "todo | in_progress, nulle : à faire (0033)"
+    uuid assignee_id FK "un humain du workspace, jamais un agent (0038)"
+    text priority "low | medium | high | urgent, nulle : sans priorité (0038)"
+    date due_on "échéance (0038)"
     uuid created_by
   }
   tags {
@@ -354,7 +358,7 @@ lit comme l'entrée (`user_id = auth.uid() or manages(workspace_id, user_id)`) e
 | `clockifai_private` | `device_links` | liens de connexion d'un poste, supprimés au retrait du jeton ou à expiration : empreintes SHA-256 de `code` et `poll`, machine, et une fois validé utilisateur, workspace et nom | Flask (`/api/claude/link`) |
 | `clockifai_private` | `activity_events` | événements bruts des hooks Claude Code et de l'extension VSCode, sans contenu de prompt ni de fichier ; purgés après 30 jours | Flask |
 | `clockifai_private` | `agent_entries` | par entrée d'agent : session, dépôt, dernière activité, et valeurs écrites par le serveur (pour repérer ce qu'un humain a retouché) | Flask |
-| `clockifai_private` | `agent_tasks` | tâches créées par le serveur pour une session de Claude, avec le nom qu'il leur a donné : un nom plus précis les renomme au lieu d'en créer d'autres ; une tâche renommée à la main n'est plus touchée | Flask |
+| `clockifai_private` | `agent_tasks` | tâches créées par le serveur pour une session de Claude (assignées à son pilote), avec le nom qu'il leur a donné : un nom plus précis les renomme au lieu d'en créer d'autres ; une tâche renommée à la main n'est plus touchée | Flask |
 | `clockifai_private` | `budget_alerts` | seuils d'alerte de budget déjà signalés (projet ou tâche, heures, montant, carnet ou estimation, 80 ou 100 %, valeur du budget et mois d'un forfait : un budget relevé, une recharge ou un nouveau mois réarment) | Flask (job `budget_alerts`) |
 | `clockifai_private` | `saved_reports` | rapports enregistrés par un manager (période, filtres, options), ou suivis de budget d'un client (`kind = budget`, `filters.client_id`, plan 24), jeton de leur lien public, lisible tant que l'auteur est manager actif, et envoi par email (fréquence, destinataires, dernière période envoyée) | Flask (`/api/reports`, job `send_scheduled_reports`) |
 | `clockifai_private` | `task_plans` | plans de Claude (Markdown, 200 Ko au plus) envoyés par l'outil `save_plan` du plugin si le workspace les accepte (`agent_plans`) : pilote, session, nom du fichier, titre, texte, heure ; rattachés à l'entrée d'agent qui couvre leur heure (`time_entry_id`, recalculé à chaque passage de la session), donc à sa tâche ; un par fichier et par session ; supprimés avec leur entrée, ou après 30 jours s'ils n'ont jamais été rattachés | Flask (`/api/tasks/<id>/plans`, `/api/task-plans/<id>`) |
@@ -414,6 +418,7 @@ La colonne « Chef d'équipe » décrit ce qu'il gagne sur son périmètre en pl
 | Approuver ou refuser une absence | non (modifier ou annuler la sienne en attente) | si la politique a `approvers = managers_and_team_managers` | oui, les siennes comprises | oui | oui |
 | Créer une tâche sur un projet actif | si `task_creation = everyone`, puis la renommer seulement | idem | oui | oui | oui |
 | Changer la description et l'étape d'une tâche (`À faire`, `En cours`) | oui, toute tâche | oui | oui | oui | oui |
+| Assigner une tâche (à un humain du workspace), changer sa priorité et son échéance | oui, toute tâche | oui | oui | oui | oui |
 | Lire les plans de Claude d'une tâche (Flask) | ceux de son agent | + ceux des agents de son équipe | tous | tous | tous |
 | Supprimer un plan de Claude | les siens | les siens | tous | tous | tous |
 | Gérer clients, projets, tâches, tags | non | non | oui | oui | oui |
@@ -491,7 +496,7 @@ non nul) : Flask, connecté en rôle `postgres`, et les triggers internes qui po
 | `workspace_members` | `workspace_members_agents_follow` | un pilote désactivé ou retiré entraîne ses agents ; jamais l'inverse |
 | `workspace_members` | `workspace_members_agent_stop` (0023) | un agent désactivé ou retiré : son entrée en cours s'arrête à sa dernière activité (`agent_entries.last_activity_at`), avec `bypass_guard` |
 | `activity_rules` | `activity_rules_guard` | avec un JWT, seul `deleted_at` change |
-| `tasks` | `tasks_guard` (0033) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) ; sur une tâche dont on n'est pas l'auteur, la description et l'étape seulement (politique `tasks_update_members`) |
+| `tasks` | `tasks_guard` (0038) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) ; sur une tâche dont on n'est pas l'auteur, la description, l'étape, la personne assignée, la priorité et l'échéance seulement (politique `tasks_update_members`, 0038). Pour tous, serveur compris : la personne assignée est un humain du workspace (`23514`) |
 | `tasks` | `tasks_number` (0032) | numéro de la clé `<task_key_prefix>-<n>`, continu par workspace (`clockifai_private.task_counters`) ; une valeur envoyée par un client est ignorée, un upsert rejoué garde son numéro, et le numéro ne change plus ensuite, pour personne |
 | `tasks` | `tasks_parent_guard` (0022), `tasks_cascade_children` (0021) | sous-tâche : parent du même projet, sans parent lui-même, et une tâche qui a des sous-tâches n'en devient pas une ; créée sous une tâche déjà supprimée (hors ligne), elle est supprimée avec elle ; supprimer ou restaurer une tâche emporte ses sous-tâches, la déplacer d'un projet aussi |
 | `timesheet_submissions` | `timesheet_submissions_guard` | une feuille commence `submitted` ; période et propriétaire immuables ; sans `manages()`, seulement `submitted` / `withdrawn` et pas de retour sur une feuille approuvée ; `decided_by` / `decided_at` posés |

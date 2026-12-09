@@ -212,6 +212,10 @@ begin
     (wid, p_site, current_date - 40, 20 * 3600, 130000),
     (wid, p_site, current_date - 14, 20 * 3600, 130000);
   update public.tasks set estimate_seconds = 16 * 3600 where id = t_maq;
+  -- Personne assignée, priorité, échéance (plan 25) : les maquettes pressent, la réunion est en retard.
+  update public.tasks set assignee_id = u_alex, priority = 'high', due_on = current_date + 3 where id = t_maq;
+  update public.tasks set assignee_id = u_alex, due_on = current_date - 1 where id = t_reu;
+  update public.tasks set priority = 'medium' where id = t_rec;
   -- Dépôts rattachés à leur projet (« Toujours rattacher ce dépôt à ce projet ») : les sessions de Claude y arrivent.
   insert into public.activity_rules (workspace_id, user_id, match_kind, pattern, project_id) values
     (wid, u_alex, 'repo', 'github.com/studio-alex/site-boulangerie', p_site),

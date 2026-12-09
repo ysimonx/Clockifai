@@ -181,6 +181,11 @@ class Tasks extends Table {
   /// « À faire ») ; « Terminée » reste `status = 'done'` (plans/23-fiche-de-tache.md, lot 2). Tout membre les change.
   TextColumn get description => text().nullable()();
   TextColumn get stage => text().nullable()();
+  /// Personne assignée (un humain du workspace), priorité (`low`, `medium`, `high`, `urgent` ; nulle : sans
+  /// priorité) et échéance (`yyyy-MM-dd`) : tout membre les change (plans/25-assignation-priorite-echeance.md).
+  TextColumn get assigneeId => text().nullable()();
+  TextColumn get priority => text().nullable()();
+  TextColumn get dueOn => text().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

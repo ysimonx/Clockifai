@@ -23,6 +23,7 @@ import '../../data/repositories/time_entry_repository.dart';
 import '../time_entries/entry_dialog.dart';
 import 'markdown_text.dart';
 import 'task_dialog.dart';
+import 'task_fields.dart';
 import 'task_stage.dart';
 import 'tasks_api.dart';
 
@@ -173,7 +174,8 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
   }
 }
 
-/// Clé, chemin Projet › Tâche, nom, étape, ticket du client ; « Modifier la tâche » pour les managers.
+/// Clé, chemin Projet › Tâche, nom, étape, ticket du client, personne assignée, priorité et échéance ; « Modifier la
+/// tâche » pour les managers.
 class _Header extends StatelessWidget {
   const _Header({required this.task, required this.onBack});
   final Task task;
@@ -232,6 +234,8 @@ class _Header extends StatelessWidget {
                 TicketLink(task: task),
               ]),
           ]),
+          const SizedBox(height: 8),
+          _TaskFieldsRow(task: task),
         ]),
       ),
       if (session.isManager)
@@ -271,6 +275,81 @@ class _StageSelector extends StatelessWidget {
       selected: {current},
       onSelectionChanged: editable ? (picked) => setTaskStage(task, picked.first) : null,
     );
+  }
+}
+
+/// Personne assignée, priorité et échéance (plans/25-assignation-priorite-echeance.md) : tout membre les change.
+class _TaskFieldsRow extends StatelessWidget {
+  const _TaskFieldsRow({required this.task});
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final catalog = context.watch<CatalogController>();
+    final member = assigneeOf(task, catalog);
+    final priority = TaskPriority.of(task.priority);
+    final due = task.dueOn;
+    final now = DateTime.now();
+    final state = dueState(task, now);
+    final dueColor = switch (state) {
+      DueState.late => theme.colorScheme.error,
+      DueState.today => AppColors.of(context).warning,
+      _ => null,
+    };
+    const density = VisualDensity.compact;
+    return Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      PopupMenuButton<String>(
+        tooltip: l.assignee,
+        onSelected: (v) => catalogRepo.updateTask(task.id, assigneeId: Value(v.isEmpty ? null : v)),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: '', child: Text(l.unassigned)),
+          for (final m in assignables(catalog, current: task.assigneeId)) PopupMenuItem(value: m.userId, child: Text(memberName(m))),
+        ],
+        child: Chip(
+          visualDensity: density,
+          avatar: member == null
+              ? const Icon(Icons.person_outline, size: 18)
+              : CircleAvatar(child: Text(memberName(member).characters.first.toUpperCase())),
+          label: Text(member == null ? l.notAssigned : memberName(member)),
+        ),
+      ),
+      PopupMenuButton<String>(
+        tooltip: l.priority,
+        onSelected: (v) => catalogRepo.updateTask(task.id, priority: Value(v.isEmpty ? null : v)),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: '', child: Text(l.noPriority)),
+          for (final p in TaskPriority.values)
+            PopupMenuItem(
+              value: p.value,
+              child: Row(children: [Icon(p.icon, size: 18, color: p.color(context)), const SizedBox(width: 8), Text(p.label(l))]),
+            ),
+        ],
+        child: Chip(
+          visualDensity: density,
+          avatar: Icon(priority?.icon ?? Icons.flag_outlined, size: 18, color: priority?.color(context)),
+          label: Text(priority?.label(l) ?? l.noPriority),
+        ),
+      ),
+      InputChip(
+        visualDensity: density,
+        tooltip: l.dueDate,
+        avatar: Icon(Icons.event, size: 18, color: dueColor),
+        label: Text(
+          due == null
+              ? l.noDueDate
+              : (state == DueState.late ? l.dueLateOn(dueLabel(due, context.localeTag, now)) : dueLabel(due, context.localeTag, now)),
+          style: dueColor == null ? null : TextStyle(color: dueColor),
+        ),
+        onPressed: () async {
+          final d = await pickDueDate(context, due);
+          if (d != null) await catalogRepo.updateTask(task.id, dueOn: Value(d));
+        },
+        onDeleted: due == null ? null : () => catalogRepo.updateTask(task.id, dueOn: const Value(null)),
+        deleteButtonTooltipMessage: l.clearDueDate,
+      ),
+    ]);
   }
 }
 

@@ -5252,6 +5252,37 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _assigneeIdMeta = const VerificationMeta(
+    'assigneeId',
+  );
+  @override
+  late final GeneratedColumn<String> assigneeId = GeneratedColumn<String>(
+    'assignee_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priorityMeta = const VerificationMeta(
+    'priority',
+  );
+  @override
+  late final GeneratedColumn<String> priority = GeneratedColumn<String>(
+    'priority',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dueOnMeta = const VerificationMeta('dueOn');
+  @override
+  late final GeneratedColumn<String> dueOn = GeneratedColumn<String>(
+    'due_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -5300,6 +5331,9 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     number,
     description,
     stage,
+    assigneeId,
+    priority,
+    dueOn,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5400,6 +5434,24 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         stage.isAcceptableOrUnknown(data['stage']!, _stageMeta),
       );
     }
+    if (data.containsKey('assignee_id')) {
+      context.handle(
+        _assigneeIdMeta,
+        assigneeId.isAcceptableOrUnknown(data['assignee_id']!, _assigneeIdMeta),
+      );
+    }
+    if (data.containsKey('priority')) {
+      context.handle(
+        _priorityMeta,
+        priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta),
+      );
+    }
+    if (data.containsKey('due_on')) {
+      context.handle(
+        _dueOnMeta,
+        dueOn.isAcceptableOrUnknown(data['due_on']!, _dueOnMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -5475,6 +5527,18 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.string,
         data['${effectivePrefix}stage'],
       ),
+      assigneeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assignee_id'],
+      ),
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}priority'],
+      ),
+      dueOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}due_on'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5519,6 +5583,12 @@ class Task extends DataClass implements Insertable<Task> {
   /// « À faire ») ; « Terminée » reste `status = 'done'` (plans/23-fiche-de-tache.md, lot 2). Tout membre les change.
   final String? description;
   final String? stage;
+
+  /// Personne assignée (un humain du workspace), priorité (`low`, `medium`, `high`, `urgent` ; nulle : sans
+  /// priorité) et échéance (`yyyy-MM-dd`) : tout membre les change (plans/25-assignation-priorite-echeance.md).
+  final String? assigneeId;
+  final String? priority;
+  final String? dueOn;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? deletedAt;
@@ -5535,6 +5605,9 @@ class Task extends DataClass implements Insertable<Task> {
     this.number,
     this.description,
     this.stage,
+    this.assigneeId,
+    this.priority,
+    this.dueOn,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
@@ -5567,6 +5640,15 @@ class Task extends DataClass implements Insertable<Task> {
     }
     if (!nullToAbsent || stage != null) {
       map['stage'] = Variable<String>(stage);
+    }
+    if (!nullToAbsent || assigneeId != null) {
+      map['assignee_id'] = Variable<String>(assigneeId);
+    }
+    if (!nullToAbsent || priority != null) {
+      map['priority'] = Variable<String>(priority);
+    }
+    if (!nullToAbsent || dueOn != null) {
+      map['due_on'] = Variable<String>(dueOn);
     }
     if (!nullToAbsent || createdAt != null) {
       map['created_at'] = Variable<DateTime>(createdAt);
@@ -5608,6 +5690,15 @@ class Task extends DataClass implements Insertable<Task> {
       stage: stage == null && nullToAbsent
           ? const Value.absent()
           : Value(stage),
+      assigneeId: assigneeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assigneeId),
+      priority: priority == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priority),
+      dueOn: dueOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueOn),
       createdAt: createdAt == null && nullToAbsent
           ? const Value.absent()
           : Value(createdAt),
@@ -5638,6 +5729,9 @@ class Task extends DataClass implements Insertable<Task> {
       number: serializer.fromJson<int?>(json['number']),
       description: serializer.fromJson<String?>(json['description']),
       stage: serializer.fromJson<String?>(json['stage']),
+      assigneeId: serializer.fromJson<String?>(json['assigneeId']),
+      priority: serializer.fromJson<String?>(json['priority']),
+      dueOn: serializer.fromJson<String?>(json['dueOn']),
       createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -5659,6 +5753,9 @@ class Task extends DataClass implements Insertable<Task> {
       'number': serializer.toJson<int?>(number),
       'description': serializer.toJson<String?>(description),
       'stage': serializer.toJson<String?>(stage),
+      'assigneeId': serializer.toJson<String?>(assigneeId),
+      'priority': serializer.toJson<String?>(priority),
+      'dueOn': serializer.toJson<String?>(dueOn),
       'createdAt': serializer.toJson<DateTime?>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -5678,6 +5775,9 @@ class Task extends DataClass implements Insertable<Task> {
     Value<int?> number = const Value.absent(),
     Value<String?> description = const Value.absent(),
     Value<String?> stage = const Value.absent(),
+    Value<String?> assigneeId = const Value.absent(),
+    Value<String?> priority = const Value.absent(),
+    Value<String?> dueOn = const Value.absent(),
     Value<DateTime?> createdAt = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -5696,6 +5796,9 @@ class Task extends DataClass implements Insertable<Task> {
     number: number.present ? number.value : this.number,
     description: description.present ? description.value : this.description,
     stage: stage.present ? stage.value : this.stage,
+    assigneeId: assigneeId.present ? assigneeId.value : this.assigneeId,
+    priority: priority.present ? priority.value : this.priority,
+    dueOn: dueOn.present ? dueOn.value : this.dueOn,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -5720,6 +5823,11 @@ class Task extends DataClass implements Insertable<Task> {
           ? data.description.value
           : this.description,
       stage: data.stage.present ? data.stage.value : this.stage,
+      assigneeId: data.assigneeId.present
+          ? data.assigneeId.value
+          : this.assigneeId,
+      priority: data.priority.present ? data.priority.value : this.priority,
+      dueOn: data.dueOn.present ? data.dueOn.value : this.dueOn,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -5741,6 +5849,9 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('number: $number, ')
           ..write('description: $description, ')
           ..write('stage: $stage, ')
+          ..write('assigneeId: $assigneeId, ')
+          ..write('priority: $priority, ')
+          ..write('dueOn: $dueOn, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -5762,6 +5873,9 @@ class Task extends DataClass implements Insertable<Task> {
     number,
     description,
     stage,
+    assigneeId,
+    priority,
+    dueOn,
     createdAt,
     updatedAt,
     deletedAt,
@@ -5782,6 +5896,9 @@ class Task extends DataClass implements Insertable<Task> {
           other.number == this.number &&
           other.description == this.description &&
           other.stage == this.stage &&
+          other.assigneeId == this.assigneeId &&
+          other.priority == this.priority &&
+          other.dueOn == this.dueOn &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -5800,6 +5917,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<int?> number;
   final Value<String?> description;
   final Value<String?> stage;
+  final Value<String?> assigneeId;
+  final Value<String?> priority;
+  final Value<String?> dueOn;
   final Value<DateTime?> createdAt;
   final Value<DateTime?> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -5817,6 +5937,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.number = const Value.absent(),
     this.description = const Value.absent(),
     this.stage = const Value.absent(),
+    this.assigneeId = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.dueOn = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5835,6 +5958,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.number = const Value.absent(),
     this.description = const Value.absent(),
     this.stage = const Value.absent(),
+    this.assigneeId = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.dueOn = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5855,6 +5981,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<int>? number,
     Expression<String>? description,
     Expression<String>? stage,
+    Expression<String>? assigneeId,
+    Expression<String>? priority,
+    Expression<String>? dueOn,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -5873,6 +6002,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (number != null) 'number': number,
       if (description != null) 'description': description,
       if (stage != null) 'stage': stage,
+      if (assigneeId != null) 'assignee_id': assigneeId,
+      if (priority != null) 'priority': priority,
+      if (dueOn != null) 'due_on': dueOn,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -5893,6 +6025,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<int?>? number,
     Value<String?>? description,
     Value<String?>? stage,
+    Value<String?>? assigneeId,
+    Value<String?>? priority,
+    Value<String?>? dueOn,
     Value<DateTime?>? createdAt,
     Value<DateTime?>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -5911,6 +6046,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
       number: number ?? this.number,
       description: description ?? this.description,
       stage: stage ?? this.stage,
+      assigneeId: assigneeId ?? this.assigneeId,
+      priority: priority ?? this.priority,
+      dueOn: dueOn ?? this.dueOn,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -5957,6 +6095,15 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (stage.present) {
       map['stage'] = Variable<String>(stage.value);
     }
+    if (assigneeId.present) {
+      map['assignee_id'] = Variable<String>(assigneeId.value);
+    }
+    if (priority.present) {
+      map['priority'] = Variable<String>(priority.value);
+    }
+    if (dueOn.present) {
+      map['due_on'] = Variable<String>(dueOn.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5987,6 +6134,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('number: $number, ')
           ..write('description: $description, ')
           ..write('stage: $stage, ')
+          ..write('assigneeId: $assigneeId, ')
+          ..write('priority: $priority, ')
+          ..write('dueOn: $dueOn, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -20810,6 +20960,9 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<int?> number,
   Value<String?> description,
   Value<String?> stage,
+  Value<String?> assigneeId,
+  Value<String?> priority,
+  Value<String?> dueOn,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
   Value<DateTime?> deletedAt,
@@ -20828,6 +20981,9 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<int?> number,
   Value<String?> description,
   Value<String?> stage,
+  Value<String?> assigneeId,
+  Value<String?> priority,
+  Value<String?> dueOn,
   Value<DateTime?> createdAt,
   Value<DateTime?> updatedAt,
   Value<DateTime?> deletedAt,
@@ -20899,6 +21055,21 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get stage => $composableBuilder(
     column: $table.stage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assigneeId => $composableBuilder(
+    column: $table.assigneeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20987,6 +21158,21 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get assigneeId => $composableBuilder(
+    column: $table.assigneeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -21054,6 +21240,17 @@ class $$TasksTableAnnotationComposer
   GeneratedColumn<String> get stage =>
       $composableBuilder(column: $table.stage, builder: (column) => column);
 
+  GeneratedColumn<String> get assigneeId => $composableBuilder(
+    column: $table.assigneeId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get priority =>
+      $composableBuilder(column: $table.priority, builder: (column) => column);
+
+  GeneratedColumn<String> get dueOn =>
+      $composableBuilder(column: $table.dueOn, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -21104,6 +21301,9 @@ class $$TasksTableTableManager
                 Value<int?> number = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<String?> stage = const Value.absent(),
+                Value<String?> assigneeId = const Value.absent(),
+                Value<String?> priority = const Value.absent(),
+                Value<String?> dueOn = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -21121,6 +21321,9 @@ class $$TasksTableTableManager
                 number: number,
                 description: description,
                 stage: stage,
+                assigneeId: assigneeId,
+                priority: priority,
+                dueOn: dueOn,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -21140,6 +21343,9 @@ class $$TasksTableTableManager
                 Value<int?> number = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<String?> stage = const Value.absent(),
+                Value<String?> assigneeId = const Value.absent(),
+                Value<String?> priority = const Value.absent(),
+                Value<String?> dueOn = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -21157,6 +21363,9 @@ class $$TasksTableTableManager
                 number: number,
                 description: description,
                 stage: stage,
+                assigneeId: assigneeId,
+                priority: priority,
+                dueOn: dueOn,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

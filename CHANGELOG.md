@@ -10,6 +10,16 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Tâches : personne assignée, priorité, échéance** : sur la fiche d'une tâche, sous son étape, et dans sa fenêtre,
+  chacun choisit qui s'en occupe (un membre de l'entreprise), sa priorité (Urgente, Haute, Moyenne, Basse) et son
+  échéance, sur n'importe quelle tâche. La liste des tâches les affiche en pastilles (l'échéance en rouge une fois
+  dépassée), les filtre (Mes tâches, En retard, priorité) et les trie (par priorité, par échéance) ; la page Projets
+  les reprend sous chaque tâche. « Aujourd'hui » liste « Mes tâches dues », en retard ou pour le jour même. Une tâche
+  créée par Claude est assignée à la personne qui le pilote. Le suivi de budget partagé au client montre l'échéance
+  de ses tickets, jamais la personne (9 décembre 2026).
+
 ## [0.2.17] — 2026-12-08
 
 ### Ajouté

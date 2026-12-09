@@ -9,13 +9,16 @@ import '../../core/l10n.dart';
 import '../../core/session.dart';
 import '../../core/tickets.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/teammates.dart' show memberName;
 import '../../data/drift/database.dart';
 import '../../data/repositories/catalog_repository.dart' show maxTaskDescription;
+import 'task_fields.dart';
 
 /// Nouvelle tâche, ou modification de [task] : nom, ticket du client (tâches de premier niveau,
-/// plans/19-tickets-clients.md), description (Markdown, plans/23-fiche-de-tache.md) et, pour les managers,
-/// estimation, qui s'écrit comme une durée (« 4h », « 1:30 », « 2,5 »). Sans [project] (liste des tâches), le
-/// projet se choisit dans le dialogue. Renvoie l'id de la tâche.
+/// plans/19-tickets-clients.md), description (Markdown, plans/23-fiche-de-tache.md), personne assignée, priorité et
+/// échéance (plans/25-assignation-priorite-echeance.md) et, pour les managers, estimation, qui s'écrit comme une durée
+/// (« 4h », « 1:30 », « 2,5 »). Sans [project] (liste des tâches), le projet se choisit dans le dialogue. Renvoie l'id
+/// de la tâche.
 Future<String?> showTaskDialog(BuildContext context, {Project? project, Task? task}) =>
     showDialog<String>(context: context, builder: (_) => _TaskDialog(project: project, task: task));
 
@@ -35,6 +38,9 @@ class _TaskDialogState extends State<_TaskDialog> {
   late final _estimate =
       TextEditingController(text: widget.task?.estimateSeconds == null ? '' : formatHm(widget.task!.estimateSeconds!));
   late String? _projectId = widget.project?.id ?? widget.task?.projectId;
+  late String? _assignee = widget.task?.assigneeId;
+  late String? _priority = widget.task?.priority;
+  late String? _due = widget.task?.dueOn;
   String? _ticketError;
   String? _estimateError;
 
@@ -76,7 +82,8 @@ class _TaskDialogState extends State<_TaskDialog> {
     final estimate = Value(seconds == 0 ? null : seconds);
     String id;
     if (t == null) {
-      id = await catalogRepo.createTask(project.workspaceId, project.id, name, ticket: ticket, description: _description.text);
+      id = await catalogRepo.createTask(project.workspaceId, project.id, name,
+          ticket: ticket, description: _description.text, assigneeId: _assignee, priority: _priority, dueOn: _due);
       if (seconds != null && seconds > 0) await catalogRepo.updateTask(id, estimateSeconds: estimate);
     } else {
       id = t.id;
@@ -84,9 +91,28 @@ class _TaskDialogState extends State<_TaskDialog> {
           name: name,
           estimateSeconds: _estimates ? estimate : const Value.absent(),
           ticket: t.parentId == null ? Value(ticket) : const Value.absent(),
-          description: Value(_description.text));
+          description: Value(_description.text),
+          assigneeId: Value(_assignee),
+          priority: Value(_priority),
+          dueOn: Value(_due));
     }
     if (mounted) Navigator.pop(context, id);
+  }
+
+  /// Personne assignée : un humain du workspace, ou personne.
+  Widget _assigneeField(BuildContext context, CatalogController catalog) {
+    final l = context.l10n;
+    final people = assignables(catalog, current: _assignee);
+    return DropdownButtonFormField<String?>(
+      initialValue: people.any((m) => m.userId == _assignee) ? _assignee : null,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: l.assignee),
+      items: [
+        DropdownMenuItem(value: null, child: Text(l.unassigned)),
+        for (final m in people) DropdownMenuItem(value: m.userId, child: Text(memberName(m), overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: (v) => setState(() => _assignee = v),
+    );
   }
 
   /// L'estimation est réservée aux managers (`tasks_guard`).
@@ -139,6 +165,45 @@ class _TaskDialogState extends State<_TaskDialog> {
             maxLength: maxTaskDescription,
             keyboardType: TextInputType.multiline,
             decoration: InputDecoration(labelText: l.taskDescription, hintText: l.descriptionHint, alignLabelWithHint: true),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: _assigneeField(context, catalog)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DropdownButtonFormField<String?>(
+                initialValue: TaskPriority.of(_priority)?.value,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: l.priority),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(l.noPriority)),
+                  for (final p in TaskPriority.values)
+                    DropdownMenuItem(value: p.value, child: Row(children: [
+                      Icon(p.icon, size: 16, color: p.color(context)),
+                      const SizedBox(width: 8),
+                      Text(p.label(l)),
+                    ])),
+                ],
+                onChanged: (v) => setState(() => _priority = v),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: () async {
+              final d = await pickDueDate(context, _due);
+              if (d != null) setState(() => _due = d);
+            },
+            child: InputDecorator(
+              decoration: InputDecoration(
+                labelText: l.dueDate,
+                prefixIcon: const Icon(Icons.event, size: 20),
+                suffixIcon: _due == null
+                    ? null
+                    : IconButton(tooltip: l.clearDueDate, icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _due = null)),
+              ),
+              child: Text(_due == null ? l.noDueDate : dueLabel(_due!, context.localeTag, DateTime.now())),
+            ),
           ),
           if (_estimates) ...[
             const SizedBox(height: 12),

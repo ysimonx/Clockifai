@@ -541,16 +541,20 @@ def process_session(conn: psycopg.Connection, workspace_id: str, pilot_id: str, 
                     project_id, task_id = project_for(conn, workspace_id, rules, ctx)
             if ticket is None and prefs.mode != "off":
                 ticket = _branch_ticket(conn, workspace_id, project_id, ctx["git_branch"])
-            found = ticket_task(conn, workspace_id, session_id, project_id, ticket, title) if ticket else None
+            found = ticket_task(conn, workspace_id, session_id, project_id, ticket, title,
+                                pilot_id=pilot_id) if ticket else None
             if found:
                 # Le ticket est la tâche (dans son projet), le sujet de Claude sa sous-tâche.
                 (project_id, named), emptied = found, None
-                sub, emptied_step = step_task(conn, workspace_id, session_id, project_id, named, goal, None)
+                sub, emptied_step = step_task(conn, workspace_id, session_id, project_id, named, goal, None,
+                                              pilot_id=pilot_id)
             else:
                 # Sujet nommé par Claude pendant cette entrée : il prime sur la tâche reprise de la précédente
                 # (D18) ; son étape en est la sous-tâche (plan 16).
-                named, emptied = subject_task(conn, workspace_id, session_id, project_id, goal, None, prefs, iv.start)
-                sub, emptied_step = step_task(conn, workspace_id, session_id, project_id, named, step, None)
+                named, emptied = subject_task(conn, workspace_id, session_id, project_id, goal, None, prefs, iv.start,
+                                              pilot_id=pilot_id)
+                sub, emptied_step = step_task(conn, workspace_id, session_id, project_id, named, step, None,
+                                              pilot_id=pilot_id)
             task_id = sub or named or task_id
             cur = None
             server_project = (project_id, task_id)
@@ -576,7 +580,7 @@ def process_session(conn: psycopg.Connection, workspace_id: str, pilot_id: str, 
             if ticket is None and prefs.mode != "off" and not human_task:
                 ticket = _branch_ticket(conn, workspace_id, project_id, ctx["git_branch"])
             found = ticket_task(conn, workspace_id, session_id, project_id, ticket, title,
-                                may_move=not human_project) if ticket and not human_task else None
+                                may_move=not human_project, pilot_id=pilot_id) if ticket and not human_task else None
             if found:
                 # Le ticket est la tâche, le sujet de Claude sa sous-tâche ; la tâche d'objectif créée pour l'entrée
                 # avant le ticket, vide, disparaît.
@@ -586,13 +590,13 @@ def process_session(conn: psycopg.Connection, workspace_id: str, pilot_id: str, 
                     "select 1 from clockifai_private.agent_tasks where task_id = %s and session_id = %s",
                     (before, session_id)).fetchone() else None
                 sub, emptied_step = step_task(conn, workspace_id, session_id, project_id, named, goal, task_id,
-                                              entry_id=entry_id)
+                                              entry_id=entry_id, pilot_id=pilot_id)
             else:
                 named, emptied = (None, None) if human_task else subject_task(
                     conn, workspace_id, session_id, project_id, goal, root_task(conn, task_id), prefs, start,
-                    entry_id=entry_id)
+                    entry_id=entry_id, pilot_id=pilot_id)
                 sub, emptied_step = step_task(conn, workspace_id, session_id, project_id, named, step, task_id,
-                                              entry_id=entry_id) if named else (None, None)
+                                              entry_id=entry_id, pilot_id=pilot_id) if named else (None, None)
             if named:
                 task_id = sub or named
                 server_project = (server_project[0] if human_project else project_id, task_id)

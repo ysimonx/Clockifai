@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.18] — 2026-12-09
+
 ### Ajouté
 
 - **Tâches : personne assignée, priorité, échéance** : sur la fiche d'une tâche, sous son étape, et dans sa fenêtre,

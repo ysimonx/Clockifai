@@ -120,6 +120,9 @@ publiés et raccorde `clockifai-web` au reverse proxy commun `~/edge` (modèle `
   `TasksApi`). Le dialogue de tâche (`showTaskDialog`) sert aussi à la page Projets. Étape (`TaskStage` :
   `stage` nulle ou `todo`, `in_progress`, ou `status = 'done'`) et description Markdown (`MarkdownText`, images
   jamais chargées) : tout membre les change (0033) ; Claude passe « en cours » sa tâche (`start_task`, Flask).
+  Personne assignée (un humain, jamais un agent ; le pilote pour une tâche créée par Claude), priorité et échéance
+  (0038, plan 25) : tout membre aussi ; `features/tasks/task_fields.dart` (`TaskPriority`, `dueState`,
+  `TaskBadges`), « Mes tâches dues » dans Aujourd'hui (`features/today/due_tasks.dart`).
   Plans de Claude (lot 3) : volet en ligne (`TasksApi.plans`), caché si `workspaces.agent_plans` est désactivé et
   qu'il n'y en a aucun.
 - Raccourcis clavier : `core/shortcuts.dart` (écoute `HardwareKeyboard` ; une touche seule seulement hors saisie, `plainKey`) ; ceux d'une page dans `PageShortcuts`, ceux de l'app dans la coquille ; palette ⌘K dans `features/commands/`. Annuler : `showUndo` (bandeau, ⌘Z).

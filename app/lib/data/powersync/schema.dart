@@ -118,6 +118,9 @@ const schema = Schema([
     Column.integer('number'),
     Column.text('description'),
     Column.text('stage'),
+    Column.text('assignee_id'),
+    Column.text('priority'),
+    Column.text('due_on'),
     ..._audit,
     ..._softDelete,
   ], indexes: [

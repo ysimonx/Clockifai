@@ -1,5 +1,6 @@
 """Fiche de tâche (plans/23-fiche-de-tache.md) : commits d'une tâche et de ses sous-tâches (lot 1), description et
-étape (lot 2), plans de Claude et reprise d'une tâche par sa clé (lot 3)."""
+étape (lot 2), plans de Claude et reprise d'une tâche par sa clé (lot 3). Personne assignée, priorité et échéance
+(plans/25-assignation-priorite-echeance.md)."""
 
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ def sheet():
     for name in ("pia", "marc"):
         t, uid = signup(name)
         _add_member(owner_t, wid, uid, name)
-        people[name] = t
+        people[name], people[f"{name}_id"] = t, uid
     status, created = api("POST", "/api/tokens", people["pia"], {"workspace_id": wid, "name": "MacBook"})
     assert status == 201, created
     project = str(uuid.uuid4())
@@ -115,6 +116,36 @@ def test_any_member_changes_the_description_and_stage_only(sheet):
     stranger_t, _ = signup("curieux")
     status, rows = _patch(sheet, sheet["goal"], stranger_t, {"stage": "todo"})
     assert status == 200 and rows == []
+
+
+# ---------------------------------------------------------------- plan 25 : personne assignée, priorité, échéance
+def test_claude_tasks_go_to_their_pilot(sheet):
+    """Les tâches créées par une session de Claude (objectif et étape) sont assignées à son pilote."""
+    _, rows = rest("GET", f"tasks?id=in.({sheet['goal']},{sheet['step']})&select=assignee_id", SERVICE)
+    assert [r["assignee_id"] for r in rows] == [sheet["pia_id"]] * 2
+
+
+def test_any_member_assigns_prioritizes_and_dates_any_task(sheet):
+    """« marc », simple membre, n'a pas créé la tâche : il se l'assigne, la priorise et la date, puis efface tout."""
+    change = {"assignee_id": sheet["marc_id"], "priority": "high", "due_on": "2026-12-24"}
+    status, rows = _patch(sheet, sheet["goal"], sheet["marc"], change)
+    assert status == 200 and {k: rows[0][k] for k in change} == change, rows
+    status, rows = _patch(sheet, sheet["goal"], sheet["marc"], {"priority": None, "due_on": None})
+    assert status == 200 and (rows[0]["priority"], rows[0]["due_on"]) == (None, None)
+    status, rows = _patch(sheet, sheet["goal"], sheet["marc"], {"assignee_id": sheet["pia_id"]})
+    assert status == 200 and rows[0]["assignee_id"] == sheet["pia_id"]
+
+
+def test_only_a_person_of_the_workspace_is_assigned(sheet):
+    """Ni un agent, ni quelqu'un d'un autre workspace, même pour un manager ; une priorité inconnue est refusée."""
+    _, agents = rest("GET", f"workspace_members?workspace_id=eq.{sheet['wid']}&kind=eq.agent&select=user_id", SERVICE)
+    _, stranger = signup("ailleurs")
+    for token in (sheet["marc"], sheet["owner"]):
+        for bad in ({"assignee_id": agents[0]["user_id"]}, {"assignee_id": stranger}, {"priority": "p1"}):
+            status, err = _patch(sheet, sheet["goal"], token, bad)
+            assert status >= 400 and err["code"] == "23514", (bad, err)
+    _, rows = rest("GET", f"tasks?id=eq.{sheet['goal']}&select=assignee_id,priority", SERVICE)
+    assert rows == [{"assignee_id": sheet["pia_id"], "priority": None}]
 
 
 # ---------------------------------------------------------------- lot 3 : plans de Claude

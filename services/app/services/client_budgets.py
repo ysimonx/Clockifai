@@ -44,7 +44,7 @@ _CREDITS = """
 # Tickets : tâches de premier niveau des projets du client, avec une estimation ou un ticket.
 _TASKS = """
     select t.id::text as id, t.project_id::text as project_id, p.name as project_name, t.name, t.number,
-           t.ticket_key, t.ticket_url, t.estimate_seconds, t.status, t.updated_at,
+           t.ticket_key, t.ticket_url, t.estimate_seconds, t.status, t.updated_at, t.due_on,
            array(select c.id::text from public.tasks c where c.parent_id = t.id and c.deleted_at is null) as children
       from public.tasks t
       join public.projects p on p.id = t.project_id
@@ -70,6 +70,7 @@ _TEXTS = {
         "history": "Mois précédents", "credits": "Recharges", "no_credit": "Aucune recharge.",
         "date": "Date", "price": "Prix", "tickets": "Tickets", "ticket": "Ticket", "project": "Projet",
         "estimate": "Estimation", "consumed": "Consommé", "done": "terminé", "in_period": "Sur la période",
+        "due": "Échéance", "late": "en retard",
         "billed": "Temps facturé", "detail": "Détail des entrées", "description": "Description",
         "duration": "Durée", "no_entries": "Aucune entrée facturable sur cette période.",
         "pdf": "Télécharger le PDF", "billable_only": "Seul le temps facturable compte.",
@@ -88,6 +89,7 @@ _TEXTS = {
         "history": "Previous months", "credits": "Top-ups", "no_credit": "No top-up.",
         "date": "Date", "price": "Price", "tickets": "Tickets", "ticket": "Ticket", "project": "Project",
         "estimate": "Estimate", "consumed": "Used", "done": "done", "in_period": "In the period",
+        "due": "Due", "late": "overdue",
         "billed": "Billed time", "detail": "Entries", "description": "Description",
         "duration": "Duration", "no_entries": "No billable entries in this period.",
         "pdf": "Download PDF", "billable_only": "Only billable time counts.",
@@ -160,8 +162,11 @@ def budget_lines(projects: list[dict], credits: list[dict], rows: list[dict], tz
     return out
 
 
-def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, start: date, end: date, tz: tzinfo) -> list[dict]:
-    """Tickets ouverts, et ceux terminés pendant la période (d'après leur dernière modification) ; ouverts d'abord."""
+def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, start: date, end: date, tz: tzinfo, *,
+                 today: date | None = None) -> list[dict]:
+    """Tickets ouverts, et ceux terminés pendant la période (d'après leur dernière modification) ; ouverts d'abord.
+    Échéance (plans/25-assignation-priorite-echeance.md) : `late` pour un ticket ouvert dont l'échéance est passée
+    à [today]. Jamais la personne assignée ni la priorité."""
     out = []
     for t in tasks:
         done = t["status"] == "done"
@@ -173,8 +178,10 @@ def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, start: date, end:
             name = name[len(key) + 3:]
         estimate = t["estimate_seconds"] or None
         used = task_used(usage, t["id"], t["children"] or ())
+        due = t.get("due_on")
         out.append({"key": key, "url": t["ticket_url"], "name": name, "project": t["project_name"], "done": done,
-                    "estimate": estimate, "used": used, "percent": used * 100 // estimate if estimate else None})
+                    "estimate": estimate, "used": used, "percent": used * 100 // estimate if estimate else None,
+                    "due": due, "late": bool(due and today and not done and due < today)})
     return sorted(out, key=lambda x: (x["done"], x["project"].lower(), (x["key"] or "").lower(), x["name"].lower()))
 
 
@@ -239,7 +246,7 @@ def page(conn: psycopg.Connection, rep: dict, now: datetime, *, pdf: bool = Fals
         rep, workspace=rep["workspace"], client=info["client"] if info else "", currency=rep["currency"],
         lang=rep["locale"], tz=tz, now=now, start=start, end=end, budgets=budgets,
         tickets=ticket_lines(tasks, consumption(rows, {}, window), info["task_key_prefix"] if info else "CLK",
-                             start, end, tz),
+                             start, end, tz, today=now.astimezone(tz).date()),
         period_rows=[r for r in rows if window[0] <= r["start_at"] < window[1]], detail=detail,
         rounding_minutes=rep["rounding_minutes"], rounding_mode=rep["rounding_mode"], pdf=pdf)
     return Page(html, start, end, budgets)
@@ -372,13 +379,15 @@ _TEMPLATE = """<!doctype html>
   {% endfor %}
 
   {% if tickets %}
+  {% set has_due = tickets | selectattr('due') | list %}
   <h2>{{ t.tickets }}</h2>
   <div class="scroll"><table>
-    <tr><th>{{ t.ticket }}</th><th>{{ t.project }}</th><th class="num">{{ t.estimate }}</th><th class="num">{{ t.consumed }}</th></tr>
+    <tr><th>{{ t.ticket }}</th><th>{{ t.project }}</th>{% if has_due %}<th>{{ t.due }}</th>{% endif %}<th class="num">{{ t.estimate }}</th><th class="num">{{ t.consumed }}</th></tr>
     {% for k in tickets %}
     <tr class="{{ 'done' if k.done else '' }}">
       <td>{% if k.key %}{% if k.url %}<a href="{{ k.url }}" rel="noopener noreferrer">{{ k.key }}</a>{% else %}{{ k.key }}{% endif %} · {% endif %}{{ k.name }}{% if k.done %} <span class="note">({{ t.done }})</span>{% endif %}</td>
       <td>{{ k.project }}</td>
+      {% if has_due %}<td class="{{ 'over-text' if k.late else '' }}" style="white-space: nowrap">{{ day(k.due) if k.due else '' }}{% if k.late %} · {{ t.late }}{% endif %}</td>{% endif %}
       <td class="num">{{ h(k.estimate) if k.estimate else '' }}</td>
       <td class="num {{ 'over-text' if k.percent is not none and k.percent >= 100 else '' }}">{{ h(k.used) }}{% if k.percent is not none %} · {{ k.percent }}{{ ' %' if lang == 'fr' else '%' }}{% endif %}</td>
     </tr>

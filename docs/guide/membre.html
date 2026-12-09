@@ -152,7 +152,9 @@
             toutes d’un coup ; sans proposition, les créneaux vides à <span class="ui">Remplir</span>. Le
             <span class="ui">Bilan du jour</span> compare à l’objectif votre temps, ajouté à ce qui est
             <span class="ui">Couvert par Claude</span> en dehors de vos entrées, et détaille chaque projet, pour vous et
-            pour Claude.</li>
+            pour Claude. Au-dessus, <span class="ui">Mes tâches dues</span> liste les <a href="#taches">tâches</a> qui
+            vous sont assignées et dont l’échéance est passée ou tombe aujourd’hui (les plus en retard d’abord) :
+            touchez-en une pour ouvrir sa fiche.</li>
           <li>Journée encore vide ? <span class="ui">Comme vendredi ?</span> (ou <span class="ui">Comme hier ?</span>)
             montre votre dernière journée travaillée ; <span class="ui">Reprendre la journée</span> la recopie aux mêmes
             heures, avec Annuler dans le bandeau. <span class="ui">Selon le planning</span> confirme plutôt ce que
@@ -415,11 +417,16 @@
         <h2 id="taches">Les tâches et leur fiche</h2>
         <p><span class="ui">Projets et clients</span>, onglet <span class="ui">Tâches</span> : les tâches ouvertes de
           tous les projets, celles travaillées le plus récemment en tête, avec leur clé (« CLK-42 »), leur projet, leurs
-          sous-tâches et la date de leur dernière activité. Cherchez par clé (« CLK-42 », ou simplement « 42 ») ou par
-          nom, sous-tâches et projets archivés compris ; filtrez par projet et par étape (<span class="ui">À
-          faire</span>, <span class="ui">En cours</span>) ; <span class="ui">Terminées</span> ajoute les tâches finies.
-          Selon le réglage <span class="ui">Création de tâches</span>, <span class="ui">Nouvelle tâche</span> en crée
-          une : projet, nom, description, et le ticket d’un client s’il y en a un. Tout fonctionne hors ligne.</p>
+          sous-tâches et la date de leur dernière activité, puis leur priorité, leur échéance (en rouge,
+          « En retard · 3 déc. », une fois passée) et la personne qui s’en occupe. Cherchez par clé (« CLK-42 », ou
+          simplement « 42 ») ou par nom, sous-tâches et projets archivés compris ; filtrez par projet, par étape
+          (<span class="ui">À faire</span>, <span class="ui">En cours</span>) et par priorité ;
+          <span class="ui">Mes tâches</span> ne garde que les vôtres, <span class="ui">En retard</span> celles dont
+          l’échéance est passée, <span class="ui">Terminées</span> ajoute les tâches finies. Triez par
+          <span class="ui">Récentes d’abord</span>, <span class="ui">Par priorité</span> ou
+          <span class="ui">Par échéance</span>. Selon le réglage <span class="ui">Création de tâches</span>,
+          <span class="ui">Nouvelle tâche</span> en crée une : projet, nom, description, le ticket d’un client s’il y
+          en a un, la personne assignée, la priorité et l’échéance. Tout fonctionne hors ligne.</p>
         <p>Touchez une tâche, ici ou dans <span class="ui">Projets</span>, pour ouvrir sa fiche :</p>
         <ul>
           <li>sa clé (touchez-la pour la copier), son projet et son client, le ticket du client et le bouton pour
@@ -428,6 +435,13 @@
             <span class="ui">Terminée</span> : tout le monde passe une tâche ouverte d’« À faire » à « En cours » et
             inversement ; la terminer ou la rouvrir reste aux managers. Claude la passe « En cours » de lui-même quand il
             y travaille ;</li>
+          <li>sous l’étape, la personne assignée (<span class="ui">Non assignée</span>, ou l’un des membres de
+            l’entreprise : jamais un agent Claude), la priorité (<span class="ui">Urgente</span>,
+            <span class="ui">Haute</span>, <span class="ui">Moyenne</span>, <span class="ui">Basse</span> ou
+            <span class="ui">Sans priorité</span>) et l’échéance (la croix la retire). Tout le monde les change, sur
+            n’importe quelle tâche ; une tâche créée par Claude est assignée d’office à la personne qui le pilote.
+            Personne n’est prévenu par email : chacun retrouve les siennes dans <span class="ui">Mes tâches</span> et
+            dans <a href="#aujourdhui">Aujourd’hui</a> ;</li>
           <li><span class="ui">Description</span> : le besoin, les critères d’acceptation, des liens. Tout le monde peut
             l’écrire ou la corriger, en Markdown (# titres, - listes, [liens](https://…), `code`) ; les images ne
             s’affichent pas, seul leur texte de remplacement ;</li>

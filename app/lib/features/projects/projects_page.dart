@@ -20,6 +20,7 @@ import '../../data/drift/database.dart';
 import '../presence/presence_log.dart' show Site;
 import '../presence/presence_settings.dart';
 import '../tasks/task_dialog.dart';
+import '../tasks/task_fields.dart';
 import '../tasks/task_stage.dart';
 import 'budget_watch.dart';
 
@@ -203,13 +204,18 @@ class _ProjectTile extends StatelessWidget {
                 TextSpan(text: title ?? t.name),
               ]),
               style: t.status == 'done' ? TextStyle(decoration: TextDecoration.lineThrough, color: theme.colorScheme.outline) : null),
-          subtitle: t.estimateSeconds == null || t.estimateSeconds! <= 0
+          // Estimation consommée, puis priorité, échéance et personne assignée (plans/25-assignation-priorite-echeance.md).
+          subtitle: (t.estimateSeconds ?? 0) <= 0 && !TaskBadges.any(t, catalog)
               ? null
-              : Text(l.estimateUsed(hours(taskUsed(t)), hours(t.estimateSeconds!)),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                      color: taskUsed(t) >= t.estimateSeconds!
-                          ? theme.colorScheme.error
-                          : (taskUsed(t) * 10 >= t.estimateSeconds! * 8 ? AppColors.of(context).warning : null))),
+              : Wrap(spacing: 12, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if ((t.estimateSeconds ?? 0) > 0)
+                    Text(l.estimateUsed(hours(taskUsed(t)), hours(t.estimateSeconds!)),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: taskUsed(t) >= t.estimateSeconds!
+                                ? theme.colorScheme.error
+                                : (taskUsed(t) * 10 >= t.estimateSeconds! * 8 ? AppColors.of(context).warning : null))),
+                  TaskBadges(task: t),
+                ]),
           trailing: session.isManager
               ? Row(mainAxisSize: MainAxisSize.min, children: [
                   TicketLink(task: t),

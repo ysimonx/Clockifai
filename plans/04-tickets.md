@@ -1,7 +1,8 @@
 # Tickets à la Jira — plan
 
-> Statut : **en cours** (7 décembre 2026) : lot 0, numéro de tâche, fait par le plan 23 (`23-fiche-de-tache.md`),
-> qui reprend aussi une partie du lot S (description, étape) ; **envisagé** pour le reste (11 octobre 2026).
+> Statut : **en cours** (9 décembre 2026) : lot 0, numéro de tâche, fait par le plan 23 (`23-fiche-de-tache.md`) ;
+> lot S fait par les plans 23 (description, étape) et 25 (`25-assignation-priorite-echeance.md` : personne
+> assignée, priorité, échéance) ; **envisagé** pour le lot M (11 octobre 2026).
 >
 > Objectif : savoir si les **tâches** de Clockifai peuvent servir de tickets à la Jira,
 > et jusqu'où aller.
@@ -27,7 +28,7 @@
 | Coût | Ajout | Mise en œuvre | État |
 |---|---|---|---|
 | **XS — lot 0** | Numéro lisible `CLK-42` | §3 | fait (plan 23, 7 décembre 2026) |
-| **S** | Description, personne assignée, priorité, échéance, étape `todo` / `in_progress` / `done` | Colonnes sur `tasks` ; l'étape est une colonne **à part** (`stage`), le statut `active` / `done` reste tel quel (§4). Description et étape : faites par le plan 23 (lot 2, 8 décembre 2026) ; restent personne assignée, priorité, échéance | envisagé (reste) |
+| **S** | Description, personne assignée, priorité, échéance, étape `todo` / `in_progress` / `done` | Colonnes sur `tasks` ; l'étape est une colonne **à part** (`stage`), le statut `active` / `done` reste tel quel (§4). Description et étape : plan 23 (lot 2, 8 décembre 2026) ; personne assignée, priorité, échéance : plan 25 (9 décembre 2026) | fait (plans 23 et 25) |
 | **M** | Tableau kanban, liste « mes tickets », commentaires, historique d'activité | Table `task_comments` synchronisée, trigger d'historique, deux écrans Flutter. La fiche de tâche et la liste des tâches sont faites par le plan 23 (lot 1) ; ce lot y ajoute commentaires et historique | envisagé |
 | **L+ (à éviter)** | Pièces jointes hors connexion, notifications, sprints / backlog, workflows personnalisables, épopées et liens entre tickets, recherche avancée façon JQL | Ce qui fait la taille de Jira ; hors du métier d'un outil de temps | — |
 
@@ -109,5 +110,7 @@ dans Clockifai.
 - 7 décembre 2026 : le **lot 0** est livré par le plan 23 (fiche de tâche), avec une précision : le numéro envoyé par
   un client est ignoré en silence, y compris ensuite (trigger `tasks_number`), plutôt que refusé, pour qu'une ligne
   locale rejouée ne bloque jamais la file d'envoi. Description et étape (lot S) passent au plan 23, lot 2.
+- 9 décembre 2026 : personne assignée, priorité et échéance (fin du lot S) confiées au plan 25 : tout membre les
+  change, une seule personne (un humain), tâches de Claude assignées à leur pilote, aucun email.
 - 8 décembre 2026 : description et étape faites (plan 23, lot 2) ; Claude reprend une tâche par sa clé, donnée à
   `set_current_task` ou dans le nom de la branche (plan 23, lot 3).

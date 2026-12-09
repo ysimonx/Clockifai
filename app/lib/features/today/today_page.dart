@@ -26,6 +26,7 @@ import '../time_entries/own_entries.dart';
 import '../timer/timer_rules.dart' show newEntryViolation;
 import '../timesheet/week_tools.dart' show copyDay;
 import 'day_plan.dart';
+import 'due_tasks.dart';
 import 'quick_place.dart';
 import 'traces.dart';
 
@@ -437,6 +438,9 @@ class _TodayPageState extends State<TodayPage> {
         : _inspector(context, catalog: catalog, b: selected, onConfirm: (b) => confirmDrafts([b]), onDismiss: dismiss, onSaveFresh: saveFresh);
     final summary = _summary(context,
         day: _day, now: now, catalog: catalog, plan: plan, mine: mineRows, loggedMin: loggedMin, claudeMin: claudeMin, draftMin: draftMin, claude: claudeSpans);
+    // Mes tâches en retard ou dues aujourd'hui (plans/25-assignation-priorite-echeance.md), le jour même seulement.
+    final due = _day == _midnight(now) ? dueTasks(catalog, me, now) : const <Task>[];
+    final dueCard = due.isEmpty ? null : DueTasksCard(tasks: due);
     const gap = SizedBox(height: 16);
 
     return LayoutBuilder(builder: (context, c) {
@@ -461,6 +465,7 @@ class _TodayPageState extends State<TodayPage> {
                 // Journée vide à reprendre : « Rien à proposer » n'ajouterait rien.
                 if (copyFrom != null) ...[start(false)!, gap],
                 if (copyFrom == null || drafts.isNotEmpty || gaps.isNotEmpty) ...[toComplete, gap],
+                if (dueCard != null) ...[dueCard, gap],
                 summary,
               ]),
             ),
@@ -473,6 +478,7 @@ class _TodayPageState extends State<TodayPage> {
           gap,
           if (copyFrom != null) ...[start(true)!, gap],
           if (drafts.isNotEmpty) ...[toComplete, gap],
+          if (dueCard != null) ...[dueCard, gap],
           if (mineRows.isNotEmpty) ...[_dayList(context, mineRows, now), gap],
           quick,
           gap,
@@ -493,6 +499,7 @@ class _TodayPageState extends State<TodayPage> {
           gap,
           toComplete,
           gap,
+          if (dueCard != null) ...[dueCard, gap],
           summary,
         ];
       }

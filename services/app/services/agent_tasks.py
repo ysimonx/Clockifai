@@ -101,18 +101,21 @@ def reopen_task(conn, task_id: str | None) -> None:
 
 
 def _create_task(conn, workspace_id: str, project_id: str, session_id: str, name: str,
-                 parent_id: str | None = None, ticket: Ticket | None = None) -> str | None:
+                 parent_id: str | None = None, ticket: Ticket | None = None, *, pilot_id: str | None = None) -> str | None:
     """Nouvelle tâche (ou sous-tâche de [parent_id]), si le workspace laisse tout le monde en créer ; notée dans
-    agent_tasks pour la session. [ticket] : la tâche d'un ticket client (plans/19-tickets-clients.md)."""
+    agent_tasks pour la session. [ticket] : la tâche d'un ticket client (plans/19-tickets-clients.md). Assignée au
+    pilote de la session [pilot_id] s'il est toujours membre du workspace (plans/25-assignation-priorite-echeance.md)."""
     ws = conn.execute("select task_creation from public.workspaces where id = %s", (workspace_id,)).fetchone()
     if not ws or (ws["task_creation"] or "everyone") != "everyone":
         return None
     row = conn.execute(
-        "insert into public.tasks (workspace_id, project_id, name, parent_id, ticket_url, ticket_key) "
-        "select %s, id, %s, %s, %s, %s from public.projects "
-        "where id = %s and workspace_id = %s and deleted_at is null returning id",
-        (workspace_id, name, parent_id, ticket.url if ticket else None, ticket.key if ticket else None, project_id,
-         workspace_id),
+        "insert into public.tasks (workspace_id, project_id, name, parent_id, ticket_url, ticket_key, assignee_id) "
+        "select %(wid)s, id, %(name)s, %(parent)s, %(url)s, %(key)s, "
+        "(select m.user_id from public.workspace_members m where m.workspace_id = %(wid)s and m.user_id = %(pilot)s "
+        "and m.kind <> 'agent' and m.deleted_at is null) "
+        "from public.projects where id = %(pid)s and workspace_id = %(wid)s and deleted_at is null returning id",
+        {"wid": workspace_id, "name": name, "parent": parent_id, "url": ticket.url if ticket else None,
+         "key": ticket.key if ticket else None, "pilot": pilot_id, "pid": project_id},
     ).fetchone()
     if row is None:
         return None
@@ -170,7 +173,7 @@ def _dated(conn, workspace_id: str, project_id: str, name: str, started_at: date
 
 def subject_task(conn, workspace_id: str, session_id: str, project_id: str | None, name: str | None,
                  current_task_id: str | None, prefs: TaskPrefs, started_at: datetime, *,
-                 entry_id: str | None = None) -> tuple[str | None, str | None]:
+                 entry_id: str | None = None, pilot_id: str | None = None) -> tuple[str | None, str | None]:
     """Tâche de l'entrée pour le sujet [name] nommé par Claude (D18), et tâche devenue vide à supprimer une fois
     l'entrée écrite. (None, None) sans projet, sans nom, en mode « off » ou sans droit de création : le nom décrit
     alors l'entrée. [entry_id] : entrée existante, dont la tâche peut être renommée (« préciser = renommer »)."""
@@ -192,7 +195,7 @@ def subject_task(conn, workspace_id: str, session_id: str, project_id: str | Non
                                                      exclude=str(own["id"])))
             return str(row["task_id"]), None
         return _create_task(conn, workspace_id, project_id, session_id,
-                            _dated(conn, workspace_id, project_id, name, started_at, prefs)), None
+                            _dated(conn, workspace_id, project_id, name, started_at, prefs), pilot_id=pilot_id), None
 
     # Une tâche par sujet : préciser le nom renomme la tâche créée pour cette entrée plutôt que d'en ajouter une.
     if entry_id and current_task_id and conn.execute(
@@ -210,11 +213,12 @@ def subject_task(conn, workspace_id: str, session_id: str, project_id: str | Non
         return str(own["id"]), None
     if existing:
         return existing, None
-    return _create_task(conn, workspace_id, project_id, session_id, name), None
+    return _create_task(conn, workspace_id, project_id, session_id, name, pilot_id=pilot_id), None
 
 
 def step_task(conn, workspace_id: str, session_id: str, project_id: str | None, parent_id: str | None,
-              step: str | None, current_task_id: str | None, *, entry_id: str | None = None) -> tuple[str | None, str | None]:
+              step: str | None, current_task_id: str | None, *, entry_id: str | None = None,
+              pilot_id: str | None = None) -> tuple[str | None, str | None]:
     """Sous-tâche de l'étape [step] sous l'objectif [parent_id] (plans/16-sous-taches.md), reprise par son nom ou créée,
     et sous-tâche devenue vide à supprimer. Comme pour l'objectif, préciser l'étape renomme la sous-tâche créée pour
     cette entrée. (None, None) sans étape ou sans droit de création : l'entrée reste sur l'objectif."""
@@ -241,7 +245,7 @@ def step_task(conn, workspace_id: str, session_id: str, project_id: str | None, 
         return str(own["id"]), None
     if existing:
         return existing, None
-    return _create_task(conn, workspace_id, project_id, session_id, step, parent_id=parent_id), None
+    return _create_task(conn, workspace_id, project_id, session_id, step, parent_id=parent_id, pilot_id=pilot_id), None
 
 
 def _ticket_row(conn, workspace_id: str, ticket: Ticket, project_id: str | None) -> dict | None:
@@ -279,7 +283,7 @@ def numbered_task(conn, workspace_id: str, number: int) -> dict | None:
 
 
 def ticket_task(conn, workspace_id: str, session_id: str, project_id: str | None, ticket: Ticket,
-                title: str | None, *, may_move: bool = True) -> tuple[str, str] | None:
+                title: str | None, *, may_move: bool = True, pilot_id: str | None = None) -> tuple[str, str] | None:
     """(projet, tâche) du ticket d'une session (plans/19-tickets-clients.md) : la tâche du ticket dans le projet de
     l'entrée, sinon (si [may_move]) celle d'un autre projet de l'espace, sinon une nouvelle dans le projet, nommée
     « ENG-123 · Titre ». Un titre donné après coup complète le nom de la tâche créée par le serveur (« ENG-123 »),
@@ -301,7 +305,7 @@ def ticket_task(conn, workspace_id: str, session_id: str, project_id: str | None
         if not project_id:
             return None
         task_id = _create_task(conn, workspace_id, project_id, session_id, ticket_task_name(ticket, title),
-                               ticket=ticket)
+                               ticket=ticket, pilot_id=pilot_id)
         return (project_id, task_id) if task_id else None
     task_id = str(row["id"])
     if ticket.url and not row["ticket_url"]:

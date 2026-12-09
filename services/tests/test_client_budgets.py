@@ -67,6 +67,21 @@ def test_tickets_open_and_done_in_the_period():
     assert [(k["key"], k["name"], k["done"]) for k in lines] == [
         ("CLK-42", "Mises à jour", False), ("ENG-7", "Export", False), ("CLK-4", "Fini", True)]
     assert (lines[0]["used"], lines[0]["percent"]) == (450 * 60 + 90 * 60, 90)
+    assert all(k["due"] is None and not k["late"] for k in lines)
+
+
+def test_ticket_due_dates_and_lateness():
+    def task(name: str, **kw) -> dict:
+        return {"id": name, "project_id": "p", "project_name": "Appli", "name": name, "number": 1, "ticket_key": None,
+                "ticket_url": None, "estimate_seconds": 3600, "status": "active", "updated_at": NOW, "children": [], **kw}
+
+    tasks = [task("Passée", due_on=date(2026, 12, 7)), task("Du jour", due_on=date(2026, 12, 8)),
+             task("Finie en retard", due_on=date(2026, 12, 1), status="done"), task("Sans échéance")]
+    lines = ticket_lines(tasks, consumption([], {}, (NOW, NOW)), "CLK", date(2026, 12, 1), date(2026, 12, 31), PARIS,
+                         today=date(2026, 12, 8))
+    late = {k["name"]: (k["due"], k["late"]) for k in lines}
+    assert late == {"Passée": (date(2026, 12, 7), True), "Du jour": (date(2026, 12, 8), False),
+                    "Finie en retard": (date(2026, 12, 1), False), "Sans échéance": (None, False)}
 
 
 def _render(**kw) -> str:
@@ -77,7 +92,8 @@ def _render(**kw) -> str:
     with Flask(__name__).app_context():
         return render(report, workspace="Studio", client="Acme", currency="EUR", lang="fr", tz=PARIS, now=NOW,
                   start=date(2026, 12, 1), end=date(2026, 12, 31),
-                  budgets=budget_lines(projects, credits, ROWS, PARIS, NOW), tickets=[], period_rows=ROWS[2:3],
+                  budgets=budget_lines(projects, credits, ROWS, PARIS, NOW), tickets=kw.pop("tickets", []),
+                  period_rows=ROWS[2:3],
                   detail=detail, rounding_minutes=15, rounding_mode="minimum", **kw)
 
 
@@ -100,6 +116,16 @@ def test_render_hides_amounts_and_shows_the_detail_on_request():
     assert "Mise à jour de Django" in html and "7:30" in html
     assert "Alex" not in html, "aucun nom de personne"
     assert "€" not in html
+
+
+def test_render_shows_due_dates_only_when_a_ticket_has_one():
+    def line(name: str, due: date | None, late: bool) -> dict:
+        return {"key": "CLK-1", "url": None, "name": name, "project": "Appli", "done": False, "estimate": 3600,
+                "used": 1800, "percent": 50, "due": due, "late": late}
+
+    html = _render(tickets=[line("Export", date(2026, 12, 4), True), line("Import", None, False)])
+    assert "<th>Échéance</th>" in html and "4 déc. 2026 · en retard" in html
+    assert "<th>Échéance</th>" not in _render(tickets=[line("Import", None, False)])
 
 
 def test_email_lines():

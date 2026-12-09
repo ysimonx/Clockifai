@@ -3,7 +3,7 @@
 // Claude vient de demo/claude-history.mjs, et la session en direct est envoyée pendant le tournage avec le jeton
 // que la scène « installation » retire de son lien, comme le ferait le plugin.
 import { execSync } from 'node:child_process';
-import { helpers, record } from '../lib/helpers.mjs';
+import { frDay, helpers, record } from '../lib/helpers.mjs';
 import { claudeSession, fetchToken, postEvents, requestLink, usagePayload } from '../lib/claude.mjs';
 import { PUBLIC_APP, PUBLIC_URL, routePublic, startPublicApp } from '../lib/public-instance.mjs';
 
@@ -133,10 +133,20 @@ export async function run(browser, failures) {
         await h.nav('Tâches');
         await h.reveal(/Rappels par SMS/, 420);
         await h.caption(C('Tâches'), 'Suivre ses tâches, sans Jira ni Linear',
-          'Les tâches ouvertes de tous les projets, celles d’Alex comme celles de Claude : leur clé, leur étape et le dernier temps passé. Filtres par projet et par étape, recherche par clé ou par nom.', ROLE, 8000);
+          'Les tâches ouvertes de tous les projets, celles d’Alex comme celles de Claude : clé, étape, dernier temps passé, priorité, échéance et personne assignée. Filtres « Mes tâches », « En retard », par projet, étape ou priorité ; tri par priorité ou par échéance.', ROLE, 9000);
         await h.click(/Rappels par SMS/, 2500);
         await h.caption(C('Tâche'), 'La fiche d’une tâche',
           'Sa clé, à citer dans un commit ou à donner à Claude, son étape (À faire, En cours, Terminée) et le nom de branche à copier.', ROLE, 6500);
+        // Échéance dans quelques jours, sans quitter le mois affiché par le calendrier.
+        const due = new Date();
+        due.setDate(Math.min(due.getDate() + 3, new Date(due.getFullYear(), due.getMonth() + 1, 0).getDate()));
+        await h.click(/Sans priorité/, 900);
+        await h.clickLast(/^Haute$/, 900);
+        await h.click(/Sans échéance/, 1200);
+        await h.click(frDay(due), 600);
+        await h.click(/^OK$/, 1200);
+        await h.caption(C('Tâche'), 'Qui s’en occupe, quoi d’abord, pour quand',
+          'Claude l’a assignée à Alex, qui le pilote. Tout membre change la personne, la priorité et l’échéance ; « Mes tâches dues » les rappelle dans Aujourd’hui.', ROLE, 7000);
         await h.click(/^Ajouter$/, 1200);
         // Le champ du dialogue a déjà le focus ; Entrée y passe à la ligne.
         await h.page.keyboard.type('Moins de rendez-vous oubliés au cabinet Dupuis.\n- SMS la veille, à 18 h\n- seulement aux patients qui l’ont accepté', { delay: 35 });

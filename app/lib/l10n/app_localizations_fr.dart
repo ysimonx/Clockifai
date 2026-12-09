@@ -3453,4 +3453,75 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get billedByTicketHelp =>
       'Chaque tâche est le ticket d\'un client. Claude Code demande le ticket au début de chaque session dans les dépôts de ce projet, s\'il n\'est pas dans votre message ni dans le nom de la branche.';
+
+  @override
+  String get priority => 'Priorité';
+
+  @override
+  String get priorityUrgent => 'Urgente';
+
+  @override
+  String get priorityHigh => 'Haute';
+
+  @override
+  String get priorityMedium => 'Moyenne';
+
+  @override
+  String get priorityLow => 'Basse';
+
+  @override
+  String get noPriority => 'Sans priorité';
+
+  @override
+  String get allPriorities => 'Toutes les priorités';
+
+  @override
+  String get dueDate => 'Échéance';
+
+  @override
+  String get noDueDate => 'Sans échéance';
+
+  @override
+  String get clearDueDate => 'Retirer l\'échéance';
+
+  @override
+  String dueLateOn(String date) {
+    return 'En retard · $date';
+  }
+
+  @override
+  String get assignee => 'Assignée à';
+
+  @override
+  String get unassigned => 'Personne';
+
+  @override
+  String assignedTo(String name) {
+    return 'Assignée à $name';
+  }
+
+  @override
+  String get myTasks => 'Mes tâches';
+
+  @override
+  String get lateTasks => 'En retard';
+
+  @override
+  String get sortRecent => 'Récentes d\'abord';
+
+  @override
+  String get sortByPriority => 'Par priorité';
+
+  @override
+  String get sortByDue => 'Par échéance';
+
+  @override
+  String get dueTasksTitle => 'Mes tâches dues';
+
+  @override
+  String get dueTasksHelp =>
+      'Assignées à vous, en retard ou pour aujourd\'hui.';
+
+  @override
+  String get notAssigned => 'Non assignée';
 }

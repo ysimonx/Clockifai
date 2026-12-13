@@ -89,7 +89,7 @@ Le ticket fixe les règles suivantes :
 |---|---|---|
 | 0 | Plan 26, index `plans/README.md` | fait |
 | 1 | Serveur : migration (`recordings`, `recording_folders`, `time_entries.source_ref`, source `recording`), `POST /api/recordings`, `recordings` dans `GET /api/traces`, routes des correspondances, tests | fait |
-| 2 | `plaud_oauth` (autre dépôt) : option `--clockifai`, envoi après la synchro, README | — |
+| 2 | `plaud_oauth` (autre dépôt) : option `--clockifai`, envoi après la synchro, README. Décrit dans l'issue ysimonx/plaud_oauth#1 (14 décembre 2026), codé sur le MacBook de la synchro | à faire |
 | 3 | App : propositions `recording` dans `planDay`, rangement d'un dossier depuis la proposition et dans Paramètres, entrée confirmée avec sa source, icône, libellés, tests | — |
 | 4 | Documentation : `donnees.md`, `openapi.yaml`, séquence, guide (membre, Aujourd'hui), CHANGELOG ; ticket #3 fermé | — |
 

@@ -40,6 +40,8 @@ streams:
       - SELECT * FROM tags
         WHERE deleted_at IS NULL
           AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = auth.user_id() AND status = 'active' AND deleted_at IS NULL)
+      - SELECT * FROM task_tags
+        WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = auth.user_id() AND status = 'active' AND deleted_at IS NULL)
       - SELECT * FROM time_off_policies
         WHERE deleted_at IS NULL
           AND workspace_id IN (SELECT workspace_id FROM workspace_members WHERE user_id = auth.user_id() AND status = 'active' AND deleted_at IS NULL)

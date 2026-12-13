@@ -3504,6 +3504,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get myTasks => 'Mes tâches';
 
   @override
+  String get allPeople => 'Toutes les personnes';
+
+  @override
+  String get unassignedTasks => 'Non assignées';
+
+  @override
+  String get allTags => 'Tous les tags';
+
+  @override
+  String get removeTag => 'Retirer le tag';
+
+  @override
   String get lateTasks => 'En retard';
 
   @override

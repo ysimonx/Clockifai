@@ -10,6 +10,7 @@ import '../../core/session.dart';
 import '../../core/task_keys.dart';
 import '../../core/text_search.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/teammates.dart' show memberName;
 import '../../data/drift/database.dart';
 import 'task_dialog.dart';
 import 'task_fields.dart';
@@ -19,10 +20,11 @@ import 'task_stage.dart';
 enum TaskSort { recent, priority, due }
 
 /// Tâches de la liste : ouvertes de premier niveau (avec [done], les terminées aussi), d'un projet ou de tous, d'une
-/// étape ou de toutes, d'une priorité ou de toutes ; [assigneeId] : celles de cette personne ; [late] : celles dont
-/// l'échéance est passée. Une recherche porte aussi sur les sous-tâches et les projets archivés, par clé
-/// (« CLK-42 », « clk-42 » ou « 42 ») ou par nom, sans accents ; « Mes tâches » et « En retard » montrent aussi une
-/// sous-tâche retenue pour elle-même, quand sa tâche ne l'est pas. [sort] : les plus récemment travaillées d'abord
+/// étape ou de toutes, d'une priorité ou de toutes ; [assigneeId] : celles de cette personne ; [unassigned] : celles
+/// de personne ; [tagId] : celles qui portent ce tag (plan 27) ; [late] : celles dont l'échéance est passée. Une
+/// recherche porte aussi sur les sous-tâches et les projets archivés, par clé (« CLK-42 », « clk-42 » ou « 42 ») ou
+/// par nom, sans accents ; une personne, un tag et « En retard » montrent aussi une sous-tâche retenue pour
+/// elle-même, quand sa tâche ne l'est pas. [sort] : les plus récemment travaillées d'abord
 /// (puis les plus récentes), par priorité, ou par échéance (les plus proches d'abord, sans échéance à la fin).
 List<Task> taskList(
   CatalogController catalog, {
@@ -34,6 +36,8 @@ List<Task> taskList(
   TaskStage? stage,
   TaskPriority? priority,
   String? assigneeId,
+  bool unassigned = false,
+  String? tagId,
   bool late = false,
   TaskSort sort = TaskSort.recent,
   DateTime? now,
@@ -49,8 +53,10 @@ List<Task> taskList(
       (stage == null || TaskStage.of(t) == stage) &&
       (priority == null || t.priority == priority.value) &&
       (assigneeId == null || t.assigneeId == assigneeId) &&
+      (!unassigned || t.assigneeId == null) &&
+      (tagId == null || catalog.tagIdsOf(t.id).contains(tagId)) &&
       (!late || dueState(t, today) == DueState.late);
-  final personal = assigneeId != null || late;
+  final personal = assigneeId != null || tagId != null || late;
   bool level(Task t) {
     if (t.parentId == null || q.isNotEmpty) return true;
     final parent = catalog.task(t.parentId);
@@ -118,8 +124,11 @@ class _TasksPageState extends State<TasksPage> {
   bool _done = false;
   TaskStage? _stage;
   TaskPriority? _priority;
-  bool _mine = false;
+  // Filtre « Personne » : null (tout le monde), [_me], [_nobody] ou l'identifiant d'un humain du workspace.
+  String? _person;
+  String? _tagId;
   bool _late = false;
+  static const _me = '@me', _nobody = '@nobody';
   TaskSort _sort = TaskSort.recent;
   late final _lastActivity = entriesRepo.watchLastActivity(context.read<SessionController>().workspaceId!);
 
@@ -197,6 +206,34 @@ class _TasksPageState extends State<TasksPage> {
               ],
               onChanged: (v) => setState(() => _priority = v),
             ),
+            DropdownButton<String?>(
+              value: _person == null || _person == _me || _person == _nobody || catalog.memberOf(_person!) != null
+                  ? _person
+                  : null,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(value: null, child: Text(l.allPeople)),
+                DropdownMenuItem(value: _me, child: Text(l.myTasks)),
+                DropdownMenuItem(value: _nobody, child: Text(l.unassignedTasks)),
+                for (final m in assignables(catalog)) DropdownMenuItem(value: m.userId, child: Text(memberName(m))),
+              ],
+              onChanged: (v) => setState(() => _person = v),
+            ),
+            if (catalog.taskTagsInUse.isNotEmpty)
+              DropdownButton<String?>(
+                value: catalog.tag(_tagId ?? '') == null ? null : _tagId,
+                underline: const SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(l.allTags)),
+                  for (final t in catalog.taskTagsInUse)
+                    DropdownMenuItem(value: t.id, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      ColorDot(t.color),
+                      const SizedBox(width: 8),
+                      Text(t.name),
+                    ])),
+                ],
+                onChanged: (v) => setState(() => _tagId = v),
+              ),
             DropdownButton<TaskSort>(
               value: _sort,
               underline: const SizedBox.shrink(),
@@ -207,7 +244,6 @@ class _TasksPageState extends State<TasksPage> {
               ],
               onChanged: (v) => setState(() => _sort = v ?? TaskSort.recent),
             ),
-            FilterChip(label: Text(l.myTasks), selected: _mine, onSelected: (v) => setState(() => _mine = v)),
             FilterChip(label: Text(l.lateTasks), selected: _late, onSelected: (v) => setState(() => _late = v)),
             FilterChip(label: Text(l.showDoneTasks), selected: _done, onSelected: (v) => setState(() => _done = v)),
           ]),
@@ -225,11 +261,19 @@ class _TasksPageState extends State<TasksPage> {
                   done: _done,
                   stage: _stage,
                   priority: _priority,
-                  assigneeId: _mine ? session.userId : null,
+                  assigneeId: _person == _me ? session.userId : (_person == _nobody ? null : _person),
+                  unassigned: _person == _nobody,
+                  tagId: catalog.tag(_tagId ?? '') == null ? null : _tagId,
                   late: _late,
                   sort: _sort);
               if (tasks.isEmpty) {
-                final filtered = _query.isNotEmpty || _projectId != null || _stage != null || _priority != null || _mine || _late;
+                final filtered = _query.isNotEmpty ||
+                    _projectId != null ||
+                    _stage != null ||
+                    _priority != null ||
+                    _person != null ||
+                    _tagId != null ||
+                    _late;
                 return EmptyState(icon: Icons.task_alt, title: l.noTasks, message: filtered ? null : l.noTasksMessage);
               }
               final outline = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);

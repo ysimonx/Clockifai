@@ -299,16 +299,19 @@ class _ProjectPickerDialogState extends State<_ProjectPickerDialog> {
   }
 }
 
-Future<List<String>?> showTagPicker(BuildContext context, List<String> selected) {
+/// Choix d'étiquettes. Créer une étiquette en la tapant : managers seulement, sauf [canCreate] (tout membre, depuis une
+/// tâche : plans/27-etiquettes-des-taches.md).
+Future<List<String>?> showTagPicker(BuildContext context, List<String> selected, {bool? canCreate}) {
   return showDialog<List<String>>(
     context: context,
-    builder: (_) => _TagPickerDialog(selected: selected),
+    builder: (_) => _TagPickerDialog(selected: selected, canCreate: canCreate),
   );
 }
 
 class _TagPickerDialog extends StatefulWidget {
-  const _TagPickerDialog({required this.selected});
+  const _TagPickerDialog({required this.selected, this.canCreate});
   final List<String> selected;
+  final bool? canCreate;
 
   @override
   State<_TagPickerDialog> createState() => _TagPickerDialogState();
@@ -349,7 +352,7 @@ class _TagPickerDialogState extends State<_TagPickerDialog> {
                   title: Row(children: [ColorDot(t.color), const SizedBox(width: 8), Flexible(child: Text(t.name))]),
                   onChanged: (v) => setState(() => v == true ? _selected.add(t.id) : _selected.remove(t.id)),
                 ),
-              if (session.isManager && _query.trim().isNotEmpty && !exact)
+              if ((widget.canCreate ?? session.isManager) && _query.trim().isNotEmpty && !exact)
                 ListTile(
                   leading: const Icon(Icons.add),
                   title: Text(l.createTagNamed(_query.trim())),

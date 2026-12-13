@@ -1,6 +1,6 @@
 """Fiche de tâche (plans/23-fiche-de-tache.md) : commits d'une tâche et de ses sous-tâches (lot 1), description et
 étape (lot 2), plans de Claude et reprise d'une tâche par sa clé (lot 3). Personne assignée, priorité et échéance
-(plans/25-assignation-priorite-echeance.md)."""
+(plans/25-assignation-priorite-echeance.md). Tags des tâches (plans/27-etiquettes-des-taches.md)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from psycopg.rows import dict_row
 
 from .test_activity_api import DSN, SERVICE, SERVICES, _add_member, _ago, _event, api
-from .test_backend import iso, rest, signup
+from .test_backend import iso, rest, signup, upsert
 
 pytestmark = pytest.mark.skipif(__import__("os").environ.get("INTEGRATION") != "1", reason="INTEGRATION=1 requis")
 
@@ -346,3 +346,38 @@ def test_claude_resumes_a_clockifai_task_by_its_key(plans):
 def _entries(session: str) -> list[str]:
     return [str(r["time_entry_id"]) for r in _private(
         "select time_entry_id from clockifai_private.agent_entries where session_id = %s", (session,))]
+
+
+def test_any_member_tags_a_task_and_creates_a_tag_only_managers_change_it(sheet):
+    marc, owner, wid = sheet["marc"], sheet["owner"], sheet["wid"]
+    tag = str(uuid.uuid4())
+    # Un membre crée un tag, comme le connecteur de l'app (upsert) ; un tag archivé, non.
+    assert upsert("tags", marc, {"id": tag, "workspace_id": wid, "name": "IA"})[0] == 201
+    assert upsert("tags", marc, {"id": str(uuid.uuid4()), "workspace_id": wid, "name": "Vieux", "archived": True})[0] == 403
+    # Le renommer ou le reprendre par son identifiant reste aux managers.
+    assert rest("PATCH", f"tags?id=eq.{tag}", marc, {"name": "Autre"}) == (200, [])
+    assert upsert("tags", marc, {"id": tag, "workspace_id": wid, "name": "Pirate"})[0] == 403
+    status, rows = rest("PATCH", f"tags?id=eq.{tag}", owner, {"name": "Confiable à une IA"})
+    assert (status, rows[0]["name"]) == (200, "Confiable à une IA")
+
+    # Tout membre pose le tag sur une tâche ; les autres membres le voient, un intrus non.
+    link = str(uuid.uuid4())
+    assert upsert("task_tags", marc, {"id": link, "workspace_id": wid, "task_id": sheet["goal"], "tag_id": tag})[0] == 201
+    _, rows = rest("GET", f"task_tags?task_id=eq.{sheet['goal']}&select=tag_id", sheet["pia"])
+    assert rows == [{"tag_id": tag}]
+    stranger_t, _ = signup("curieux")
+    assert rest("GET", f"task_tags?task_id=eq.{sheet['goal']}", stranger_t) == (200, [])
+    assert upsert("task_tags", stranger_t, {"id": str(uuid.uuid4()), "workspace_id": wid, "task_id": sheet["step"],
+                                            "tag_id": tag})[0] == 403
+    # Une seule liaison par tâche et par tag.
+    assert upsert("task_tags", marc, {"id": str(uuid.uuid4()), "workspace_id": wid, "task_id": sheet["goal"],
+                                      "tag_id": tag})[0] == 409
+    # Pas de tag d'un autre workspace.
+    _, rows = rest("GET", "workspace_members?select=workspace_id", stranger_t)
+    foreign = str(uuid.uuid4())
+    assert upsert("tags", stranger_t, {"id": foreign, "workspace_id": rows[0]["workspace_id"], "name": "Ailleurs"})[0] == 201
+    assert upsert("task_tags", marc, {"id": str(uuid.uuid4()), "workspace_id": wid, "task_id": sheet["step"],
+                                      "tag_id": foreign})[0] == 403
+    # Retirer le tag : la liaison est supprimée physiquement.
+    assert rest("DELETE", f"task_tags?id=eq.{link}", marc)[0] in (200, 204)
+    assert rest("GET", f"task_tags?id=eq.{link}", SERVICE) == (200, [])

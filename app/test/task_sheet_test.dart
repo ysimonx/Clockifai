@@ -1,5 +1,6 @@
 // Fiche de tâche et liste des tâches (plans/23-fiche-de-tache.md, lots 1 à 3), personne assignée, priorité et
-// échéance (plans/25-assignation-priorite-echeance.md), sur base Drift en mémoire.
+// échéance (plans/25-assignation-priorite-echeance.md), tags et filtre par personne (plans/27-etiquettes-des-taches.md),
+// sur base Drift en mémoire.
 import 'package:clockifai/core/catalog.dart';
 import 'package:clockifai/core/di.dart';
 import 'package:clockifai/core/session.dart';
@@ -426,7 +427,9 @@ void main() {
     expect(find.text('Urgente'), findsOneWidget);
     expect(find.text('En retard · 15 janv. 2020'), findsOneWidget);
     expect(find.text('Marc'), findsOneWidget);
-    await tester.tap(find.text('Mes tâches'));
+    await tester.tap(find.text('Toutes les personnes'));
+    await settle(tester);
+    await tester.tap(find.text('Mes tâches').last);
     await settle(tester);
     expect(find.textContaining('Écran des projets'), findsNothing);
     expect(find.textContaining('CLK-42  Fiche de tâche'), findsOneWidget);
@@ -443,6 +446,90 @@ void main() {
     expect(find.textContaining('CLK-42  Fiche de tâche'), findsOneWidget);
     expect(find.text('Urgente'), findsOneWidget);
     expect(find.text('Yannick'), findsNothing, reason: 'ce sont les miennes');
+    await close(tester);
+  });
+
+  // ------------------------------------------------------------ plan 27 : tags des tâches, filtre par personne
+  test('liste : par tag (une sous-tâche seule si sa tâche ne l’a pas), par personne, non assignées', () async {
+    final ia = await catalogRepo.createTag(ws, 'IA');
+    final client = await catalogRepo.createTag(ws, 'Client');
+    await catalogRepo.setTaskTags(ws, ids['Export']!, [ia]);
+    await catalogRepo.setTaskTags(ws, ids['Écran des projets']!, [ia, client]);
+    await plan('Fiche de tâche', assignee: marc);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final last = await TimeEntryRepository(db).watchLastActivity(ws).first;
+    List<String> names({String? tagId, String? assignee, bool unassigned = false}) => taskList(catalog,
+            prefix: 'CLK', lastActivity: last, tagId: tagId, assigneeId: assignee, unassigned: unassigned)
+        .map((t) => t.name)
+        .toList();
+    expect(names(tagId: ia), ['Export', 'Écran des projets'], reason: 'la sous-tâche vient seule : sa tâche n’a pas le tag');
+    expect(catalog.tagsOfTask(ids['Écran des projets']!).map((t) => t.name), ['Client', 'IA']);
+    expect(catalog.taskTagsInUse.map((t) => t.name), ['Client', 'IA']);
+    expect(names(assignee: marc), ['Fiche de tâche']);
+    expect(names(unassigned: true), ['Écran des projets'], reason: 'ni la terminée, ni la sous-tâche');
+
+    // Retirer un tag supprime la liaison ; remettre le même ne la double pas.
+    await catalogRepo.setTaskTags(ws, ids['Écran des projets']!, [client]);
+    await catalogRepo.setTaskTags(ws, ids['Écran des projets']!, [client]);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(names(tagId: ia), ['Export']);
+    expect(await (db.select(db.taskTags)..where((t) => t.taskId.equals(ids['Écran des projets']!))).get(), hasLength(1));
+
+    // Un tag supprimé disparaît des tâches ; archivé, il reste affiché mais n’est plus proposé.
+    await catalogRepo.updateTag(ia, archived: true);
+    await catalogRepo.deleteTag(client);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(catalog.tagsOfTask(ids['Écran des projets']!), isEmpty);
+    expect(catalog.tagsOfTask(ids['Export']!).single.archived, isTrue);
+    expect(catalog.activeTags, isEmpty);
+  });
+
+  testWidgets('fiche : un membre crée un tag depuis la tâche, puis le retire', (tester) async {
+    TasksApi.override = (_) async => const [];
+    await show(tester, TaskSheetPage(taskId: ids['Écran des projets']!), manager: false);
+    await tester.tap(find.text('Ajouter des tags'));
+    await settle(tester);
+    await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'IA');
+    await settle(tester);
+    await tester.tap(find.text('Créer le tag « IA »'));
+    await settle(tester);
+    await tester.tap(find.text('Appliquer'));
+    await settle(tester);
+    expect(find.text('IA'), findsOneWidget);
+    final links = await tester.runAsync(() => db.select(db.taskTags).get());
+    expect(links!.map((l) => l.taskId), [ids['Écran des projets']]);
+    await tester.tap(find.byTooltip('Retirer le tag'));
+    await settle(tester);
+    expect(find.text('IA'), findsNothing);
+    expect(await tester.runAsync(() => db.select(db.taskTags).get()), isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('liste : tags dans les pastilles, filtres Tag et Personne', (tester) async {
+    await tester.runAsync(() async {
+      final ia = await catalogRepo.createTag(ws, 'IA', color: '#7C3AED');
+      await catalogRepo.setTaskTags(ws, ids['Écran des projets']!, [ia]);
+      await plan('Fiche de tâche', assignee: marc);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await show(tester, const TasksPage());
+    expect(find.text('IA'), findsOneWidget);
+    await tester.tap(find.text('Tous les tags'));
+    await settle(tester);
+    await tester.tap(find.text('IA').last);
+    await settle(tester);
+    expect(find.textContaining('Fiche de tâche'), findsNothing);
+    expect(find.textContaining('Écran des projets'), findsOneWidget);
+    await tester.tap(find.text('IA').first);
+    await settle(tester);
+    await tester.tap(find.text('Tous les tags').last);
+    await settle(tester);
+    await tester.tap(find.text('Toutes les personnes'));
+    await settle(tester);
+    await tester.tap(find.text('Marc').last);
+    await settle(tester);
+    expect(find.textContaining('CLK-42  Fiche de tâche'), findsOneWidget);
+    expect(find.textContaining('Écran des projets'), findsNothing);
     await close(tester);
   });
 }

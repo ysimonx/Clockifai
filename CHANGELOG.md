@@ -10,6 +10,15 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Tags des tâches** : sur la fiche d'une tâche et dans sa fenêtre, chacun pose les tags de l'entreprise (les mêmes
+  que pour les entrées de temps) ou en crée un en le tapant, par exemple pour marquer les tickets qu'on accepte de
+  confier à une IA. La liste des tâches et la page Projets les montrent en couleur ; renommer, recolorer ou archiver
+  un tag reste aux managers (14 décembre 2026).
+- **Liste des tâches, filtres Personne et Tag** : « Personne » (Toutes les personnes, Mes tâches, Non assignées, ou
+  un membre) remplace « Mes tâches » ; « Tag » ne garde que les tâches qui portent ce tag (14 décembre 2026).
+
 ## [0.2.18] — 2026-12-09
 
 ### Ajouté

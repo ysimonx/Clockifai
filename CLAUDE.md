@@ -61,7 +61,7 @@ publiés et raccorde `clockifai-web` au reverse proxy commun `~/edge` (modèle `
 - **Trois endroits à garder alignés** pour toute colonne synchronisée : la migration SQL, `app/lib/data/powersync/schema.dart`, et la table Drift dans `app/lib/data/drift/database.dart` (puis `make app-gen`). Si la table doit être synchronisée, l'ajouter aussi dans `powersync/sync-config.yaml`.
 - Tables Drift posées sur les **vues** PowerSync : pas de `withDefault` (utiliser `clientDefault`), pas d'upsert / `insertOnConflictUpdate` / `RETURNING`, pas de migrations Drift.
 - Dates : écrites en **UTC** ; comparaisons et tris via `epoch()` / `unixepoch()` car le serveur et le client n'emploient pas le même format ISO texte.
-- Suppressions : **soft delete** (`deleted_at`) pour les tables métier ; les Sync Streams filtrent `deleted_at IS NULL`. `time_entry_tags` est supprimé physiquement.
+- Suppressions : **soft delete** (`deleted_at`) pour les tables métier ; les Sync Streams filtrent `deleted_at IS NULL`. `time_entry_tags` et `task_tags` sont supprimés physiquement.
 - Booléens : `integer` 0/1 côté SQLite, acceptés tels quels par Postgres.
 - Après modification de `powersync/sync-config.yaml` : `docker compose … restart powersync`. Les listes littérales `IN ('a','b')` sont refusées dans les sous-requêtes des streams.
 - Cinq flux : `my_profile` (son profil, auto), `workspace_core` (référentiel, auto), `my_time_entries` (données personnelles, auto), `team_data` (tout le workspace, souscrit par `SessionController` pour les managers), `managed_team` (temps, feuilles, absences, planning et relances des collaborateurs d'un chef d'équipe, auto, jointure sur `team_scope` par `(workspace_id, user_id)`).
@@ -122,7 +122,10 @@ publiés et raccorde `clockifai-web` au reverse proxy commun `~/edge` (modèle `
   jamais chargées) : tout membre les change (0033) ; Claude passe « en cours » sa tâche (`start_task`, Flask).
   Personne assignée (un humain, jamais un agent ; le pilote pour une tâche créée par Claude), priorité et échéance
   (0038, plan 25) : tout membre aussi ; `features/tasks/task_fields.dart` (`TaskPriority`, `dueState`,
-  `TaskBadges`), « Mes tâches dues » dans Aujourd'hui (`features/today/due_tasks.dart`).
+  `TaskBadges`), « Mes tâches dues » dans Aujourd'hui (`features/today/due_tasks.dart`). Tags (`task_tags`, 0041,
+  plan 27) : même catalogue que les entrées ; tout membre les pose et en crée un depuis la tâche
+  (`showTagPicker(canCreate: true)`, politique `tags_insert_members`), les managers les gèrent ; filtres Personne et
+  Tag de la liste (`taskList`).
   Plans de Claude (lot 3) : volet en ligne (`TasksApi.plans`), caché si `workspaces.agent_plans` est désactivé et
   qu'il n'y en a aucun.
 - Raccourcis clavier : `core/shortcuts.dart` (écoute `HardwareKeyboard` ; une touche seule seulement hors saisie, `plainKey`) ; ceux d'une page dans `PageShortcuts`, ceux de l'app dans la coquille ; palette ⌘K dans `features/commands/`. Annuler : `showUndo` (bandeau, ⌘Z).

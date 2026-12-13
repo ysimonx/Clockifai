@@ -24,6 +24,7 @@ class CatalogController extends ChangeNotifier {
   List<ClientItem> clients = const [];
   List<Task> tasks = const [];
   List<Tag> tags = const [];
+  List<TaskTag> taskTags = const [];
   List<WorkspaceMember> members = const [];
   List<UserGroup> groups = const [];
   List<UserGroupMember> groupMembers = const [];
@@ -34,6 +35,7 @@ class CatalogController extends ChangeNotifier {
   Map<String, ClientItem> _clientById = const {};
   Map<String, Task> _taskById = const {};
   Map<String, Tag> _tagById = const {};
+  Map<String, List<String>> _tagIdsByTask = const {};
   Map<String, WorkspaceMember> _memberByUser = const {};
 
   String? get workspaceId => _workspaceId;
@@ -49,6 +51,7 @@ class CatalogController extends ChangeNotifier {
     clients = const [];
     tasks = const [];
     tags = const [];
+    taskTags = const [];
     members = const [];
     groups = const [];
     groupMembers = const [];
@@ -61,6 +64,7 @@ class CatalogController extends ChangeNotifier {
       ..add(repo.watchClients(workspaceId).listen((v) => _set(() => clients = v)))
       ..add(repo.watchTasks(workspaceId).listen((v) => _set(() => tasks = v)))
       ..add(repo.watchTags(workspaceId).listen((v) => _set(() => tags = v)))
+      ..add(repo.watchTaskTags(workspaceId).listen((v) => _set(() => taskTags = v)))
       ..add(workspaces.watchMembers(workspaceId).listen((v) => _set(() => members = v)))
       ..add(teams.watchGroups(workspaceId).listen((v) => _set(() => groups = v)))
       ..add(teams.watchGroupMembers(workspaceId).listen((v) => _set(() => groupMembers = v)))
@@ -79,6 +83,11 @@ class CatalogController extends ChangeNotifier {
     _clientById = {for (final c in clients) c.id: c};
     _taskById = {for (final t in tasks) t.id: t};
     _tagById = {for (final t in tags) t.id: t};
+    final byTask = <String, List<String>>{};
+    for (final tt in taskTags) {
+      (byTask[tt.taskId] ??= []).add(tt.tagId);
+    }
+    _tagIdsByTask = byTask;
     _memberByUser = {for (final m in members) m.userId: m};
   }
 
@@ -86,6 +95,17 @@ class CatalogController extends ChangeNotifier {
   ClientItem? client(String? id) => id == null ? null : _clientById[id];
   Task? task(String? id) => id == null ? null : _taskById[id];
   Tag? tag(String id) => _tagById[id];
+
+  /// Identifiants des étiquettes posées sur la tâche [taskId] (plan 27), supprimées comprises.
+  List<String> tagIdsOf(String taskId) => _tagIdsByTask[taskId] ?? const [];
+
+  /// Étiquettes de la tâche [taskId] encore au catalogue (archivées comprises), par nom.
+  List<Tag> tagsOfTask(String taskId) =>
+      [for (final id in tagIdsOf(taskId)) ?tag(id)]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  /// Étiquettes posées sur au moins une tâche, par nom (filtre de la liste des tâches).
+  List<Tag> get taskTagsInUse => {for (final tt in taskTags) ?tag(tt.tagId)}.toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   WorkspaceMember? memberOf(String userId) => _memberByUser[userId];
   ClientItem? clientOfProject(String? projectId) => client(project(projectId)?.clientId);
 

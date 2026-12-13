@@ -2203,6 +2203,10 @@
     }
   },
   "myTasks": "Mes tâches",
+  "allPeople": "Toutes les personnes",
+  "unassignedTasks": "Non assignées",
+  "allTags": "Tous les tags",
+  "removeTag": "Retirer le tag",
   "lateTasks": "En retard",
   "sortRecent": "Récentes d'abord",
   "sortByPriority": "Par priorité",

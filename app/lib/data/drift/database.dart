@@ -240,6 +240,19 @@ class TimeEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Étiquette posée sur une tâche (plan 27) : même catalogue que les entrées ; supprimée physiquement.
+class TaskTags extends Table {
+  TextColumn get id => text().clientDefault(newId)();
+  TextColumn get workspaceId => text()();
+  TextColumn get taskId => text()();
+  TextColumn get tagId => text()();
+  DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DataClassName('TimeEntryTag')
 class TimeEntryTags extends Table {
   TextColumn get id => text().clientDefault(newId)();
@@ -566,6 +579,7 @@ class InvoiceEntries extends Table {
   Projects,
   Tasks,
   Tags,
+  TaskTags,
   TimeEntries,
   TimeEntryTags,
   AgentUsage,

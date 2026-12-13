@@ -151,6 +151,7 @@ const schema = Schema([
     Column.text('created_by'),
     Column.text('updated_by'),
     Column.text('source'),
+    Column.text('source_ref'),
     ..._audit,
     ..._softDelete,
   ], indexes: [

@@ -226,9 +226,12 @@ class TimeEntries extends Table {
   /// Auteur de la saisie (posé par le serveur ; null = la personne elle-même).
   TextColumn get createdBy => text().nullable()();
   TextColumn get updatedBy => text().nullable()();
-  /// Origine : null ou 'app' (saisie), 'kiosk', 'agent' (agent Claude), 'activity' (suggestion acceptée) ;
-  /// posée à la création, jamais modifiée (garde serveur).
+  /// Origine : null ou 'app' (saisie), 'kiosk', 'agent' (agent Claude), 'activity' (suggestion acceptée),
+  /// 'recording' (proposition tirée d'un enregistrement, plan 26) ; posée à la création, jamais modifiée (garde
+  /// serveur).
   TextColumn get source => text().nullable()();
+  /// Ce dont l'entrée est tirée, `plaud:<identifiant>` pour un enregistrement (plan 26) : il n'est plus proposé.
+  TextColumn get sourceRef => text().nullable()();
   DateTimeColumn get createdAt => dateTime().nullable().clientDefault(nowUtc)();
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();

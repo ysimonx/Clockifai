@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.19] — 2026-12-14
+
 ### Ajouté
 
 - **Tags des tâches** : sur la fiche d'une tâche et dans sa fenêtre, chacun pose les tags de l'entreprise (les mêmes

@@ -54,3 +54,4 @@ livrés : on les cite par leur nom de fichier.
 | [23-fiche-de-tache.md](23-fiche-de-tache.md) | Fiche de tâche, ticketing interne sans Jira ni Linear : numéro `CLK-42`, description, étape, commits et plans de Claude | fait | 04, 10, 19 |
 | [24-suivi-de-budget.md](24-suivi-de-budget.md) | Suivi de budget pour les clients : enveloppe, forfait mensuel, carnet d'heures, estimation par ticket ; page du client par lien secret | fait | 18, 22 |
 | [25-assignation-priorite-echeance.md](25-assignation-priorite-echeance.md) | Tâches : personne assignée (le pilote pour celles de Claude), priorité, échéance ; « Mes tâches », « Mes tâches dues », échéance sur la page du client | fait | 04, 23 |
+| [26-enregistrements-plaud.md](26-enregistrements-plaud.md) | Réunions et appels : horaires des enregistrements Plaud, envoyés par `plaud_oauth`, proposés dans « Aujourd'hui » selon une correspondance dossier → projet | en cours | 13 |

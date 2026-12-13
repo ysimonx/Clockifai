@@ -6828,6 +6828,17 @@ class $TimeEntriesTable extends TimeEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sourceRefMeta = const VerificationMeta(
+    'sourceRef',
+  );
+  @override
+  late final GeneratedColumn<String> sourceRef = GeneratedColumn<String>(
+    'source_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -6879,6 +6890,7 @@ class $TimeEntriesTable extends TimeEntries
     createdBy,
     updatedBy,
     source,
+    sourceRef,
     createdAt,
     updatedAt,
     deletedAt,
@@ -7000,6 +7012,12 @@ class $TimeEntriesTable extends TimeEntries
         source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
       );
     }
+    if (data.containsKey('source_ref')) {
+      context.handle(
+        _sourceRefMeta,
+        sourceRef.isAcceptableOrUnknown(data['source_ref']!, _sourceRefMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -7087,6 +7105,10 @@ class $TimeEntriesTable extends TimeEntries
         DriftSqlType.string,
         data['${effectivePrefix}source'],
       ),
+      sourceRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_ref'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -7126,9 +7148,13 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
   final String? createdBy;
   final String? updatedBy;
 
-  /// Origine : null ou 'app' (saisie), 'kiosk', 'agent' (agent Claude), 'activity' (suggestion acceptée) ;
-  /// posée à la création, jamais modifiée (garde serveur).
+  /// Origine : null ou 'app' (saisie), 'kiosk', 'agent' (agent Claude), 'activity' (suggestion acceptée),
+  /// 'recording' (proposition tirée d'un enregistrement, plan 26) ; posée à la création, jamais modifiée (garde
+  /// serveur).
   final String? source;
+
+  /// Ce dont l'entrée est tirée, `plaud:<identifiant>` pour un enregistrement (plan 26) : il n'est plus proposé.
+  final String? sourceRef;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? deletedAt;
@@ -7148,6 +7174,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     this.createdBy,
     this.updatedBy,
     this.source,
+    this.sourceRef,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
@@ -7185,6 +7212,9 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     }
     if (!nullToAbsent || source != null) {
       map['source'] = Variable<String>(source);
+    }
+    if (!nullToAbsent || sourceRef != null) {
+      map['source_ref'] = Variable<String>(sourceRef);
     }
     if (!nullToAbsent || createdAt != null) {
       map['created_at'] = Variable<DateTime>(createdAt);
@@ -7231,6 +7261,9 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       source: source == null && nullToAbsent
           ? const Value.absent()
           : Value(source),
+      sourceRef: sourceRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceRef),
       createdAt: createdAt == null && nullToAbsent
           ? const Value.absent()
           : Value(createdAt),
@@ -7264,6 +7297,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       createdBy: serializer.fromJson<String?>(json['createdBy']),
       updatedBy: serializer.fromJson<String?>(json['updatedBy']),
       source: serializer.fromJson<String?>(json['source']),
+      sourceRef: serializer.fromJson<String?>(json['sourceRef']),
       createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -7288,6 +7322,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       'createdBy': serializer.toJson<String?>(createdBy),
       'updatedBy': serializer.toJson<String?>(updatedBy),
       'source': serializer.toJson<String?>(source),
+      'sourceRef': serializer.toJson<String?>(sourceRef),
       'createdAt': serializer.toJson<DateTime?>(createdAt),
       'updatedAt': serializer.toJson<DateTime?>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -7310,6 +7345,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     Value<String?> createdBy = const Value.absent(),
     Value<String?> updatedBy = const Value.absent(),
     Value<String?> source = const Value.absent(),
+    Value<String?> sourceRef = const Value.absent(),
     Value<DateTime?> createdAt = const Value.absent(),
     Value<DateTime?> updatedAt = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -7333,6 +7369,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     updatedBy: updatedBy.present ? updatedBy.value : this.updatedBy,
     source: source.present ? source.value : this.source,
+    sourceRef: sourceRef.present ? sourceRef.value : this.sourceRef,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -7362,6 +7399,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
       source: data.source.present ? data.source.value : this.source,
+      sourceRef: data.sourceRef.present ? data.sourceRef.value : this.sourceRef,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -7386,6 +7424,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
           ..write('createdBy: $createdBy, ')
           ..write('updatedBy: $updatedBy, ')
           ..write('source: $source, ')
+          ..write('sourceRef: $sourceRef, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -7410,6 +7449,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
     createdBy,
     updatedBy,
     source,
+    sourceRef,
     createdAt,
     updatedAt,
     deletedAt,
@@ -7433,6 +7473,7 @@ class TimeEntry extends DataClass implements Insertable<TimeEntry> {
           other.createdBy == this.createdBy &&
           other.updatedBy == this.updatedBy &&
           other.source == this.source &&
+          other.sourceRef == this.sourceRef &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -7454,6 +7495,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
   final Value<String?> createdBy;
   final Value<String?> updatedBy;
   final Value<String?> source;
+  final Value<String?> sourceRef;
   final Value<DateTime?> createdAt;
   final Value<DateTime?> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -7474,6 +7516,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     this.createdBy = const Value.absent(),
     this.updatedBy = const Value.absent(),
     this.source = const Value.absent(),
+    this.sourceRef = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -7495,6 +7538,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     this.createdBy = const Value.absent(),
     this.updatedBy = const Value.absent(),
     this.source = const Value.absent(),
+    this.sourceRef = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -7518,6 +7562,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     Expression<String>? createdBy,
     Expression<String>? updatedBy,
     Expression<String>? source,
+    Expression<String>? sourceRef,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -7539,6 +7584,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
       if (createdBy != null) 'created_by': createdBy,
       if (updatedBy != null) 'updated_by': updatedBy,
       if (source != null) 'source': source,
+      if (sourceRef != null) 'source_ref': sourceRef,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -7562,6 +7608,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     Value<String?>? createdBy,
     Value<String?>? updatedBy,
     Value<String?>? source,
+    Value<String?>? sourceRef,
     Value<DateTime?>? createdAt,
     Value<DateTime?>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -7583,6 +7630,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
       createdBy: createdBy ?? this.createdBy,
       updatedBy: updatedBy ?? this.updatedBy,
       source: source ?? this.source,
+      sourceRef: sourceRef ?? this.sourceRef,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -7638,6 +7686,9 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
     if (source.present) {
       map['source'] = Variable<String>(source.value);
     }
+    if (sourceRef.present) {
+      map['source_ref'] = Variable<String>(sourceRef.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -7671,6 +7722,7 @@ class TimeEntriesCompanion extends UpdateCompanion<TimeEntry> {
           ..write('createdBy: $createdBy, ')
           ..write('updatedBy: $updatedBy, ')
           ..write('source: $source, ')
+          ..write('sourceRef: $sourceRef, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -21673,6 +21725,7 @@ typedef $$TimeEntriesTableCreateCompanionBuilder =
       Value<String?> createdBy,
       Value<String?> updatedBy,
       Value<String?> source,
+      Value<String?> sourceRef,
       Value<DateTime?> createdAt,
       Value<DateTime?> updatedAt,
       Value<DateTime?> deletedAt,
@@ -21695,6 +21748,7 @@ typedef $$TimeEntriesTableUpdateCompanionBuilder =
       Value<String?> createdBy,
       Value<String?> updatedBy,
       Value<String?> source,
+      Value<String?> sourceRef,
       Value<DateTime?> createdAt,
       Value<DateTime?> updatedAt,
       Value<DateTime?> deletedAt,
@@ -21782,6 +21836,11 @@ class $$TimeEntriesTableFilterComposer
 
   ColumnFilters<String> get source => $composableBuilder(
     column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceRef => $composableBuilder(
+    column: $table.sourceRef,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -21885,6 +21944,11 @@ class $$TimeEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sourceRef => $composableBuilder(
+    column: $table.sourceRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -21963,6 +22027,9 @@ class $$TimeEntriesTableAnnotationComposer
   GeneratedColumn<String> get source =>
       $composableBuilder(column: $table.source, builder: (column) => column);
 
+  GeneratedColumn<String> get sourceRef =>
+      $composableBuilder(column: $table.sourceRef, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -22019,6 +22086,7 @@ class $$TimeEntriesTableTableManager
                 Value<String?> createdBy = const Value.absent(),
                 Value<String?> updatedBy = const Value.absent(),
                 Value<String?> source = const Value.absent(),
+                Value<String?> sourceRef = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -22039,6 +22107,7 @@ class $$TimeEntriesTableTableManager
                 createdBy: createdBy,
                 updatedBy: updatedBy,
                 source: source,
+                sourceRef: sourceRef,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -22061,6 +22130,7 @@ class $$TimeEntriesTableTableManager
                 Value<String?> createdBy = const Value.absent(),
                 Value<String?> updatedBy = const Value.absent(),
                 Value<String?> source = const Value.absent(),
+                Value<String?> sourceRef = const Value.absent(),
                 Value<DateTime?> createdAt = const Value.absent(),
                 Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -22081,6 +22151,7 @@ class $$TimeEntriesTableTableManager
                 createdBy: createdBy,
                 updatedBy: updatedBy,
                 source: source,
+                sourceRef: sourceRef,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

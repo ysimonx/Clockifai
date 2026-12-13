@@ -1,13 +1,14 @@
 """Traces d'une journée pour le journal automatique (plans/13-ux-moderne.md, lots 4 et 11).
 
-  GET    /api/traces?workspace_id=…&from=…&to=…  → {events, commits, calendar}
+  GET    /api/traces?workspace_id=…&from=…&to=…  → {events, commits, calendar, recordings}
   GET    /api/traces/calendar                    → {configured, host}
   PUT    /api/traces/calendar     {url}           → {configured, host}  (adresse vérifiée en lisant l'agenda)
   DELETE /api/traces/calendar                    → 204
 
 `events` : heure et titre des événements de son agenda (adresse iCal privée) ; `commits` : ses propres commits du
-workspace (code_commits, auteur reconnu), avec le dépôt et son projet. Rien n'est enregistré : l'app en tire des
-propositions, que la personne confirme ou non.
+workspace (code_commits, auteur reconnu), avec le dépôt et son projet ; `recordings` : ses enregistrements de réunions
+et d'appels (plan 26, envoyés par `plaud_oauth`), rangés d'après ses correspondances dossier → projet. L'app en tire
+des propositions, que la personne confirme ou non.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from flask import Blueprint, abort, g, jsonify, request
 from ..auth import require_user, require_workspace
 from ..db import connection, fetch_all, fetch_one
 from ..services import calendar
+from ..services import recordings as rec
+from .recordings import load_mappings
 
 bp = Blueprint("traces", __name__)
 
@@ -69,11 +72,45 @@ def traces():
     return jsonify(
         events=events,
         calendar=status,
+        recordings=_recordings(start, end),
         commits=[{
             "sha": c["sha"], "subject": c["subject"], "at": c["at"].isoformat(), "repository": c["repository"],
             "project_id": str(c["project_id"]) if c["project_id"] else None,
         } for c in commits],
     )
+
+
+def _recordings(start: datetime, end: datetime) -> list[dict]:
+    """Ses enregistrements qui touchent la période, avec la description proposée et le projet de leur dossier (aucun
+    sans correspondance : rien n'est deviné). `ref` est la `source_ref` de l'entrée qui en sera tirée."""
+    rows = fetch_all(
+        """
+        select source, external_id, started_at, duration_seconds, title, folder
+          from clockifai_private.recordings
+         where workspace_id = %(wid)s and user_id = %(uid)s and deleted_at is null
+           and started_at < %(end)s and started_at + make_interval(secs => duration_seconds) > %(start)s
+         order by started_at
+        """,
+        {"wid": g.workspace_id, "uid": g.user.id, "start": start, "end": end},
+    )
+    if not rows:
+        return []
+    mappings = load_mappings(g.workspace_id, g.user.id)
+    out = []
+    for r in rows:
+        mapping = rec.resolve_folder(r["folder"], mappings.get(r["source"], {})) or {}
+        out.append({
+            "ref": rec.ref_of(r["source"], r["external_id"]),
+            "source": r["source"],
+            "start": r["started_at"].isoformat(),
+            "end": (r["started_at"] + timedelta(seconds=r["duration_seconds"])).isoformat(),
+            "title": r["title"],
+            "description": rec.description_of(r["title"], r["folder"]),
+            "folder": r["folder"],
+            "project_id": mapping.get("project_id"),
+            "task_id": mapping.get("task_id"),
+        })
+    return out
 
 
 @bp.get("/calendar")

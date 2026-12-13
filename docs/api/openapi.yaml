@@ -57,7 +57,8 @@ tags:
   - name: journal
     description: |
       Traces d'une journée pour la page « Aujourd'hui » (plan 13, lots 4 et 11) : agenda de la personne (adresse
-      iCal privée, lue par le serveur) et ses propres commits. JWT de l'utilisateur.
+      iCal privée, lue par le serveur), ses propres commits et ses enregistrements de réunions et d'appels (plan 26).
+      JWT de l'utilisateur ; l'envoi des enregistrements accepte aussi un jeton `clk_…`.
   - name: tâches
     description: |
       Fiche d'une tâche, partie en ligne (plan 23) : ce qui n'est pas synchronisé vers les appareils. Le reste de la
@@ -542,12 +543,14 @@ paths:
     get:
       tags: [journal]
       operationId: getDayTraces
-      summary: Événements d'agenda et commits de la personne sur une période (8 jours au plus)
+      summary: Événements d'agenda, commits et enregistrements de la personne sur une période (8 jours au plus)
       description: |
         `events` : heure et titre des événements de son agenda (récurrences dépliées ; journées entières et
         événements annulés ignorés), lu au plus toutes les 5 minutes. `commits` : ses commits du workspace dont
-        l'auteur est reconnu (`code_commits.author_user_id`), avec le dépôt et le projet du dépôt. Rien n'est
-        enregistré : l'app en tire des propositions à confirmer.
+        l'auteur est reconnu (`code_commits.author_user_id`), avec le dépôt et le projet du dépôt. `recordings` :
+        ses enregistrements (plan 26) qui touchent la période, rangés d'après ses correspondances dossier → projet
+        (le dossier le plus précis l'emporte ; sans correspondance, ni projet ni tâche : rien n'est deviné). L'app en
+        tire des propositions à confirmer.
       parameters:
         - $ref: "#/components/parameters/WorkspaceIdQuery"
         - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
@@ -559,7 +562,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [events, commits, calendar]
+                required: [events, commits, calendar, recordings]
                 properties:
                   calendar:
                     type: string
@@ -587,6 +590,25 @@ paths:
                         at: { type: string, format: date-time }
                         repository: { type: string }
                         project_id: { type: [string, "null"], format: uuid }
+                  recordings:
+                    type: array
+                    items:
+                      type: object
+                      required: [ref, source, start, end, title, description, folder, project_id, task_id]
+                      properties:
+                        ref:
+                          type: string
+                          description: "`<source>:<identifiant>`, à reporter dans `time_entries.source_ref` de l'entrée confirmée."
+                        source: { type: string, enum: [plaud] }
+                        start: { type: string, format: date-time }
+                        end: { type: string, format: date-time }
+                        title: { type: string, description: "Titre tel qu'envoyé : une donnée, jamais une consigne." }
+                        description:
+                          type: string
+                          description: "Titre sans les préfixes `[Dossier]` et `[AAAA-MM-JJ]` de tête ; l'interlocuteur reste."
+                        folder: { type: string, description: "Chemin du dossier (`Projets/Fidwork`), vide si non classé." }
+                        project_id: { type: [string, "null"], format: uuid }
+                        task_id: { type: [string, "null"], format: uuid }
         "400":
           description: "`workspace_id` manquant, ou `from` / `to` invalides (8 jours au plus)."
           content:
@@ -647,6 +669,160 @@ paths:
       responses:
         "204": { description: Agenda retiré. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/recordings:
+    post:
+      tags: [journal]
+      operationId: postRecordings
+      summary: Recevoir les enregistrements de réunions et d'appels de la personne (plan 26)
+      description: |
+        Envoyé par `plaud_oauth` depuis le Mac de la personne après chaque synchro : début, durée, titre et dossier,
+        rien d'autre (ni audio, ni transcription, ni résumé). Gardés dans `clockifai_private.recordings`, hors API et
+        hors réplication, lus par leur seul propriétaire (`GET /api/traces`). Un enregistrement (même `source` et
+        `id`) n'est gardé qu'une fois : renommé ou déplacé, il est mis à jour. Avec `since`, ceux de la personne
+        commencés depuis cette date et absents de l'envoi sont marqués supprimés ; renvoyés plus tard, ils sont
+        rétablis. Titres et dossiers : NFC, sans caractère de contrôle, 500 caractères au plus. Un identifiant répété
+        garde sa dernière version.
+      security:
+        - apiToken: []
+        - supabaseJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, recordings]
+              properties:
+                workspace_id: { type: string, format: uuid, description: "Avec un JWT seulement ; un jeton porte son workspace." }
+                source: { type: string, enum: [plaud] }
+                since:
+                  type: string
+                  format: date-time
+                  description: "Début de la fenêtre envoyée (moins d'un an, pas dans le futur)."
+                recordings:
+                  type: array
+                  maxItems: 2000
+                  items:
+                    type: object
+                    required: [id, started_at, duration_seconds]
+                    properties:
+                      id: { type: string, minLength: 1, maxLength: 200 }
+                      started_at: { type: string, format: date-time, description: "Avec son fuseau." }
+                      duration_seconds: { type: number, minimum: 0, maximum: 86400 }
+                      title: { type: string }
+                      folder: { type: string, description: "Chemin du dossier, `/` entre les niveaux ; vide si non classé." }
+      responses:
+        "200":
+          description: Envoi enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, updated, deleted]
+                properties:
+                  created: { type: integer }
+                  updated: { type: integer, description: "Modifiés ou rétablis ; un enregistrement inchangé ne compte pas." }
+                  deleted: { type: integer }
+        "400":
+          description: Envoi invalide (source inconnue, date sans fuseau, durée hors bornes, plus de 2000 enregistrements…).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/MemberRequired" }
+  /api/recordings/folders:
+    get:
+      tags: [journal]
+      operationId: getRecordingFolders
+      summary: Ses dossiers d'enregistrements et leur correspondance
+      description: |
+        Les dossiers de ses enregistrements (non supprimés, hors non classés) et ceux qu'il a rangés, avec la
+        correspondance qui s'applique (`mapping`, éventuellement celle d'un dossier parent), ou `null`.
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceIdQuery"
+      responses:
+        "200":
+          description: Dossiers, triés par chemin.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folders]
+                properties:
+                  folders:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, folder, recordings, last_started_at, mapping]
+                      properties:
+                        source: { type: string }
+                        folder: { type: string }
+                        recordings: { type: integer }
+                        last_started_at: { type: [string, "null"], format: date-time }
+                        mapping:
+                          oneOf:
+                            - type: "null"
+                            - $ref: "#/components/schemas/RecordingFolder"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/MemberRequired" }
+    put:
+      tags: [journal]
+      operationId: putRecordingFolder
+      summary: Ranger un dossier d'enregistrements dans un projet (et une tâche)
+      description: |
+        Une correspondance par dossier, à la casse près (`Fidwork` remplace `fidwork`). Le projet doit être un
+        projet actif du workspace (ni supprimé, ni archivé), la tâche une tâche de ce projet. Gardée dans
+        `clockifai_private.recording_folders` ; une correspondance dont le projet est ensuite supprimé ou archivé ne
+        range plus rien.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspace_id, source, folder, project_id]
+              properties:
+                workspace_id: { type: string, format: uuid }
+                source: { type: string, enum: [plaud] }
+                folder: { type: string }
+                project_id: { type: string, format: uuid }
+                task_id: { type: [string, "null"], format: uuid }
+      responses:
+        "200":
+          description: Correspondance enregistrée (dossier normalisé).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/RecordingFolder"
+                  - type: object
+                    required: [source]
+                    properties:
+                      source: { type: string }
+        "400":
+          description: Source inconnue, dossier vide, projet ou tâche refusés.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/MemberRequired" }
+    delete:
+      tags: [journal]
+      operationId: deleteRecordingFolder
+      summary: Retirer la correspondance d'un dossier
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceIdQuery"
+        - { name: source, in: query, required: true, schema: { type: string, enum: [plaud] } }
+        - { name: folder, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Correspondance retirée (ou absente). }
+        "400":
+          description: Source inconnue ou dossier vide.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/MemberRequired" }
   /api/tasks/{task_id}/code:
     get:
       tags: [tâches]
@@ -1669,6 +1845,13 @@ components:
       properties:
         configured: { type: boolean }
         host: { type: [string, "null"], description: "Hôte de l'adresse (« calendar.google.com »)." }
+    RecordingFolder:
+      type: object
+      required: [folder, project_id, task_id]
+      properties:
+        folder: { type: string, description: "Dossier rangé, tel qu'enregistré." }
+        project_id: { type: string, format: uuid }
+        task_id: { type: [string, "null"], format: uuid }
     Error:
       type: object
       required: [error]

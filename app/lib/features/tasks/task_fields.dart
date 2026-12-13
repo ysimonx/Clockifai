@@ -6,6 +6,7 @@ import '../../core/catalog.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/common.dart' show ColorDot;
 import '../../core/widgets/teammates.dart' show memberName;
 import '../../data/drift/database.dart';
 
@@ -86,7 +87,10 @@ class TaskBadges extends StatelessWidget {
 
   /// Vrai si [TaskBadges] affiche quelque chose pour [t].
   static bool any(Task t, CatalogController catalog, {bool assignee = true}) =>
-      TaskPriority.of(t.priority) != null || t.dueOn != null || (assignee && assigneeOf(t, catalog) != null);
+      TaskPriority.of(t.priority) != null ||
+      t.dueOn != null ||
+      (assignee && assigneeOf(t, catalog) != null) ||
+      catalog.tagsOfTask(t.id).isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -133,9 +137,29 @@ class TaskBadges extends StatelessWidget {
             Text(memberName(member), style: small?.copyWith(color: outline)),
           ]),
         ),
+      for (final tag in catalog.tagsOfTask(task.id)) TagLabel(tag),
     ];
     if (children.isEmpty) return const SizedBox.shrink();
     return Wrap(spacing: 12, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: children);
+  }
+}
+
+/// Tag d'une tâche (plans/27-etiquettes-des-taches.md) : pastille de sa couleur et son nom, atténué s'il est archivé.
+class TagLabel extends StatelessWidget {
+  const TagLabel(this.tag, {super.key});
+  final Tag tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Opacity(
+      opacity: tag.archived ? 0.6 : 1,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        ColorDot(tag.color, size: 8),
+        const SizedBox(width: 4),
+        Text(tag.name, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+      ]),
+    );
   }
 }
 

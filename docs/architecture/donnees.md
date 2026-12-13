@@ -9,8 +9,8 @@ pour l'affichage ; la RLS reste la seule vraie barrière. Composants : [composan
 - Toutes les tables métier sont dans `public`, portent `workspace_id` (→ `workspaces`), `created_at`, `updated_at`
   (trigger `set_updated_at` ou équivalent) et, sauf exception ci-dessous, `deleted_at` (soft delete). `user_id`
   référence toujours `auth.users`.
-- Suppression physique (pas de `deleted_at`) : `time_entry_tags`, `user_group_members`, `team_manager_assignments`,
-  `invoice_entries`. `team_scope` est une table dérivée, écrite seulement par `refresh_team_scope()`.
+- Suppression physique (pas de `deleted_at`) : `time_entry_tags`, `task_tags`, `user_group_members`,
+  `team_manager_assignments`, `invoice_entries`. `team_scope` est une table dérivée, écrite seulement par `refresh_team_scope()`.
 - Les lignes soft-deleted sortent des Sync Streams (donc des bases locales) ; Flask les purge après 30 jours
   (`purge_soft_deleted`, voir [composants.md](composants.md)).
 - Toutes les tables de `public` sont dans la publication logique `powersync` et lisibles par `powersync_role`
@@ -38,6 +38,8 @@ erDiagram
   tasks |o--o{ time_entries : "tâche"
   time_entries ||--o{ time_entry_tags : ""
   tags ||--o{ time_entry_tags : ""
+  tasks ||--o{ task_tags : ""
+  tags ||--o{ task_tags : ""
 
   auth_users["auth.users"] {
     uuid id PK
@@ -146,6 +148,11 @@ erDiagram
     uuid time_entry_id FK
     uuid tag_id FK
     uuid user_id "dénormalisé"
+  }
+  task_tags {
+    uuid id PK
+    uuid task_id FK
+    uuid tag_id FK "même catalogue que les entrées (plan 27)"
   }
 ```
 
@@ -383,7 +390,7 @@ Ce que chaque utilisateur connecté reçoit dans sa base locale. Toutes les requ
 | Flux | Souscription | Priorité | Tables | Filtre |
 |---|---|---|---|---|
 | `my_profile` | automatique | 0 | `profiles` | sa propre ligne |
-| `workspace_core` | automatique | 1 | `workspaces`, `workspace_members`, `clients`, `projects`, `tasks`, `tags`, `time_off_policies`, `holidays`, `user_groups`, `user_group_members`, `team_manager_assignments`, `team_scope` | tous les workspaces où l'on est membre actif |
+| `workspace_core` | automatique | 1 | `workspaces`, `workspace_members`, `clients`, `projects`, `tasks`, `tags`, `task_tags`, `time_off_policies`, `holidays`, `user_groups`, `user_group_members`, `team_manager_assignments`, `team_scope` | tous les workspaces où l'on est membre actif |
 | `my_time_entries` | automatique | 2 | `time_entries`, `time_entry_tags`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders` | `user_id` = soi, dans tous ses workspaces |
 | `managed_team` | automatique | 3 | `time_entries`, `time_entry_tags`, `agent_usage`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders` | lignes des collaborateurs encadrés : jointure sur `team_scope` par `(workspace_id, user_id)` avec `manager_id` = soi, rien d'un autre workspace du collaborateur |
 | `team_data` | à la demande, paramètre `workspace_id` | 3 | `time_entries`, `time_entry_tags`, `agent_usage`, `timesheet_submissions`, `time_off_requests`, `time_off_allowances`, `schedule_assignments`, `reminders`, `invoices`, `invoice_items`, `invoice_entries`, `budget_credits` | tout le workspace demandé, si l'on y a un rôle autre que `member` |
@@ -422,9 +429,10 @@ La colonne « Chef d'équipe » décrit ce qu'il gagne sur son périmètre en pl
 | Créer une tâche sur un projet actif | si `task_creation = everyone`, puis la renommer seulement | idem | oui | oui | oui |
 | Changer la description et l'étape d'une tâche (`À faire`, `En cours`) | oui, toute tâche | oui | oui | oui | oui |
 | Assigner une tâche (à un humain du workspace), changer sa priorité et son échéance | oui, toute tâche | oui | oui | oui | oui |
+| Poser ou retirer un tag sur une tâche (`task_tags`, tâche et tag du même workspace) ; créer un tag actif (`tags_insert_members`) | oui, toute tâche | oui | oui | oui | oui |
 | Lire les plans de Claude d'une tâche (Flask) | ceux de son agent | + ceux des agents de son équipe | tous | tous | tous |
 | Supprimer un plan de Claude | les siens | les siens | tous | tous | tous |
-| Gérer clients, projets, tâches, tags | non | non | oui | oui | oui |
+| Gérer clients, projets, tâches, tags (renommer, recolorer, archiver, supprimer un tag) | non | non | oui | oui | oui |
 | Planning : voir | ses affectations | ses affectations | tout | tout | tout |
 | Planning : affecter | non | non | oui | oui | oui |
 | Factures : voir, créer, PDF | non | non | oui | oui | oui |

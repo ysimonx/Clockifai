@@ -418,15 +418,17 @@
         <p><span class="ui">Projets et clients</span>, onglet <span class="ui">Tâches</span> : les tâches ouvertes de
           tous les projets, celles travaillées le plus récemment en tête, avec leur clé (« CLK-42 »), leur projet, leurs
           sous-tâches et la date de leur dernière activité, puis leur priorité, leur échéance (en rouge,
-          « En retard · 3 déc. », une fois passée) et la personne qui s’en occupe. Cherchez par clé (« CLK-42 », ou
-          simplement « 42 ») ou par nom, sous-tâches et projets archivés compris ; filtrez par projet, par étape
-          (<span class="ui">À faire</span>, <span class="ui">En cours</span>) et par priorité ;
-          <span class="ui">Mes tâches</span> ne garde que les vôtres, <span class="ui">En retard</span> celles dont
-          l’échéance est passée, <span class="ui">Terminées</span> ajoute les tâches finies. Triez par
+          « En retard · 3 déc. », une fois passée), la personne qui s’en occupe et leurs tags. Cherchez par clé
+          (« CLK-42 », ou simplement « 42 ») ou par nom, sous-tâches et projets archivés compris ; filtrez par projet,
+          par étape (<span class="ui">À faire</span>, <span class="ui">En cours</span>), par priorité, par personne
+          (<span class="ui">Toutes les personnes</span>, <span class="ui">Mes tâches</span>,
+          <span class="ui">Non assignées</span>, ou un membre) et par tag (<span class="ui">Tous les tags</span>, ou
+          l’un de ceux posés sur une tâche) ; <span class="ui">En retard</span> ne garde que celles dont l’échéance est
+          passée, <span class="ui">Terminées</span> ajoute les tâches finies. Triez par
           <span class="ui">Récentes d’abord</span>, <span class="ui">Par priorité</span> ou
           <span class="ui">Par échéance</span>. Selon le réglage <span class="ui">Création de tâches</span>,
           <span class="ui">Nouvelle tâche</span> en crée une : projet, nom, description, le ticket d’un client s’il y
-          en a un, la personne assignée, la priorité et l’échéance. Tout fonctionne hors ligne.</p>
+          en a un, la personne assignée, la priorité, l’échéance et les tags. Tout fonctionne hors ligne.</p>
         <p>Touchez une tâche, ici ou dans <span class="ui">Projets</span>, pour ouvrir sa fiche :</p>
         <ul>
           <li>sa clé (touchez-la pour la copier), son projet et son client, le ticket du client et le bouton pour
@@ -442,6 +444,11 @@
             n’importe quelle tâche ; une tâche créée par Claude est assignée d’office à la personne qui le pilote.
             Personne n’est prévenu par email : chacun retrouve les siennes dans <span class="ui">Mes tâches</span> et
             dans <a href="#aujourdhui">Aujourd’hui</a> ;</li>
+          <li>à côté, ses tags : <span class="ui">Ajouter des tags</span> ouvre le sélecteur, où l’on coche les tags
+            de l’entreprise (les mêmes que pour les entrées de temps) ou en crée un en le tapant (« Créer le tag
+            « … » »), par exemple pour marquer les tickets qu’on accepte de confier à une IA ; la croix d’un tag le
+            retire de la tâche. Tout le monde les pose, sur n’importe quelle tâche ; renommer, recolorer ou archiver un
+            tag reste aux managers ;</li>
           <li><span class="ui">Description</span> : le besoin, les critères d’acceptation, des liens. Tout le monde peut
             l’écrire ou la corriger, en Markdown (# titres, - listes, [liens](https://…), `code`) ; les images ne
             s’affichent pas, seul leur texte de remplacement ;</li>

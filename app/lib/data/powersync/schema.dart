@@ -158,6 +158,15 @@ const schema = Schema([
     Index('entries_user_start', [IndexedColumn('user_id'), IndexedColumn('start_at')]),
     Index('entries_ws_start', [IndexedColumn('workspace_id'), IndexedColumn('start_at')]),
   ], ignoreEmptyUpdates: true),
+  // Étiquettes des tâches (plan 27) : même catalogue que les entrées, supprimées physiquement.
+  Table('task_tags', [
+    Column.text('workspace_id'),
+    Column.text('task_id'),
+    Column.text('tag_id'),
+    ..._audit,
+  ], indexes: [
+    Index('task_tags_task', [IndexedColumn('task_id')]),
+  ]),
   Table('time_entry_tags', [
     Column.text('workspace_id'),
     Column.text('user_id'),

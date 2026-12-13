@@ -112,5 +112,7 @@ dans Clockifai.
   locale rejouée ne bloque jamais la file d'envoi. Description et étape (lot S) passent au plan 23, lot 2.
 - 9 décembre 2026 : personne assignée, priorité et échéance (fin du lot S) confiées au plan 25 : tout membre les
   change, une seule personne (un humain), tâches de Claude assignées à leur pilote, aucun email.
+- 14 décembre 2026 : tags des tâches (catalogue des entrées, posés et créés par tout membre) et filtre par
+  personne de la liste des tâches confiés au plan 27 (`27-etiquettes-des-taches.md`, ticket GitHub #1).
 - 8 décembre 2026 : description et étape faites (plan 23, lot 2) ; Claude reprend une tâche par sa clé, donnée à
   `set_current_task` ou dans le nom de la branche (plan 23, lot 3).

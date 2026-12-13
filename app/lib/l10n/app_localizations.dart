@@ -5796,6 +5796,30 @@ abstract class AppLocalizations {
   /// **'Mes tâches'**
   String get myTasks;
 
+  /// No description provided for @allPeople.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes les personnes'**
+  String get allPeople;
+
+  /// No description provided for @unassignedTasks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Non assignées'**
+  String get unassignedTasks;
+
+  /// No description provided for @allTags.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tous les tags'**
+  String get allTags;
+
+  /// No description provided for @removeTag.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer le tag'**
+  String get removeTag;
+
   /// No description provided for @lateTasks.
   ///
   /// In fr, this message translates to:

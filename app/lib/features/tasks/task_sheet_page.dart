@@ -349,6 +349,26 @@ class _TaskFieldsRow extends StatelessWidget {
         onDeleted: due == null ? null : () => catalogRepo.updateTask(task.id, dueOn: const Value(null)),
         deleteButtonTooltipMessage: l.clearDueDate,
       ),
+      // Tags (plan 27) : tout membre les pose, les retire, et en crée un en le tapant.
+      for (final tag in catalog.tagsOfTask(task.id))
+        InputChip(
+          visualDensity: density,
+          avatar: ColorDot(tag.color),
+          label: Text(tag.name),
+          onDeleted: () => catalogRepo.setTaskTags(
+              task.workspaceId, task.id, catalog.tagIdsOf(task.id).where((id) => id != tag.id)),
+          deleteButtonTooltipMessage: l.removeTag,
+        ),
+      ActionChip(
+        visualDensity: density,
+        tooltip: l.tags,
+        avatar: const Icon(Icons.sell_outlined, size: 18),
+        label: Text(l.addTags),
+        onPressed: () async {
+          final picked = await showTagPicker(context, catalog.tagIdsOf(task.id), canCreate: true);
+          if (picked != null) await catalogRepo.setTaskTags(task.workspaceId, task.id, picked);
+        },
+      ),
     ]);
   }
 }

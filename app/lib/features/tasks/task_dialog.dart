@@ -9,6 +9,7 @@ import '../../core/l10n.dart';
 import '../../core/session.dart';
 import '../../core/tickets.dart';
 import '../../core/widgets/common.dart';
+import '../../core/widgets/pickers.dart' show showTagPicker;
 import '../../core/widgets/teammates.dart' show memberName;
 import '../../data/drift/database.dart';
 import '../../data/repositories/catalog_repository.dart' show maxTaskDescription;
@@ -41,6 +42,7 @@ class _TaskDialogState extends State<_TaskDialog> {
   late String? _assignee = widget.task?.assigneeId;
   late String? _priority = widget.task?.priority;
   late String? _due = widget.task?.dueOn;
+  late List<String> _tags = widget.task == null ? [] : [...context.read<CatalogController>().tagIdsOf(widget.task!.id)];
   String? _ticketError;
   String? _estimateError;
 
@@ -96,6 +98,7 @@ class _TaskDialogState extends State<_TaskDialog> {
           priority: Value(_priority),
           dueOn: Value(_due));
     }
+    await catalogRepo.setTaskTags(project.workspaceId, id, _tags);
     if (mounted) Navigator.pop(context, id);
   }
 
@@ -203,6 +206,21 @@ class _TaskDialogState extends State<_TaskDialog> {
                     : IconButton(tooltip: l.clearDueDate, icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _due = null)),
               ),
               child: Text(_due == null ? l.noDueDate : dueLabel(_due!, context.localeTag, DateTime.now())),
+            ),
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: () async {
+              final picked = await showTagPicker(context, _tags, canCreate: true);
+              if (picked != null) setState(() => _tags = picked);
+            },
+            child: InputDecorator(
+              decoration: InputDecoration(labelText: l.tags, prefixIcon: const Icon(Icons.sell_outlined, size: 20)),
+              child: _tags.isEmpty
+                  ? Text(l.noTags)
+                  : Wrap(spacing: 12, runSpacing: 4, children: [
+                      for (final tag in [for (final id in _tags) ?catalog.tag(id)]) TagLabel(tag),
+                    ]),
             ),
           ),
           if (_estimates) ...[

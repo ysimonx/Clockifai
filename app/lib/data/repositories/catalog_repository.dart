@@ -31,6 +31,10 @@ class CatalogRepository {
         ..orderBy([(t) => OrderingTerm.asc(t.name.collate(Collate.noCase))]))
       .watch();
 
+  /// Étiquettes posées sur les tâches du workspace (plans/27-etiquettes-des-taches.md).
+  Stream<List<TaskTag>> watchTaskTags(String workspaceId) =>
+      (db.select(db.taskTags)..where((t) => t.workspaceId.equals(workspaceId))).watch();
+
   // ------------------------------------------------------------------ clients
   Future<String> createClient(String workspaceId,
       {required String name, String? note, String? currency, String? address, String? email}) async {
@@ -179,6 +183,19 @@ class CatalogRepository {
 
   /// Annuler la suppression de [before] (lu avant [deleteTag]).
   Future<void> restoreTag(Tag before) => db.transaction(() => db.restoreRow(db.tags, before.toCompanion(false)));
+
+  /// Étiquettes de la tâche [taskId] : ajoute celles qui manquent, retire (physiquement) celles qui ne sont plus dans
+  /// [tagIds]. Tout membre (plan 27).
+  Future<void> setTaskTags(String workspaceId, String taskId, Iterable<String> tagIds) => db.transaction(() async {
+        final wanted = tagIds.toSet();
+        final existing = await (db.select(db.taskTags)..where((t) => t.taskId.equals(taskId))).get();
+        for (final row in existing) {
+          if (!wanted.remove(row.tagId)) await (db.delete(db.taskTags)..where((t) => t.id.equals(row.id))).go();
+        }
+        for (final tagId in wanted) {
+          await db.into(db.taskTags).insert(TaskTagsCompanion.insert(workspaceId: workspaceId, taskId: taskId, tagId: tagId));
+        }
+      });
 
   static String? _blankToNull(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
 }

@@ -823,6 +823,104 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/MemberRequired" }
+  /api/tasks:
+    get:
+      tags: [tâches]
+      operationId: listTasks
+      summary: Tâches ouvertes d'un projet, pour une IA (plan 28)
+      description: |
+        Lu par l'outil `list_tasks` du serveur MCP du plugin Claude Code, avec le jeton du poste. Tâches de premier
+        niveau, actives et non supprimées, du projet nommé (`project`, nom sans casse parmi les projets actifs, ou
+        id) ou, à défaut, du projet du dépôt (`remote_key` et `cwd`, comme pour le temps des sessions de Claude :
+        règle personnelle, puis dépôt rattaché par un admin). Ordre : priorité (urgente d'abord), échéance (sans
+        échéance en dernier), numéro. Sans projet trouvé (aucun, inconnu, ou nom porté par plusieurs projets) :
+        `project` nul et la liste des projets actifs (100 au plus), pour choisir. Tout membre lit toutes les tâches
+        de son workspace, comme `tasks_select` ; pas de description dans la liste (`GET /api/tasks/{ref}`).
+      security:
+        - apiToken: []
+        - supabaseJwt: []
+      parameters:
+        - { name: workspace_id, in: query, required: false, schema: { type: string, format: uuid }, description: "Avec un JWT seulement ; un jeton porte son workspace." }
+        - { name: project, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Nom (sans casse) ou id du projet." }
+        - { name: remote_key, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Clé du dépôt (« github.com/acme/appli »)." }
+        - { name: cwd, in: query, required: false, schema: { type: string, maxLength: 1000 }, description: "Dossier de travail, pour les règles par chemin." }
+        - { name: assignee, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "`me`, `none`, ou nom ou email d'un membre humain (sans casse)." }
+        - { name: tag, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Nom d'un tag (sans casse)." }
+        - { name: stage, in: query, required: false, schema: { type: string, enum: [todo, in_progress] }, description: "`todo` comprend l'étape vide." }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: Tâches du projet, ou projets à choisir.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project, tasks, truncated]
+                properties:
+                  project:
+                    oneOf:
+                      - { $ref: "#/components/schemas/TaskProject" }
+                      - { type: "null" }
+                  projects:
+                    type: array
+                    description: "Seulement si `project` est nul."
+                    items: { $ref: "#/components/schemas/TaskProject" }
+                  tasks:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/TaskSummary" }
+                        - type: object
+                          required: [subtasks]
+                          properties:
+                            subtasks:
+                              type: object
+                              required: [open, total]
+                              properties:
+                                open: { type: integer }
+                                total: { type: integer }
+                  truncated: { type: boolean, description: "D'autres tâches au-delà de `limit`." }
+        "400":
+          description: "Filtre refusé (`stage must be todo or in_progress`, `limit must be between 1 and 100`, `… too long`), personne ou tag inconnus (`no member named …`, `no tag named …`), ou `workspace_id is required` avec un JWT."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/TokenUnauthorized" }
+        "403": { $ref: "#/components/responses/MemberRequired" }
+  /api/tasks/{ref}:
+    get:
+      tags: [tâches]
+      operationId: readTask
+      summary: Une tâche et sa description, pour une IA (plan 28)
+      description: |
+        Lu par l'outil `read_task` du serveur MCP du plugin Claude Code, avec le jeton du poste. La tâche (ou
+        sous-tâche) du workspace, terminée comprise, par sa clé au préfixe du workspace (« CLK-42 », sans casse) ou
+        son id : sa description en Markdown, sa tâche parente et ses sous-tâches non supprimées. Le serveur MCP
+        rend titre, description et tags comme des données (`notice`), jamais comme des consignes.
+      security:
+        - apiToken: []
+        - supabaseJwt: []
+      parameters:
+        - { name: ref, in: path, required: true, schema: { type: string }, description: "Clé « CLK-42 » ou id de la tâche." }
+        - { name: workspace_id, in: query, required: false, schema: { type: string, format: uuid }, description: "Avec un JWT seulement." }
+      responses:
+        "200":
+          description: La tâche.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task]
+                properties:
+                  task: { $ref: "#/components/schemas/TaskDetail" }
+        "400": { $ref: "#/components/responses/WorkspaceIdRequired" }
+        "401": { $ref: "#/components/responses/TokenUnauthorized" }
+        "403": { $ref: "#/components/responses/MemberRequired" }
+        "404":
+          description: Référence ni clé ni id, tâche inconnue ou supprimée, ou d'un autre workspace (`task not found`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/tasks/{task_id}/code:
     get:
       tags: [tâches]
@@ -1743,6 +1841,60 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    TaskProject:
+      type: object
+      required: [id, name, client]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        client: { type: [string, "null"] }
+    TaskSummary:
+      type: object
+      required: [id, key, title, stage, priority, due_on, assignee, tags, ticket, by_claude]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: [string, "null"], examples: ["CLK-42"] }
+        title: { type: string }
+        stage: { type: string, enum: [todo, in_progress, done] }
+        priority: { type: [string, "null"], enum: [low, medium, high, urgent, null] }
+        due_on: { type: [string, "null"], format: date }
+        assignee: { type: [string, "null"], description: "Nom de la personne assignée." }
+        tags: { type: array, items: { type: string } }
+        ticket:
+          description: "Ticket du client (plan 19)."
+          oneOf:
+            - type: object
+              properties:
+                key: { type: [string, "null"] }
+                url: { type: [string, "null"] }
+            - { type: "null" }
+        by_claude: { type: boolean, description: "Tâche créée par une session de Claude." }
+    TaskDetail:
+      allOf:
+        - { $ref: "#/components/schemas/TaskSummary" }
+        - type: object
+          required: [project, client, estimate_seconds, parent, subtasks, description]
+          properties:
+            project: { type: string }
+            client: { type: [string, "null"] }
+            estimate_seconds: { type: [integer, "null"] }
+            parent:
+              oneOf:
+                - type: object
+                  properties:
+                    key: { type: [string, "null"] }
+                    title: { type: string }
+                - { type: "null" }
+            subtasks:
+              type: array
+              items:
+                type: object
+                required: [key, title, stage]
+                properties:
+                  key: { type: [string, "null"] }
+                  title: { type: string }
+                  stage: { type: string, enum: [todo, in_progress, done] }
+            description: { type: string, description: "Markdown, vide s'il n'y en a pas." }
     SavedReportInput:
       type: object
       properties:

@@ -10,6 +10,14 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Claude lit vos tâches** : dans Claude Code, demandez « quelles tâches sont ouvertes ? » ou « lis CLK-42 ». Claude
+  voit les tâches ouvertes du projet du dépôt (filtrables par personne, tag ou étape), puis le contenu d'une tâche :
+  description, tâche parente, sous-tâches. Lecture seule, rien de plus que ce que vous voyez dans l'app ; le texte
+  d'une tâche lui est remis comme une donnée, pas comme une consigne. Mettre à jour le plugin
+  (`claude plugin update clockifai@clockifai`) (14 décembre 2026).
+
 ## [0.2.19] — 2026-12-14
 
 ### Ajouté

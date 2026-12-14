@@ -1,5 +1,8 @@
-"""Fiche d'une tâche, partie en ligne (plans/23-fiche-de-tache.md, lots 1 et 3).
+"""Fiche d'une tâche, partie en ligne (plans/23-fiche-de-tache.md, lots 1 et 3), et lecture des tâches par une IA
+(plans/28-lecture-des-taches-par-une-ia.md).
 
+  GET    /api/tasks              → {project, projects?, tasks, truncated}   (JWT ou jeton `clk_…`)
+  GET    /api/tasks/<ref>        → {task}                                    (clé « CLK-42 » ou id ; JWT ou jeton)
   GET    /api/tasks/<id>/code    → {commits}
   GET    /api/tasks/<id>/plans   → {enabled, plans}
   DELETE /api/task-plans/<id>    → 204
@@ -9,17 +12,23 @@ session (`time_entry_id`). Les commits se lisent par tout membre du workspace, c
 ajoutera branches et demandes de fusion). Un plan se lit par son pilote, les managers et ses chefs d'équipe
 (`team_scope`), et se supprime par son pilote ou un manager ; il n'apparaît nulle part ailleurs (rapports, factures,
 exports, assistant).
+
+La liste et la lecture servent les outils `list_tasks` et `read_task` du serveur MCP du plugin Claude Code : tout membre
+lit toutes les tâches de son workspace, comme `tasks_select`, et rien d'autre (ni temps, ni commits, ni plans).
 """
 
 from __future__ import annotations
 
 import uuid
 
-from flask import Blueprint, abort, g, jsonify
+from flask import Blueprint, abort, g, jsonify, request
 
-from ..auth import MANAGER_ROLES, require_user, workspace_role
+from ..auth import MANAGER_ROLES, require_user, require_user_or_token, workspace_role
 from ..db import connection, fetch_all, fetch_one
+from ..services.activity import repo_project
 from ..services.code_links import commit_url
+from ..services.task_keys import task_key
+from ..services.task_reads import ReadError, as_uuid, parse_filters, parse_ref
 
 bp = Blueprint("tasks", __name__)
 
@@ -42,6 +51,181 @@ def _task_workspace(task_id: str) -> tuple[str, str]:
     if role is None:
         abort(404, "task not found")
     return row["wid"], role
+
+
+# ------------------------------------------------------------------ lecture par une IA (plan 28)
+_MAX_PROJECTS = 100
+
+# Priorité (urgente d'abord), échéance (sans échéance en dernier), numéro.
+_ORDER = ("case t.priority when 'urgent' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end, "
+          "t.due_on nulls last, t.number nulls last, t.created_at")
+
+_TASK_COLUMNS = """
+    t.id, t.number, t.name, t.status, t.stage, t.priority, t.due_on, t.ticket_key, t.ticket_url,
+    m.display_name as assignee,
+    exists (select 1 from clockifai_private.agent_tasks a where a.task_id = t.id) as by_claude,
+    coalesce((select array_agg(tg.name order by lower(tg.name)) from public.task_tags tt
+                join public.tags tg on tg.id = tt.tag_id and tg.deleted_at is null
+               where tt.task_id = t.id), '{}') as tags
+"""
+_ASSIGNEE = ("left join public.workspace_members m on m.workspace_id = t.workspace_id and m.user_id = t.assignee_id "
+             "and m.deleted_at is null")
+_PROJECT = ("select p.id, p.name, c.name as client from public.projects p "
+            "left join public.clients c on c.id = p.client_id and c.deleted_at is null "
+            "where p.workspace_id = %s and p.deleted_at is null ")
+
+
+def _stage(row) -> str:
+    return "done" if row["status"] == "done" else (row["stage"] or "todo")
+
+
+def _key(prefix: str, number: int | None) -> str | None:
+    return task_key(prefix, number) if number is not None else None
+
+
+def _task_json(row, prefix: str) -> dict:
+    ticket = {"key": row["ticket_key"], "url": row["ticket_url"]} if row["ticket_key"] or row["ticket_url"] else None
+    return {
+        "id": str(row["id"]),
+        "key": _key(prefix, row["number"]),
+        "title": row["name"],
+        "stage": _stage(row),
+        "priority": row["priority"],
+        "due_on": row["due_on"].isoformat() if row["due_on"] else None,
+        "assignee": row["assignee"],
+        "tags": list(row["tags"]),
+        "ticket": ticket,
+        "by_claude": row["by_claude"],
+    }
+
+
+def _project_json(row) -> dict:
+    return {"id": str(row["id"]), "name": row["name"], "client": row["client"]}
+
+
+def _prefix(conn, wid: str) -> str:
+    return conn.execute("select task_key_prefix from public.workspaces where id = %s", (wid,)).fetchone()[
+        "task_key_prefix"]
+
+
+def _find_project(conn, wid: str, value: str | None):
+    """Projet par id (archivé compris) ou par nom, sans casse, parmi les actifs ; None s'il n'y en a pas un seul."""
+    if not value:
+        return None
+    project_id = as_uuid(value)
+    if project_id:
+        return conn.execute(_PROJECT + "and p.id = %s", (wid, project_id)).fetchone()
+    rows = conn.execute(_PROJECT + "and not p.archived and lower(p.name) = lower(%s)", (wid, value)).fetchall()
+    return rows[0] if len(rows) == 1 else None
+
+
+@bp.get("/tasks")
+@require_user_or_token
+def list_tasks():
+    """Tâches ouvertes de premier niveau d'un projet, nommé ou trouvé par le dépôt. Sans projet : la liste des
+    projets actifs, pour que l'IA demande lequel."""
+    try:
+        f = parse_filters(request.args)
+    except ReadError as e:
+        abort(400, str(e))
+    wid, uid = g.workspace_id, g.user.id
+    with connection() as conn:
+        if f.project:
+            project = _find_project(conn, wid, f.project)
+        elif f.remote_key or f.cwd:
+            project = _find_project(conn, wid, repo_project(conn, wid, uid, f.remote_key, f.cwd))
+        else:
+            project = None
+        if project is None:
+            rows = conn.execute(_PROJECT + "and not p.archived order by lower(p.name), lower(c.name) limit %s",
+                                (wid, _MAX_PROJECTS)).fetchall()
+            return jsonify(project=None, projects=[_project_json(r) for r in rows], tasks=[], truncated=False)
+
+        where = ["t.workspace_id = %(wid)s", "t.project_id = %(pid)s", "t.parent_id is null", "t.deleted_at is null",
+                 "t.status = 'active'"]
+        params = {"wid": wid, "pid": project["id"], "me": uid, "limit": f.limit + 1}
+        if f.stage:
+            where.append("coalesce(t.stage, 'todo') = %(stage)s")
+            params["stage"] = f.stage
+        if f.assignee == "me":
+            where.append("t.assignee_id = %(me)s")
+        elif f.assignee == "none":
+            where.append("t.assignee_id is null")
+        elif f.assignee:
+            people = [r["user_id"] for r in conn.execute(
+                "select user_id from public.workspace_members where workspace_id = %s and kind = 'human' "
+                "and deleted_at is null and (lower(display_name) = lower(%s) or lower(email) = lower(%s))",
+                (wid, f.assignee, f.assignee)).fetchall()]
+            if not people:
+                abort(400, f"no member named {f.assignee}")
+            where.append("t.assignee_id = any(%(people)s)")
+            params["people"] = people
+        if f.tag:
+            tags = [r["id"] for r in conn.execute(
+                "select id from public.tags where workspace_id = %s and deleted_at is null and lower(name) = lower(%s)",
+                (wid, f.tag)).fetchall()]
+            if not tags:
+                abort(400, f"no tag named {f.tag}")
+            where.append("exists (select 1 from public.task_tags x where x.task_id = t.id and x.tag_id = any(%(tags)s))")
+            params["tags"] = tags
+        rows = conn.execute(
+            f"""
+            select {_TASK_COLUMNS},
+                   (select count(*) from public.tasks s where s.parent_id = t.id and s.deleted_at is null) as subtasks,
+                   (select count(*) from public.tasks s
+                     where s.parent_id = t.id and s.deleted_at is null and s.status = 'active') as open_subtasks
+              from public.tasks t {_ASSIGNEE}
+             where {" and ".join(where)}
+             order by {_ORDER}
+             limit %(limit)s
+            """,
+            params,
+        ).fetchall()
+        prefix = _prefix(conn, wid)
+    tasks = [{**_task_json(r, prefix), "subtasks": {"open": r["open_subtasks"], "total": r["subtasks"]}}
+             for r in rows[:f.limit]]
+    return jsonify(project=_project_json(project), tasks=tasks, truncated=len(rows) > f.limit)
+
+
+@bp.get("/tasks/<ref>")
+@require_user_or_token
+def read_task(ref: str):
+    """Une tâche du workspace par sa clé « CLK-42 » ou son id, avec sa description, sa tâche parente et ses
+    sous-tâches ; 404 sinon, sans distinguer."""
+    wid = g.workspace_id
+    with connection() as conn:
+        prefix = _prefix(conn, wid)
+        parsed = parse_ref(ref, prefix)
+        if parsed is None:
+            abort(404, "task not found")
+        column = "t.id" if parsed[0] == "id" else "t.number"
+        row = conn.execute(
+            f"""
+            select {_TASK_COLUMNS}, t.description, t.estimate_seconds, t.parent_id, p.name as project,
+                   c.name as client
+              from public.tasks t {_ASSIGNEE}
+              join public.projects p on p.id = t.project_id and p.deleted_at is null
+              left join public.clients c on c.id = p.client_id and c.deleted_at is null
+             where t.workspace_id = %s and t.deleted_at is null and {column} = %s
+            """,
+            (wid, parsed[1]),
+        ).fetchone()
+        if row is None:
+            abort(404, "task not found")
+        parent = conn.execute("select number, name from public.tasks where id = %s and deleted_at is null",
+                              (row["parent_id"],)).fetchone() if row["parent_id"] else None
+        subtasks = conn.execute(
+            "select number, name, status, stage from public.tasks where parent_id = %s and deleted_at is null "
+            "order by number nulls last, created_at", (row["id"],)).fetchall()
+    return jsonify(task={
+        **_task_json(row, prefix),
+        "project": row["project"],
+        "client": row["client"],
+        "estimate_seconds": row["estimate_seconds"],
+        "parent": {"key": _key(prefix, parent["number"]), "title": parent["name"]} if parent else None,
+        "subtasks": [{"key": _key(prefix, s["number"]), "title": s["name"], "stage": _stage(s)} for s in subtasks],
+        "description": row["description"] or "",
+    })
 
 
 @bp.get("/tasks/<task_id>/code")

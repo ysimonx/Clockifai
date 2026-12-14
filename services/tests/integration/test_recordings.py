@@ -38,7 +38,7 @@ def studio():
     task = str(uuid.uuid4())
     assert rest("POST", "tasks", owner_t, {"id": task, "workspace_id": wid, "project_id": ids["fidwork"],
                                            "name": "Réunions"})[0] == 201
-    stranger_t, stranger = signup("ailleurs")
+    stranger_t, _ = signup("ailleurs")
     _, rows = rest("GET", "workspace_members?select=workspace_id", stranger_t)
     elsewhere = str(uuid.uuid4())
     assert rest("POST", "projects", stranger_t, {"id": elsewhere, "workspace_id": rows[0]["workspace_id"],

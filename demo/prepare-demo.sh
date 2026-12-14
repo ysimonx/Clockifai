@@ -191,6 +191,7 @@ declare
   u_alex uuid := (select id from auth.users where email = 'alex@demo.clockifai.fr');
   wid uuid := (select default_workspace_id from public.profiles where id = (select id from auth.users where email = 'alex@demo.clockifai.fr'));
   c_boul uuid; c_cab uuid; p_site uuid; p_rdv uuid; p_int uuid; t_maq uuid; t_reu uuid; t_rec uuid;
+  g_ia uuid; g_client uuid;
   d date; i int;
 begin
   update public.workspaces set name = 'Studio Alex', task_creation = 'everyone' where id = wid;
@@ -216,6 +217,10 @@ begin
   update public.tasks set assignee_id = u_alex, priority = 'high', due_on = current_date + 3 where id = t_maq;
   update public.tasks set assignee_id = u_alex, due_on = current_date - 1 where id = t_reu;
   update public.tasks set priority = 'medium' where id = t_rec;
+  -- Tags des tâches (plan 27) : le même catalogue que les entrées.
+  insert into public.tags (workspace_id, name, color) values (wid, 'Confiable à une IA', '#7C3AED') returning id into g_ia;
+  insert into public.tags (workspace_id, name, color) values (wid, 'Client', '#F59E0B') returning id into g_client;
+  insert into public.task_tags (workspace_id, task_id, tag_id) values (wid, t_rec, g_ia), (wid, t_reu, g_client);
   -- Dépôts rattachés à leur projet (« Toujours rattacher ce dépôt à ce projet ») : les sessions de Claude y arrivent.
   insert into public.activity_rules (workspace_id, user_id, match_kind, pattern, project_id) values
     (wid, u_alex, 'repo', 'github.com/studio-alex/site-boulangerie', p_site),

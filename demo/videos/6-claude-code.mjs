@@ -133,7 +133,7 @@ export async function run(browser, failures) {
         await h.nav('Tâches');
         await h.reveal(/Rappels par SMS/, 420);
         await h.caption(C('Tâches'), 'Suivre ses tâches, sans Jira ni Linear',
-          'Les tâches ouvertes de tous les projets, celles d’Alex comme celles de Claude : clé, étape, dernier temps passé, priorité, échéance et personne assignée. Filtres « Mes tâches », « En retard », par projet, étape ou priorité ; tri par priorité ou par échéance.', ROLE, 9000);
+          'Les tâches ouvertes de tous les projets, celles d’Alex comme celles de Claude : clé, étape, dernier temps passé, priorité, échéance, personne assignée et tags. Filtres par projet, étape, priorité, personne ou tag, « En retard » ; tri par priorité ou par échéance.', ROLE, 9000);
         await h.click(/Rappels par SMS/, 2500);
         await h.caption(C('Tâche'), 'La fiche d’une tâche',
           'Sa clé, à citer dans un commit ou à donner à Claude, son étape (À faire, En cours, Terminée) et le nom de branche à copier.', ROLE, 6500);
@@ -145,8 +145,11 @@ export async function run(browser, failures) {
         await h.click(/Sans échéance/, 1200);
         await h.click(frDay(due), 600);
         await h.click(/^OK$/, 1200);
+        await h.click(/Ajouter des tags/, 1200);
+        await h.click(/Confiable à une IA/, 700);
+        await h.click(/^Appliquer$/, 1200);
         await h.caption(C('Tâche'), 'Qui s’en occupe, quoi d’abord, pour quand',
-          'Claude l’a assignée à Alex, qui le pilote. Tout membre change la personne, la priorité et l’échéance ; « Mes tâches dues » les rappelle dans Aujourd’hui.', ROLE, 7000);
+          'Claude l’a assignée à Alex, qui le pilote. Tout membre change la personne, la priorité, l’échéance et les tags (ceux des entrées, ou un nouveau tapé sur place) ; « Mes tâches dues » les rappelle dans Aujourd’hui.', ROLE, 7500);
         await h.click(/^Ajouter$/, 1200);
         // Le champ du dialogue a déjà le focus ; Entrée y passe à la ligne.
         await h.page.keyboard.type('Moins de rendez-vous oubliés au cabinet Dupuis.\n- SMS la veille, à 18 h\n- seulement aux patients qui l’ont accepté', { delay: 35 });

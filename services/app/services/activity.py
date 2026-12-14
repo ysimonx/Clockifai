@@ -435,6 +435,13 @@ def project_for(conn, workspace_id: str, rules: list[Rule], ctx: dict) -> tuple[
     return None, None
 
 
+def repo_project(conn, workspace_id: str, user_id: str, remote_key: str | None, cwd: str | None) -> str | None:
+    """Projet d'un dépôt pour cette personne, comme pour le temps de ses sessions de Claude (plan 28)."""
+    project_id, _ = project_for(conn, workspace_id, _rules(conn, workspace_id, user_id),
+                                {"remote_key": remote_key, "cwd": cwd})
+    return project_id
+
+
 # Une entrée d'agent terminée depuis plus longtemps (recalcul, règle appliquée après coup) ne change pas l'étape.
 STAGE_RECENT = timedelta(hours=1)
 

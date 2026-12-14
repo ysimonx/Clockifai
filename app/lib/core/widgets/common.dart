@@ -324,3 +324,25 @@ class DurationRuleNote extends StatelessWidget {
     ]);
   }
 }
+
+/// Facturable ou non, écrit en toutes lettres : « Facturable » (fond plein) ou « Non facturable » ($ barré, fond vide).
+/// Une coche seule devant un « Facturable » qui ne changeait pas laissait douter de l'état.
+class BillableChip extends StatelessWidget {
+  const BillableChip({super.key, required this.value, this.onChanged});
+  final bool value;
+
+  /// Null : lecture seule.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return FilterChip(
+      showCheckmark: false,
+      avatar: Icon(value ? Icons.attach_money : Icons.money_off, size: 18),
+      label: Text(value ? l.billable : l.nonBillable),
+      selected: value,
+      onSelected: onChanged,
+    );
+  }
+}

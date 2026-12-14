@@ -115,12 +115,7 @@ class _EntryGroupDialogState extends State<_EntryGroupDialog> {
                 ),
               ),
               const SizedBox(width: 8),
-              FilterChip(
-                avatar: const Icon(Icons.attach_money, size: 18),
-                label: Text(l.billable),
-                selected: _billable,
-                onSelected: (v) => setState(() => _billable = v),
-              ),
+              BillableChip(value: _billable, onChanged: (v) => setState(() => _billable = v)),
             ]),
             const SizedBox(height: 12),
             Text(l.similarEntriesEditHelp, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),

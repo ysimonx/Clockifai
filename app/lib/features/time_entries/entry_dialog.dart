@@ -484,12 +484,7 @@ class _EntryDialogState extends State<_EntryDialog> {
                 ),
               ),
               const SizedBox(width: 8),
-              FilterChip(
-                avatar: const Icon(Icons.attach_money, size: 18),
-                label: Text(l.billable),
-                selected: _billable,
-                onSelected: readOnly ? null : (v) => setState(() => _billable = v),
-              ),
+              BillableChip(value: _billable, onChanged: readOnly ? null : (v) => setState(() => _billable = v)),
             ]),
             const SizedBox(height: 16),
             Row(children: [

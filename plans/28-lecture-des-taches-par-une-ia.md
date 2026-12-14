@@ -129,8 +129,11 @@ Choix de Yannick (14 décembre 2026) :
   - plugin `test_claude_plugin.py` : faux serveur HTTP, erreurs.
 - **Documentation** : séquence `docs/api/sequences/lecture-des-taches.md`, OpenAPI, guide (membre, « Claude lit vos
   tâches »), CHANGELOG, CLAUDE.md.
-- **Reste** : le parcours réel dans une session de Claude Code, une fois le plugin mis à jour depuis l'instance
-  déployée.
+- **Essai réel** (14 décembre 2026), plugin mis à jour depuis clockifai.kysoe.com (`claude plugin marketplace update
+  clockifai`), nouvelle session de Claude Code dans ce dépôt :
+  - `list_tasks` trouve seul le projet du dépôt (« clockifai ») ; le filtre d'étape et la limite (`truncated`) marchent ;
+  - `read_task CLK-34` rend projet, client et sous-tâches ; une clé inconnue répond « Tâche introuvable » ;
+  - l'avertissement `notice` est en tête de chaque réponse, et le suivi du temps de la session continue.
 
 ## Pistes
 

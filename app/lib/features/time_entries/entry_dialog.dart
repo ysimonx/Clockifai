@@ -319,6 +319,15 @@ class _EntryDialogState extends State<_EntryDialog> {
                   ),
                 ]),
               ),
+            if (widget.entry?.source == 'recording')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(children: [
+                  Icon(Icons.mic_none, size: 16, color: theme.colorScheme.outline),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(l.entryFromRecording, style: theme.textTheme.bodySmall)),
+                ]),
+              ),
             // Entrée de quelqu'un d'autre : à qui elle appartient et qui l'a saisie.
             if (owner != null && (owner != session.userId || enteredByOther))
               Padding(

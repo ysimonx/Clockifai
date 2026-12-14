@@ -11,12 +11,19 @@ import '../timer/timer_rules.dart' show newEntryViolation;
 
 /// Une entrée terminée de la personne connectée, avant enregistrement.
 class OwnEntry {
-  const OwnEntry({required this.start, required this.end, this.description = '', this.projectId, this.taskId});
+  const OwnEntry(
+      {required this.start, required this.end, this.description = '', this.projectId, this.taskId, this.source, this.sourceRef});
   final DateTime start;
   final DateTime end;
   final String description;
   final String? projectId;
   final String? taskId;
+
+  /// `time_entries.source` : null (saisie) ou `recording` (proposition tirée d'un enregistrement, plan 26).
+  final String? source;
+
+  /// L'enregistrement d'origine (`plaud:<id>`) : il n'est plus proposé une fois repris.
+  final String? sourceRef;
 }
 
 /// Enregistre [entries] pour la personne connectée, facturables et au taux du projet comme toute saisie, après les
@@ -50,6 +57,8 @@ Future<List<String>?> createOwnEntries(BuildContext context, List<OwnEntry> entr
           taskId: e.taskId,
           billable: catalog.billableFor(projectId: e.projectId, userId: me),
           hourlyRateCents: catalog.rateFor(projectId: e.projectId, userId: me),
+          source: e.source,
+          sourceRef: e.sourceRef,
         ),
       ),
   ];

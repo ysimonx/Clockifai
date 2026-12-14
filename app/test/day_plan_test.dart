@@ -5,9 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// Journal automatique (plans/13-ux-moderne.md, lot 11) : journée type, créneaux vides et propositions.
 DateTime at(int month, int day, int h, [int m = 0]) => DateTime(2026, month, day, h, m);
 
-TimeEntry entry(String id, DateTime start, DateTime? end, {String desc = '', String? project, String? task, String user = 'me'}) =>
+TimeEntry entry(String id, DateTime start, DateTime? end,
+        {String desc = '', String? project, String? task, String user = 'me', String? sourceRef}) =>
     TimeEntry(id: id, workspaceId: 'w', userId: user, projectId: project, taskId: task, description: desc,
-        startAt: start.toUtc(), endAt: end?.toUtc(), billable: true, locked: false);
+        startAt: start.toUtc(), endAt: end?.toUtc(), billable: true, locked: false, sourceRef: sourceRef);
 
 /// Dix jours travaillés (12 au 23 octobre) : courriels chaque matin, travail varié, pause de 12:30 à 13:30,
 /// point hebdo le lundi de 10:30 à 11:30.
@@ -171,5 +172,76 @@ void main() {
     expect(lastWorkedDay(history(), at(10, 20, 0)), DateTime(2026, 10, 19));
     expect(lastWorkedDay([entry('run', at(10, 25, 9), null)], at(10, 26, 0)), isNull, reason: 'chronomètre en cours');
     expect(lastWorkedDay(const [], at(10, 26, 0)), isNull);
+  });
+
+  // ------------------------------------------------------------------ enregistrements (plans/26-enregistrements-plaud.md)
+  RecordingTrace rec(String id, DateTime start, DateTime end, {String folder = '', String? project, String? task, String desc = ''}) =>
+      RecordingTrace(ref: 'plaud:$id', start: start.toUtc(), end: end.toUtc(), title: desc, description: desc, folder: folder,
+          projectId: project, taskId: task);
+  DateTime t23(int h, int m, [int s = 0]) => DateTime(2026, 10, 23, h, m, s);
+
+  test('enregistrements : horaires réels, pendant Claude, à midi, le soir ; ses entrées seules les réduisent', () {
+    final plan = planDay(
+      day: at(10, 23, 0),
+      now: now,
+      mine: [entry('m', t23(14, 0), t23(16, 0), project: 'p1')],
+      history: [entry('h', at(10, 22, 9), at(10, 22, 9, 25), sourceRef: 'plaud:moved')],
+      agentEntries: [entry('a', t23(10, 0), t23(12, 0), user: 'agent')],
+      recordings: [
+        rec('call', t23(10, 40, 20), t23(11, 12, 5), folder: 'Projets/Fidwork', project: 'fid', task: 't9', desc: 'Point hebdo [Marc]'),
+        rec('lunch', t23(12, 45), t23(13, 5)),
+        rec('evening', t23(19, 0), t23(19, 20)),
+        rec('overlap', t23(13, 50), t23(14, 20)),
+        rec('short', t23(17, 0), t23(17, 3, 30)),
+        rec('five', t23(17, 10), t23(17, 14, 10)),
+        rec('moved', t23(9, 0), t23(9, 30)),
+      ],
+    );
+    final recorded = plan.drafts.where((d) => d.source == DraftSource.recording).toList();
+    expect([for (final d in recorded) (d.sourceRef, d.span)], [
+      ('plaud:call', const Span(640, 673)), // pendant la session de Claude : on compte les deux ; à la minute entamée
+      ('plaud:lunch', const Span(765, 785)), // sur la pause de midi
+      ('plaud:overlap', const Span(830, 840)), // coupé par son entrée de 14:00
+      ('plaud:five', const Span(1030, 1035)), // 4 min 10 s : 5 minutes, le minimum
+      ('plaud:evening', const Span(1140, 1160)), // hors de la journée type
+    ], reason: 'moins de 5 minutes : rien ; déjà repris dans une entrée, même un autre jour : plus proposé');
+    final call = recorded.first;
+    expect((call.key, call.description, call.projectId, call.taskId, call.folder, call.entrySource),
+        ('rec:plaud:call:640', 'Point hebdo [Marc]', 'fid', 't9', 'Projets/Fidwork', 'recording'));
+    expect((call.reasons.single.kind, call.reasons.single.a, call.reasons.single.b, call.reasons.single.text),
+        (ReasonKind.recording, 640, 673, 'Projets/Fidwork'));
+    expect(recorded[1].projectId, isNull, reason: 'sans correspondance de dossier, rien n’est deviné');
+  });
+
+  test('enregistrement et agenda sur le même créneau : l’enregistrement passe avant', () {
+    final plan = planDay(
+      day: at(10, 23, 0),
+      now: now,
+      mine: const [],
+      history: const [],
+      calendar: [CalendarEvent(id: 'ev', start: t23(11, 30).toUtc(), end: t23(12, 15).toUtc(), title: 'Comité')],
+      recordings: [rec('comite', t23(11, 40), t23(12, 0), desc: 'Comité')],
+    );
+    expect([for (final d in plan.drafts) if (d.span.start >= 690 && d.span.end <= 735) (d.source, d.span, d.entrySource)], [
+      (DraftSource.calendar, const Span(690, 700), null),
+      (DraftSource.recording, const Span(700, 720), 'recording'),
+      (DraftSource.calendar, const Span(720, 735), null),
+    ]);
+  });
+
+  test('un enregistrement du samedi est proposé, rien pour un jour à venir', () {
+    final saturday = planDay(day: at(10, 24, 0), now: now, mine: const [], history: const [],
+        recordings: [rec('sat', DateTime(2026, 10, 24, 10), DateTime(2026, 10, 24, 10, 30))]);
+    expect([for (final d in saturday.drafts) (d.source, d.span)], [(DraftSource.recording, const Span(600, 630))]);
+    final future = planDay(day: at(10, 27, 0), now: now, mine: const [], history: const [],
+        recordings: [rec('next', DateTime(2026, 10, 27, 10), DateTime(2026, 10, 27, 10, 30))]);
+    expect(future.drafts, isEmpty);
+  });
+
+  test('un enregistrement dont le projet n’est pas sur l’appareil arrive sans projet', () {
+    final r = rec('x', t23(9, 0), t23(9, 30), folder: 'Clients', project: 'ailleurs', task: 't');
+    expect(r.filedIn((id) => id == 'ailleurs'), same(r));
+    final unfiled = r.filedIn((id) => false);
+    expect((unfiled.projectId, unfiled.taskId, unfiled.folder, unfiled.ref), (null, null, 'Clients', 'plaud:x'));
   });
 }

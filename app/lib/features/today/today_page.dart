@@ -210,6 +210,7 @@ class _TodayPageState extends State<TodayPage> {
       calendar: _traces.events,
       commits: _traces.commits,
       presence: [for (final v in PresenceTracker.instance.log.value.visitsOn(_day)) if (catalog.project(v.projectId) != null) v],
+      recordings: [for (final r in _traces.recordings) r.filedIn((id) => catalog.project(id) != null)],
       presenceRounding: context.read<SessionController>().workspace?.presenceRounding,
       guessProject: (text) {
         final q = parseQuick(text, catalog, now);
@@ -274,7 +275,8 @@ class _TodayPageState extends State<TodayPage> {
       try {
         ids = await createOwnEntries(this.context, [
           for (final b in list)
-            OwnEntry(start: _at(b.span.start), end: _at(b.span.end), description: b.title, projectId: b.projectId, taskId: b.taskId),
+            OwnEntry(start: _at(b.span.start), end: _at(b.span.end), description: b.title, projectId: b.projectId, taskId: b.taskId,
+                source: b.draft?.entrySource, sourceRef: b.draft?.sourceRef),
         ]);
       } finally {
         _busy = false;
@@ -1492,6 +1494,9 @@ class _TodayPageState extends State<TodayPage> {
         switch (r.kind) {
           ReasonKind.presence => r.b < 0 ? l.journalReasonPresenceSince(hm(r.a)) : l.journalReasonPresence(hm(r.a), hm(r.b)),
           ReasonKind.presenceRounded => l.journalReasonPresenceRounded,
+          ReasonKind.recording => r.text.isEmpty
+              ? l.journalReasonRecording(hm(r.a), hm(r.b))
+              : l.journalReasonRecordingFolder(hm(r.a), hm(r.b), r.text),
           ReasonKind.calendar => l.journalReasonCalendar(hm(r.a), hm(r.b)),
           ReasonKind.commits => l.journalReasonCommits(r.count, r.text, hm(r.a), hm(r.b)),
           ReasonKind.habitWeekday => l.journalReasonHabitWeekday(r.count, r.of, hm(r.a)),
@@ -1515,6 +1520,28 @@ class _TodayPageState extends State<TodayPage> {
           _freshTask = pick.taskId;
         }
       });
+    }
+
+    // Enregistrement (plan 26) : ranger son dossier dans un projet vaut pour ses autres enregistrements, présents et à venir.
+    final folder = b.kind == _Kind.draft && b.draft!.source == DraftSource.recording ? b.draft!.folder : '';
+    Future<void> fileFolder() async {
+      final d = b.draft!;
+      final ws = context.read<SessionController>().workspaceId!;
+      final pick = await showProjectPicker(context, projectId: b.projectId, taskId: b.taskId);
+      final projectId = pick?.projectId;
+      if (pick == null || projectId == null || !mounted) return;
+      try {
+        await RecordingsApi.setFolder(ws, folder, projectId, pick.taskId, source: d.sourceRef!.split(':').first);
+      } catch (e) {
+        if (mounted) showSnack(this.context, RecordingsApi.errorText(l, e));
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _edits[d.key] = (_edits[d.key] ?? const _DraftEdit()).copyWith(projectId: projectId, taskId: pick.taskId, projectSet: true);
+        _tracesKey = '${_tracesKey ?? ''}+'; // relues : les autres enregistrements du dossier prennent ce projet
+      });
+      showSnack(this.context, l.recordingFolderFiled(folder, catalog.project(projectId)?.name ?? ''));
     }
 
     final details = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1560,6 +1587,12 @@ class _TodayPageState extends State<TodayPage> {
         if (b.kind == _Kind.draft) ...[
           FilledButton(onPressed: () => onConfirm(b), child: Text(l.journalConfirm)),
           OutlinedButton(onPressed: () => onDismiss(b), child: Text(l.journalIgnore)),
+          if (folder.isNotEmpty)
+            TextButton.icon(
+              onPressed: fileFolder,
+              icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+              label: Text(l.recordingFileFolder(folder)),
+            ),
         ],
         if (b.kind == _Kind.fresh) ...[
           FilledButton(onPressed: onSaveFresh, child: Text(l.save)),

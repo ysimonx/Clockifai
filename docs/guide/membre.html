@@ -138,6 +138,17 @@
             <span class="ui">Intégrations</span> › <span class="ui">Agenda</span>, puis collez son adresse iCal
             privée (Google Agenda : paramètres de l’agenda, « Adresse secrète au format iCal » ; Outlook :
             Calendriers partagés, Publier). Clockifai n’en lit que l’heure et le titre des événements.</li>
+          <li id="enregistrements">Réunions et appels enregistrés : si vos enregistrements Plaud sont envoyés à
+            Clockifai (par le script de synchronisation de votre Mac), chacun devient une proposition
+            <span class="ui">Enregistrement</span> à ses heures réelles, même le soir ou pendant la pause de midi, et même
+            pendant une session de Claude : le temps de la réunion est le vôtre, celui de la session reste celui de
+            Claude. Seules vos entrées (et une présence sur un chantier) la réduisent. Sa description reprend le titre, sans les préfixes
+            « [Dossier][date] » ; l’interlocuteur entre crochets est gardé. Son projet est celui de son dossier :
+            <span class="ui">Ranger le dossier « … »…</span> choisit le projet (et la tâche) une fois pour toutes, pour
+            les enregistrements de ce dossier et de ses sous-dossiers ; sans projet rangé, rien n’est deviné. Une fois
+            confirmé, l’enregistrement n’est plus proposé, même si vous déplacez ou raccourcissez son entrée, qui garde
+            la mention <span class="ui">D’un enregistrement (réunion ou appel)</span> et se corrige comme une autre. Clockifai ne reçoit
+            que l’heure, la durée, le titre et le dossier (ni le son, ni la transcription), et vous seul les voyez.</li>
           <li><span class="ui">Fin de journée</span> : chaque jour ouvré, à l’heure choisie (17:30 par défaut), un
             bandeau rappelle le temps saisi et les propositions restantes ; <span class="ui">Revoir</span> les liste,
             cochées, et <span class="ui">Confirmer</span> les enregistre d’un coup. Sur Mac, une notification et une ligne
@@ -725,7 +736,11 @@
           <dd><span class="ui">Claude Code</span> : connecter vos ordinateurs pour enregistrer le temps de Claude (voir
             <a href="#claude-code">Le temps de Claude Code</a>). <span class="ui">Agenda</span> : relier votre agenda
             par son adresse iCal privée, pour que vos réunions soient proposées dans
-            <a href="#aujourdhui">Aujourd’hui</a> ; <span class="ui">Retirer l’agenda</span> le détache.</dd>
+            <a href="#aujourdhui">Aujourd’hui</a> ; <span class="ui">Retirer l’agenda</span> le détache.
+            <span class="ui">Dossiers des enregistrements</span>, une fois vos premiers enregistrements arrivés : le
+            projet de chaque dossier (touchez un dossier pour le ranger) ; un dossier sans projet prend celui de son
+            dossier parent (« Par le dossier … ») ; <span class="ui">Retirer le rangement</span> le défait (voir
+            <a href="#enregistrements">Réunions et appels enregistrés</a>).</dd>
           <dt>Workspaces</dt>
           <dd>Vos workspaces et votre rôle dans chacun ; touchez-en un pour y basculer.
             <span class="ui">Créer un workspace</span> ouvre un nouvel espace dont vous êtes propriétaire.</dd>

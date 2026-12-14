@@ -59,6 +59,7 @@ Future<DayPlan> loadTodayPlan(BuildContext context, DateTime now) async {
     calendar: traces.events,
     commits: traces.commits,
     presence: [for (final v in PresenceTracker.instance.log.value.visitsOn(day)) if (catalog.project(v.projectId) != null) v],
+    recordings: [for (final r in traces.recordings) r.filedIn((id) => catalog.project(id) != null)],
     presenceRounding: session.workspace?.presenceRounding,
     guessProject: (text) {
       final q = parseQuick(text, catalog, now);
@@ -107,7 +108,7 @@ class _RecapDialogState extends State<_RecapDialog> {
       ids = await createOwnEntries(context, [
         for (final d in chosen)
           OwnEntry(start: atMinute(day, d.span.start), end: atMinute(day, d.span.end), description: d.description,
-              projectId: d.projectId, taskId: d.taskId),
+              projectId: d.projectId, taskId: d.taskId, source: d.entrySource, sourceRef: d.sourceRef),
       ]);
     } finally {
       _busy = false;

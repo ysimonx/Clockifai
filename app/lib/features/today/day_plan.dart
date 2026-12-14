@@ -44,7 +44,7 @@ int? parseHm(String? s) {
 
 String hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
-enum DraftSource { presence, calendar, commits, habit, planning }
+enum DraftSource { presence, recording, calendar, commits, habit, planning }
 
 /// Un événement de l'agenda de la personne (heure et titre seulement), lu par le serveur (plan 13, lot 4).
 class CalendarEvent {
@@ -53,6 +53,38 @@ class CalendarEvent {
   final DateTime start;
   final DateTime end;
   final String title;
+}
+
+/// Un de ses enregistrements de réunion ou d'appel (plans/26-enregistrements-plaud.md) : horaires réels, titre et
+/// dossier, avec le projet de la correspondance du dossier (rien n'est deviné), lus par le serveur.
+class RecordingTrace {
+  const RecordingTrace({
+    required this.ref,
+    required this.start,
+    required this.end,
+    this.title = '',
+    this.description = '',
+    this.folder = '',
+    this.projectId,
+    this.taskId,
+  });
+
+  /// `plaud:<id>` : recopié dans `time_entries.source_ref` de l'entrée confirmée.
+  final String ref;
+  final DateTime start;
+  final DateTime end;
+  final String title;
+
+  /// Le titre sans les préfixes `[Dossier][AAAA-MM-JJ]` (calculé par le serveur).
+  final String description;
+  final String folder;
+  final String? projectId;
+  final String? taskId;
+
+  /// Le même, sans projet ni tâche si [known] ne connaît pas le projet (absent de l'appareil).
+  RecordingTrace filedIn(bool Function(String projectId) known) => projectId == null || known(projectId!)
+      ? this
+      : RecordingTrace(ref: ref, start: start, end: end, title: title, description: description, folder: folder);
 }
 
 /// Un de ses commits (code_commits), avec le dépôt et le projet du dépôt.
@@ -75,6 +107,8 @@ enum ReasonKind {
   habitWeekday,
   /// Habitude quotidienne : [count] jours sur les [of] derniers jours travaillés, vers [a].
   habitDaily,
+  /// Enregistré de [a] à [b], dans le dossier [text] (vide : sans dossier).
+  recording,
   /// Dans l'agenda : de [a] à [b].
   calendar,
   /// [count] commits dans le dépôt [text], de [a] à [b].
@@ -105,6 +139,8 @@ class Draft {
     this.projectId,
     this.taskId,
     this.reasons = const [],
+    this.sourceRef,
+    this.folder = '',
   });
 
   /// Stable d'un calcul à l'autre (même jour, mêmes données) : sert à l'ignorer pour de bon.
@@ -116,6 +152,14 @@ class Draft {
   final String? taskId;
   final List<DraftReason> reasons;
 
+  /// Enregistrement d'origine (`plaud:<id>`), recopié dans l'entrée confirmée ; null pour les autres sources.
+  final String? sourceRef;
+
+  /// Dossier de l'enregistrement d'origine, pour le ranger dans un projet depuis la proposition.
+  final String folder;
+
+  /// `time_entries.source` de l'entrée confirmée : null (saisie) sauf pour un enregistrement.
+  String? get entrySource => sourceRef == null ? null : 'recording';
 }
 
 /// Journée type déduite de l'historique : arrivée, pause de midi, départ, durée visée.
@@ -175,6 +219,7 @@ class DayPlan {
 }
 
 const _minDraft = 10;
+const _minRecording = 5; // un appel de 5 minutes compte
 const _minGap = 15;
 
 int _snap(int m) => (m / 5).round() * 5;
@@ -325,10 +370,11 @@ String _fnv(String text) {
 }
 
 /// Calcule la journée [day] : propositions tirées de la présence sur un chantier ([presence], détectée par le
-/// téléphone), de l'agenda, des commits, des habitudes ([history] : ses entrées des semaines précédentes) et du
-/// [planning], dans cet ordre de priorité, sur les créneaux que [mine] (ses entrées du jour) et les sessions de
-/// Claude ([agentEntries], celles des agents du pilote) laissent vides : le temps de Claude compte déjà, il n'est
-/// pas recopié. [dismissed] : clés ignorées.
+/// téléphone), de ses enregistrements de réunions et d'appels ([recordings]), de l'agenda, des commits, des habitudes
+/// ([history] : ses entrées des semaines précédentes) et du [planning], dans cet ordre de priorité, sur les créneaux
+/// que [mine] (ses entrées du jour) et les sessions de Claude ([agentEntries], celles des agents du pilote) laissent
+/// vides : le temps de Claude compte déjà, il n'est pas recopié, sauf pour la présence et les enregistrements, qui
+/// passent avant (on compte les deux). [dismissed] : clés ignorées.
 DayPlan planDay({
   required DateTime day,
   required DateTime now,
@@ -341,6 +387,7 @@ DayPlan planDay({
   List<CalendarEvent> calendar = const [],
   List<CommitTrace> commits = const [],
   List<SiteVisit> presence = const [],
+  List<RecordingTrace> recordings = const [],
   String? presenceRounding,
   ({String? projectId, String? taskId})? Function(String text)? guessProject,
 }) {
@@ -392,6 +439,32 @@ DayPlan planDay({
           DraftReason(ReasonKind.presence, a: arrived, b: left ?? -1),
           if (rounded) const DraftReason(ReasonKind.presenceRounded),
         ],
+      ));
+    }
+  }
+
+  // 0 bis. Enregistrements (plan 26) : horaires réels d'une réunion ou d'un appel, à la minute entamée, même hors de la
+  // journée type et sur la pause de midi. Seules ses entrées (et la présence) les réduisent : une réunion pendant une
+  // session de Claude compte pour les deux. Déjà repris dans une de ses entrées (même déplacée ou raccourcie) : plus
+  // proposé. Projet : celui de la correspondance du dossier, sinon aucun.
+  final taken = {for (final e in [...mine, ...history]) ?e.sourceRef};
+  for (final r in recordings) {
+    if (isFuture || taken.contains(r.ref)) continue;
+    var end = minuteOf(r.end.add(const Duration(seconds: 59)), d0);
+    if (isToday && end > nowMin) end = nowMin;
+    final sp = Span(math.max(0, minuteOf(r.start, d0)), math.min(1440, end));
+    if (sp.length < _minRecording || sp.length > 720) continue;
+    for (final piece in subtract([sp], [...busy, for (final d in drafts) d.span], min: _minRecording)) {
+      place(Draft(
+        key: 'rec:${r.ref}:${piece.start}',
+        source: DraftSource.recording,
+        span: piece,
+        description: r.description,
+        projectId: r.projectId,
+        taskId: r.taskId,
+        sourceRef: r.ref,
+        folder: r.folder,
+        reasons: [DraftReason(ReasonKind.recording, a: sp.start, b: sp.end, text: r.folder)],
       ));
     }
   }

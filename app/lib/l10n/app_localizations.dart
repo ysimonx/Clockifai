@@ -1927,6 +1927,90 @@ abstract class AppLocalizations {
   /// **'Chantier'**
   String get journalSourcePresence;
 
+  /// No description provided for @journalSourceRecording.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistrement'**
+  String get journalSourceRecording;
+
+  /// No description provided for @journalReasonRecording.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistré de {start} à {end}'**
+  String journalReasonRecording(String start, String end);
+
+  /// No description provided for @journalReasonRecordingFolder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistré de {start} à {end}, dossier « {folder} »'**
+  String journalReasonRecordingFolder(String start, String end, String folder);
+
+  /// No description provided for @recordingFileFolder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ranger le dossier « {folder} »…'**
+  String recordingFileFolder(String folder);
+
+  /// No description provided for @recordingFolderFiled.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dossier « {folder} » rangé dans {project}'**
+  String recordingFolderFiled(String folder, String project);
+
+  /// No description provided for @recordingFolderOffline.
+  ///
+  /// In fr, this message translates to:
+  /// **'Clockifai est injoignable : réessayez une fois en ligne.'**
+  String get recordingFolderOffline;
+
+  /// No description provided for @recordingFolderNotSynced.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce projet ou cette tâche n\'est pas encore arrivé sur le serveur : réessayez dans un instant.'**
+  String get recordingFolderNotSynced;
+
+  /// No description provided for @recordingFoldersTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dossiers des enregistrements'**
+  String get recordingFoldersTitle;
+
+  /// No description provided for @recordingFoldersSummary.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 dossier} other{{count} dossiers}}, {filed, plural, =0{aucun rangé} =1{1 rangé} other{{filed} rangés}}'**
+  String recordingFoldersSummary(int count, int filed);
+
+  /// No description provided for @recordingFoldersHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos réunions et appels enregistrés (Plaud) sont proposés dans « Aujourd\'hui » avec le projet de leur dossier. Un dossier sans projet prend celui de son dossier parent ; sinon, rien n\'est deviné. Vous seul voyez ces dossiers et ces titres.'**
+  String get recordingFoldersHelp;
+
+  /// No description provided for @recordingFolderUnfiled.
+  ///
+  /// In fr, this message translates to:
+  /// **'Non rangé : proposé sans projet'**
+  String get recordingFolderUnfiled;
+
+  /// No description provided for @recordingFolderInherited.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par le dossier « {folder} »'**
+  String recordingFolderInherited(String folder);
+
+  /// No description provided for @recordingFolderRemove.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer le rangement'**
+  String get recordingFolderRemove;
+
+  /// No description provided for @entryFromRecording.
+  ///
+  /// In fr, this message translates to:
+  /// **'D\'un enregistrement (réunion ou appel)'**
+  String get entryFromRecording;
+
   /// No description provided for @journalReasonPresence.
   ///
   /// In fr, this message translates to:

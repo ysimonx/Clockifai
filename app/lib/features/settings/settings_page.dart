@@ -21,6 +21,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/pickers.dart';
 import '../../data/drift/database.dart';
 import '../integrations/calendar_tile.dart';
+import '../integrations/recording_folders_tile.dart';
 import '../integrations/claude_code.dart';
 import '../presence/presence.dart' show PresenceTracker;
 import '../presence/presence_settings.dart';
@@ -132,7 +133,7 @@ class SettingsPage extends StatelessWidget {
         ],
         if (session.workspace != null) ...[
           const SizedBox(height: 16),
-          _Section(title: l.integrations, children: const [ClaudeCodeTile(), CalendarTile()]),
+          _Section(title: l.integrations, children: const [ClaudeCodeTile(), CalendarTile(), RecordingFoldersTile()]),
         ],
         const SizedBox(height: 16),
         _Section(title: l.help, children: [

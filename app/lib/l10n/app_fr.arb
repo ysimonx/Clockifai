@@ -793,6 +793,77 @@
   "siteRadius": "Rayon",
   "siteHere": "Ici",
   "journalSourcePresence": "Chantier",
+  "journalSourceRecording": "Enregistrement",
+  "journalReasonRecording": "Enregistré de {start} à {end}",
+  "@journalReasonRecording": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "journalReasonRecordingFolder": "Enregistré de {start} à {end}, dossier « {folder} »",
+  "@journalReasonRecordingFolder": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFileFolder": "Ranger le dossier « {folder} »…",
+  "@recordingFileFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFolderFiled": "Dossier « {folder} » rangé dans {project}",
+  "@recordingFolderFiled": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFolderOffline": "Clockifai est injoignable : réessayez une fois en ligne.",
+  "recordingFolderNotSynced": "Ce projet ou cette tâche n'est pas encore arrivé sur le serveur : réessayez dans un instant.",
+  "recordingFoldersTitle": "Dossiers des enregistrements",
+  "recordingFoldersSummary": "{count, plural, =1{1 dossier} other{{count} dossiers}}, {filed, plural, =0{aucun rangé} =1{1 rangé} other{{filed} rangés}}",
+  "@recordingFoldersSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "filed": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingFoldersHelp": "Vos réunions et appels enregistrés (Plaud) sont proposés dans « Aujourd'hui » avec le projet de leur dossier. Un dossier sans projet prend celui de son dossier parent ; sinon, rien n'est deviné. Vous seul voyez ces dossiers et ces titres.",
+  "recordingFolderUnfiled": "Non rangé : proposé sans projet",
+  "recordingFolderInherited": "Par le dossier « {folder} »",
+  "@recordingFolderInherited": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFolderRemove": "Retirer le rangement",
+  "entryFromRecording": "D'un enregistrement (réunion ou appel)",
   "journalReasonPresence": "Sur le chantier de {from} à {to}, d'après ce téléphone",
   "@journalReasonPresence": {
     "placeholders": {

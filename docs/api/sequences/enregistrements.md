@@ -25,6 +25,14 @@ sequenceDiagram
     A->>F: GET /api/traces (jour affiché)
     F->>PG: ses enregistrements de la période, ses correspondances dossier → projet
     F-->>A: recordings : ref plaud:<id>, début, fin, titre, description, dossier, projet et tâche du dossier
+    A->>A: planDay : proposition « Enregistrement » après la présence, avant le temps de Claude ;<br/>réduite par ses entrées (et la présence chantier) seulement ; rien si la ref est déjà dans une de ses entrées
+    opt « Ranger le dossier « … »… »
+        A->>F: PUT /api/recordings/folders {source, folder, project_id, task_id?}
+        F->>PG: recording_folders (une par dossier, casse ignorée)
+        A->>F: GET /api/traces (relu) : les enregistrements du dossier prennent ce projet
+    end
+    A->>A: « Confirmer » : entrée locale source = recording, source_ref = plaud:<id>
+    A->>PG: PowerSync uploadData (upsert PostgREST) ; time_entries_guard accepte la source
 ```
 
 - **Rangement** : la correspondance du dossier le plus précis l'emporte (`Prospection/Aqc`, sinon `Prospection`).
@@ -37,6 +45,7 @@ sequenceDiagram
 - **Confidentialité** : les tables sont hors API et hors réplication. Un enregistrement n'est lu que par son
   propriétaire, jamais par ses managers.
 
-Sources : `services/app/routes/recordings.py`, `services/app/services/recordings.py`,
+Sources : `app/lib/features/today/day_plan.dart`, `app/lib/features/today/traces.dart`,
+`app/lib/features/integrations/recording_folders_tile.dart`, `services/app/routes/recordings.py`, `services/app/services/recordings.py`,
 `services/app/routes/traces.py`, `supabase/migrations/0039_recordings.admin.sql`,
 `supabase/migrations/0040_entry_source_recording.sql`, `plans/26-enregistrements-plaud.md`.

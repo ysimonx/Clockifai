@@ -1113,6 +1113,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get journalSourcePresence => 'Site';
 
   @override
+  String get journalSourceRecording => 'Recording';
+
+  @override
+  String journalReasonRecording(String start, String end) {
+    return 'Recorded from $start to $end';
+  }
+
+  @override
+  String journalReasonRecordingFolder(String start, String end, String folder) {
+    return 'Recorded from $start to $end, folder “$folder”';
+  }
+
+  @override
+  String recordingFileFolder(String folder) {
+    return 'File the “$folder” folder…';
+  }
+
+  @override
+  String recordingFolderFiled(String folder, String project) {
+    return '“$folder” folder filed in $project';
+  }
+
+  @override
+  String get recordingFolderOffline =>
+      'Clockifai can\'t be reached: try again once online.';
+
+  @override
+  String get recordingFolderNotSynced =>
+      'This project or task hasn\'t reached the server yet: try again in a moment.';
+
+  @override
+  String get recordingFoldersTitle => 'Recording folders';
+
+  @override
+  String recordingFoldersSummary(int count, int filed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folders',
+      one: '1 folder',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      filed,
+      locale: localeName,
+      other: '$filed filed',
+      one: '1 filed',
+      zero: 'none filed',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get recordingFoldersHelp =>
+      'Your recorded meetings and calls (Plaud) are suggested in “Today” with the project of their folder. A folder without a project takes its parent folder\'s; otherwise nothing is guessed. Only you see these folders and titles.';
+
+  @override
+  String get recordingFolderUnfiled => 'Not filed: suggested without a project';
+
+  @override
+  String recordingFolderInherited(String folder) {
+    return 'Through the “$folder” folder';
+  }
+
+  @override
+  String get recordingFolderRemove => 'Remove filing';
+
+  @override
+  String get entryFromRecording => 'From a recording (meeting or call)';
+
+  @override
   String journalReasonPresence(String from, String to) {
     return 'On site from $from to $to, according to this phone';
   }

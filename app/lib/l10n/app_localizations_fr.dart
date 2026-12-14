@@ -1124,6 +1124,76 @@ class AppLocalizationsFr extends AppLocalizations {
   String get journalSourcePresence => 'Chantier';
 
   @override
+  String get journalSourceRecording => 'Enregistrement';
+
+  @override
+  String journalReasonRecording(String start, String end) {
+    return 'Enregistré de $start à $end';
+  }
+
+  @override
+  String journalReasonRecordingFolder(String start, String end, String folder) {
+    return 'Enregistré de $start à $end, dossier « $folder »';
+  }
+
+  @override
+  String recordingFileFolder(String folder) {
+    return 'Ranger le dossier « $folder »…';
+  }
+
+  @override
+  String recordingFolderFiled(String folder, String project) {
+    return 'Dossier « $folder » rangé dans $project';
+  }
+
+  @override
+  String get recordingFolderOffline =>
+      'Clockifai est injoignable : réessayez une fois en ligne.';
+
+  @override
+  String get recordingFolderNotSynced =>
+      'Ce projet ou cette tâche n\'est pas encore arrivé sur le serveur : réessayez dans un instant.';
+
+  @override
+  String get recordingFoldersTitle => 'Dossiers des enregistrements';
+
+  @override
+  String recordingFoldersSummary(int count, int filed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dossiers',
+      one: '1 dossier',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      filed,
+      locale: localeName,
+      other: '$filed rangés',
+      one: '1 rangé',
+      zero: 'aucun rangé',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get recordingFoldersHelp =>
+      'Vos réunions et appels enregistrés (Plaud) sont proposés dans « Aujourd\'hui » avec le projet de leur dossier. Un dossier sans projet prend celui de son dossier parent ; sinon, rien n\'est deviné. Vous seul voyez ces dossiers et ces titres.';
+
+  @override
+  String get recordingFolderUnfiled => 'Non rangé : proposé sans projet';
+
+  @override
+  String recordingFolderInherited(String folder) {
+    return 'Par le dossier « $folder »';
+  }
+
+  @override
+  String get recordingFolderRemove => 'Retirer le rangement';
+
+  @override
+  String get entryFromRecording => 'D\'un enregistrement (réunion ou appel)';
+
+  @override
   String journalReasonPresence(String from, String to) {
     return 'Sur le chantier de $from à $to, d\'après ce téléphone';
   }

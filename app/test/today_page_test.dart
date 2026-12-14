@@ -10,7 +10,7 @@ import 'package:clockifai/data/repositories/time_entry_repository.dart';
 import 'package:clockifai/data/repositories/workspace_repository.dart';
 import 'package:clockifai/features/presence/presence.dart';
 import 'package:clockifai/features/presence/presence_log.dart';
-import 'package:clockifai/features/today/day_plan.dart' show CalendarEvent;
+import 'package:clockifai/features/today/day_plan.dart' show CalendarEvent, RecordingTrace;
 import 'package:clockifai/features/today/day_recap.dart';
 import 'package:clockifai/features/today/today_page.dart';
 import 'package:clockifai/features/today/traces.dart';
@@ -39,6 +39,10 @@ class _Session extends ChangeNotifier implements SessionController {
   Workspace? workspace;
   @override
   bool get isAdmin => false;
+  @override
+  bool get canCreateTasks => false;
+  @override
+  bool get isManager => false;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -334,6 +338,40 @@ void main() {
     await settle(tester);
     expect(find.text('Chantier'), findsWidgets, reason: 'dans « À compléter » et le panneau du bloc');
     expect(find.textContaining("Sur le chantier de 13:25 à 17:00, d'après ce téléphone"), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('enregistrement : proposé avec son dossier, rangé dans un projet, confirmé avec sa source, puis plus proposé',
+      (tester) async {
+    final site = catalog.projects.firstWhere((p) => p.name == 'Site').id;
+    final filed = <(String, String?, String?)>[];
+    RecordingsApi.writer = (method, body) async => filed.add((method, body['folder'] as String?, body['project_id'] as String?));
+    addTearDown(() => RecordingsApi.writer = null);
+    TracesApi.override = (_, day) async => DayTraces(recordings: [
+          RecordingTrace(ref: 'plaud:abc', start: at(26, 12, 40).toUtc(), end: at(26, 13, 10).toUtc(),
+              title: '[Projets/Fidwork][2026-10-26] Appel Fidwork [Marc]', description: 'Appel Fidwork [Marc]', folder: 'Projets/Fidwork'),
+        ]);
+    await open(tester);
+    await tester.tap(find.text('Appel Fidwork [Marc]').first);
+    await settle(tester);
+    expect(find.text('Enregistrement'), findsWidgets, reason: 'dans « À compléter » et le panneau du bloc');
+    expect(find.textContaining('Enregistré de 12:40 à 13:10, dossier « Projets/Fidwork »'), findsOneWidget);
+    expect(find.text('Choisir un projet'), findsWidgets, reason: 'sans correspondance, rien n’est deviné');
+
+    await tester.tap(find.text('Ranger le dossier « Projets/Fidwork »…'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text('Site')));
+    await settle(tester);
+    expect(filed, [('PUT', 'Projets/Fidwork', site)]);
+    expect(find.text('Dossier « Projets/Fidwork » rangé dans Site'), findsOneWidget);
+
+    await tester.tap(find.text('Confirmer'));
+    await settle(tester);
+    final added = (await tester.runAsync(() => (db.select(db.timeEntries)..where((t) => t.sourceRef.equals('plaud:abc'))).get()))!;
+    expect([for (final e in added) (e.source, e.description, e.projectId, e.startAt.toLocal(), e.endAt!.toLocal())],
+        [('recording', 'Appel Fidwork [Marc]', site, at(26, 12, 40), at(26, 13, 10))]);
+    expect(find.text('Ranger le dossier « Projets/Fidwork »…'), findsNothing);
+    expect(find.textContaining('Enregistré de 12:40'), findsNothing, reason: 'repris dans une entrée : plus proposé');
     await close(tester);
   });
 }

@@ -390,6 +390,8 @@ class EntryTile extends StatelessWidget {
       if (showUser) Text(memberName(catalog.memberOf(e.userId)), style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
       InlineProject(projectId: e.projectId, taskId: e.taskId, onPick: inline ? saveProject : null),
       TagChips(row.tagIds),
+      if (e.source == 'recording')
+        Tooltip(message: l.entryFromRecording, child: Icon(Icons.mic_none, size: 16, color: theme.colorScheme.outline)),
       if (author != null && author != e.userId && e.source != 'agent')
         Text(l.enteredBy(memberName(catalog.memberOf(author))),
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline, fontStyle: FontStyle.italic)),

@@ -39,6 +39,8 @@ class EntryDraft {
     this.billable = true,
     this.hourlyRateCents,
     this.tagIds = const [],
+    this.source,
+    this.sourceRef,
   });
 
   String description;
@@ -47,6 +49,10 @@ class EntryDraft {
   bool billable;
   int? hourlyRateCents;
   List<String> tagIds;
+
+  /// Origine (`time_entries.source`) : null pour une saisie, `recording` pour un enregistrement repris (plan 26).
+  String? source;
+  String? sourceRef;
 }
 
 /// Une personne et ses horaires dans une saisie groupée (pointage d'équipe, « ajouter du temps pour d'autres »).
@@ -343,6 +349,8 @@ class TimeEntryRepository {
               billable: Value(draft.billable),
               hourlyRateCents: Value(slot.hourlyRateCents),
               createdBy: Value(createdBy ?? slot.userId),
+              source: Value(draft.source),
+              sourceRef: Value(draft.sourceRef),
             ));
         await _insertTags(id, workspaceId, slot.userId, draft.tagIds);
       });

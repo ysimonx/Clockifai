@@ -1,6 +1,6 @@
 # Plan 26 — Réunions et appels : horaires des enregistrements Plaud
 
-> Statut : **en cours** (13 décembre 2026), validé par Yannick le 13 décembre. Ticket GitHub #3.
+> Statut : **en cours** (14 décembre 2026), validé par Yannick le 13 décembre. Ticket GitHub #3.
 
 ## Contexte
 
@@ -90,8 +90,8 @@ Le ticket fixe les règles suivantes :
 | 0 | Plan 26, index `plans/README.md` | fait |
 | 1 | Serveur : migration (`recordings`, `recording_folders`, `time_entries.source_ref`, source `recording`), `POST /api/recordings`, `recordings` dans `GET /api/traces`, routes des correspondances, tests | fait |
 | 2 | `plaud_oauth` (autre dépôt) : option `--clockifai`, envoi après la synchro, README. Décrit dans l'issue ysimonx/plaud_oauth#1 (14 décembre 2026), codé sur le MacBook de la synchro | à faire |
-| 3 | App : propositions `recording` dans `planDay`, rangement d'un dossier depuis la proposition et dans Paramètres, entrée confirmée avec sa source, icône, libellés, tests | — |
-| 4 | Documentation : `donnees.md`, `openapi.yaml`, séquence, guide (membre, Aujourd'hui), CHANGELOG ; ticket #3 fermé | — |
+| 3 | App : propositions `recording` dans `planDay`, rangement d'un dossier depuis la proposition et dans Paramètres, entrée confirmée avec sa source, icône, libellés, tests | fait |
+| 4 | Documentation : `donnees.md`, `openapi.yaml`, séquence, guide (membre, Aujourd'hui), CHANGELOG ; ticket #3 fermé | en cours : doc faite ; vidéo et fermeture du #3 après le lot 2 |
 
 ## Réalisation
 
@@ -114,6 +114,31 @@ Le ticket fixe les règles suivantes :
     premier autre.
 - **Tests** : `tests/test_recordings.py` (25) et `tests/integration/test_recordings.py` (4).
 - **Doc** : séquence `docs/api/sequences/enregistrements.md`.
+
+**Lot 3, app (14 décembre 2026)** :
+- **Calcul** (`features/today/day_plan.dart`) : `RecordingTrace`, `DraftSource.recording`, `ReasonKind.recording`.
+  - Les enregistrements sont placés juste après la présence chantier, avant le temps de Claude, à la minute entamée,
+    5 minutes au moins.
+  - Ils sont réduits par ses entrées et par la présence chantier seulement.
+  - Une référence déjà présente dans une entrée (`sourceRef`, sur ses 35 derniers jours chargés) n'est plus
+    proposée.
+  - Le projet absent de l'appareil est retiré (`filedIn`).
+- **Traces** (`traces.dart`) : `recordings` lus dans `GET /api/traces`. `RecordingsApi` gère les correspondances ; après
+  une écriture, les traces sont relues.
+- **Entrée confirmée** :
+  - `OwnEntry` et `EntryDraft` portent `source` et `sourceRef`, depuis « Aujourd'hui » comme depuis le
+    récapitulatif de fin de journée ;
+  - mention « D'un enregistrement » (icône micro) dans la liste et dans la fenêtre de l'entrée.
+- **Rangement** :
+  - « Ranger le dossier « … »… » sur la proposition ;
+  - Paramètres › Intégrations › « Dossiers des enregistrements » (`recording_folders_tile.dart`), cachée tant
+    qu'aucun enregistrement n'est arrivé.
+  - un projet ou une tâche créés à l'instant dans le sélecteur ne sont pas encore sur le serveur : son refus (400)
+    a son propre message, distinct de « serveur injoignable ».
+- **Tests** : `day_plan_test.dart` (4), `today_page_test.dart` (proposition, rangement, confirmation),
+  `recording_folders_test.dart` (4).
+- **Doc** : guide membre (« Réunions et appels enregistrés », Paramètres), CHANGELOG, CLAUDE.md.
+- **Reportée** : une scène de vidéo, à tourner quand plaud_oauth enverra de vrais enregistrements.
 
 ## À vérifier avant le lot 2
 

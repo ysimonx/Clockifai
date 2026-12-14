@@ -499,6 +499,77 @@
   "siteRadius": "Radius",
   "siteHere": "Here",
   "journalSourcePresence": "Site",
+  "journalSourceRecording": "Recording",
+  "journalReasonRecording": "Recorded from {start} to {end}",
+  "@journalReasonRecording": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "journalReasonRecordingFolder": "Recorded from {start} to {end}, folder “{folder}”",
+  "@journalReasonRecordingFolder": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFileFolder": "File the “{folder}” folder…",
+  "@recordingFileFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFolderFiled": "“{folder}” folder filed in {project}",
+  "@recordingFolderFiled": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      },
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFolderOffline": "Clockifai can't be reached: try again once online.",
+  "recordingFolderNotSynced": "This project or task hasn't reached the server yet: try again in a moment.",
+  "recordingFoldersTitle": "Recording folders",
+  "recordingFoldersSummary": "{count, plural, =1{1 folder} other{{count} folders}}, {filed, plural, =0{none filed} =1{1 filed} other{{filed} filed}}",
+  "@recordingFoldersSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "filed": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingFoldersHelp": "Your recorded meetings and calls (Plaud) are suggested in “Today” with the project of their folder. A folder without a project takes its parent folder's; otherwise nothing is guessed. Only you see these folders and titles.",
+  "recordingFolderUnfiled": "Not filed: suggested without a project",
+  "recordingFolderInherited": "Through the “{folder}” folder",
+  "@recordingFolderInherited": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingFolderRemove": "Remove filing",
+  "entryFromRecording": "From a recording (meeting or call)",
   "journalReasonPresence": "On site from {from} to {to}, according to this phone",
   "@journalReasonPresence": {
     "placeholders": {

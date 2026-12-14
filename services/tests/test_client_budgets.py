@@ -8,7 +8,14 @@ from zoneinfo import ZoneInfo
 from flask import Flask
 
 from app.services.budgets import consumption
-from app.services.client_budgets import budget_lines, compose_email, hours, render, ticket_lines
+from app.services.client_budgets import (
+    budget_lines,
+    compose_email,
+    hours,
+    month_lines,
+    render,
+    ticket_lines,
+)
 
 PARIS = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 12, 8, 10, tzinfo=UTC)
@@ -89,6 +96,10 @@ def _render(**kw) -> str:
     projects = [_project("appli", "total", 40, 400_000), _project("carnet", "prepaid")]
     credits = [{"project_id": "carnet", "credited_on": date(2026, 9, 1), "seconds": 5 * 3600, "amount_cents": 45_000}]
     detail = kw.pop("detail", None)
+    if kw.pop("time_only", False):
+        projects, credits = [_project("regie", "total")], []
+        report["name"] = "Suivi du temps passé · Acme"
+        kw["months"] = month_lines(ROWS, PARIS, NOW)
     with Flask(__name__).app_context():
         return render(report, workspace="Studio", client="Acme", currency="EUR", lang="fr", tz=PARIS, now=NOW,
                   start=date(2026, 12, 1), end=date(2026, 12, 31),
@@ -145,3 +156,41 @@ def test_hours_format():
     assert hours(12 * 3600 + 1800, "fr") == "12,5 h"
     assert hours(1234 * 3600, "fr") == "1 234 h"
     assert hours(-1800, "en") == "-0.5 h"
+
+
+def test_month_lines_for_a_client_billed_by_time_spent():
+    months = month_lines(ROWS, PARIS, NOW)
+    assert [(m["month"], m["used"], m["amount"]) for m in months] == [
+        (date(2026, 12, 1), 450 * 60, 67_500),
+        (date(2026, 11, 1), (120 + 330) * 60, 67_500),  # 23:30 UTC le 31 octobre : le 1er novembre à Paris
+        (date(2026, 10, 1), 0, 0),
+        (date(2026, 9, 1), 600 * 60, 90_000),
+    ], "le mois en cours puis les précédents, sans les mois vides d'avant la première entrée"
+    assert month_lines([], PARIS, NOW) == [{"month": date(2026, 12, 1), "used": 0, "amount": 0}]
+
+
+def test_render_for_a_client_billed_by_time_spent():
+    def line(estimate: int | None) -> dict:
+        return {"key": "GT-4", "url": None, "name": "Export", "project": "Régie", "done": False, "estimate": estimate,
+                "used": 1800, "percent": None, "due": None, "late": False}
+
+    html = _render(time_only=True, tickets=[line(None)])
+    assert "Temps passé par mois" in html and "Aucun projet budgété" not in html and "<h2>Budgets</h2>" not in html
+    assert "décembre 2026 <span class=\"note\">(en cours)</span>" in html and "septembre 2026" in html
+    assert "675,00\xa0€" in html
+    assert "Estimation" not in html, "aucun ticket estimé : pas de colonne"
+    assert "Suivi du temps passé Clockifai" in html
+    assert "<th class=\"num\">Estimation</th>" in _render(time_only=True, tickets=[line(3600)])
+
+
+def test_email_for_a_client_billed_by_time_spent():
+    months = month_lines(ROWS, PARIS, NOW)
+    _subject, text = compose_email({"name": "Suivi du temps passé · Acme", "show_amounts": True}, [], months=months,
+                                   workspace="Studio", currency="EUR", lang="fr", creator="Alex", now=NOW, tz=PARIS,
+                                   public_url=None)
+    assert "Voici le suivi du temps passé « Suivi du temps passé · Acme »" in text
+    assert "- décembre 2026 (en cours) : 7,5 h, 675,00\xa0€" in text
+    assert "- novembre 2026 : 7,5 h, 675,00\xa0€" in text and "octobre" not in text
+    _subject, text = compose_email({"name": "Suivi", "show_amounts": False}, [], months=months, workspace="Studio",
+                                   currency="EUR", lang="fr", creator="Alex", now=NOW, tz=PARIS, public_url=None)
+    assert "- décembre 2026 (en cours) : 7,5 h\n" in text and "€" not in text

@@ -782,8 +782,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String timeReportName(String client) {
+    return 'Time tracking · $client';
+  }
+
+  @override
   String get budgetReportsHelp =>
-      'A read-only link for the client, no account needed: the budgets of their projects (envelope, this month\'s retainer, prepaid hours), their tickets and, optionally, the entries. Only billable time counts, rounded by the workspace rule, with no person names.';
+      'A read-only link for the client, no account needed: the budgets of their projects (envelope, this month\'s retainer, prepaid hours) or, without a budget, their time spent month by month, their tickets and, optionally, the entries. Only billable time counts, rounded by the workspace rule, with no person names.';
 
   @override
   String get noBudgetReports => 'No shared tracking for this client.';

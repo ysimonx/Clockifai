@@ -138,3 +138,32 @@ def test_scheduled_budget_email(studio):
     assert "https://clockifai.example.fr/api/reports/public/" in text
     assert "Carnet Acme" in pdf.decode() and filename.endswith(".pdf")
     assert api("DELETE", f"/api/reports/saved/{rep['id']}?workspace_id={studio['wid']}", studio["boss"])[0] == 204
+
+
+def test_public_page_of_a_client_billed_by_time_spent(studio):
+    wid, boss, dev = studio["wid"], studio["boss"], studio["dev"]
+    client, project = str(uuid.uuid4()), str(uuid.uuid4())
+    assert rest("POST", "clients", boss, {"id": client, "workspace_id": wid, "name": "Régie SA"})[0] == 201
+    assert rest("POST", "projects", boss, {"id": project, "workspace_id": wid, "name": "Assistance Régie",
+                                           "client_id": client, "hourly_rate_cents": 8000})[0] == 201
+    task = str(uuid.uuid4())
+    assert rest("POST", "tasks", boss, {"id": task, "workspace_id": wid, "project_id": project, "name": "RG-3 · Import",
+                                        "ticket_key": "RG-3"})[0] == 201
+    today = datetime.now(PARIS)
+    at = datetime(today.year, today.month, 1, 14, tzinfo=PARIS)
+    _, members = rest("GET", f"workspace_members?workspace_id=eq.{wid}&display_name=eq.Dev%20Secret&select=user_id", boss)
+    assert rest("POST", "time_entries", dev, {
+        "workspace_id": wid, "user_id": members[0]["user_id"], "project_id": project, "task_id": task, "description": "Import des contrats", "start_at": iso(at),
+        "end_at": iso(at + timedelta(hours=2, minutes=30)), "billable": True})[0] == 201
+
+    status, rep = api("POST", "/api/reports/saved", boss, {
+        "workspace_id": wid, "name": "Suivi du temps passé · Régie SA", "kind": "budget", "public": True,
+        "filters": {"client_id": client}})
+    assert status == 201, rep
+    page = api("GET", rep["public_path"], None)[1].decode()
+    assert "Temps passé par mois" in page and "Aucun projet budgété" not in page
+    assert "(en cours)" in page and "2,5 h" in page and "200,00" in page
+    assert "RG-3" in page and "Estimation" not in page, "aucun ticket estimé : pas de colonne"
+    assert "Import des contrats" not in page and "Dev Secret" not in page
+    assert "Suivi du temps passé Clockifai" in page
+    assert api("DELETE", f"/api/reports/saved/{rep['id']}?workspace_id={wid}", boss)[0] == 204

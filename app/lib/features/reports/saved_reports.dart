@@ -4,11 +4,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/catalog.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/services_api.dart';
 import '../../core/session.dart';
 import '../../core/widgets/common.dart';
+import '../../data/drift/database.dart' show Project;
 
 /// Rapports partagés (plans/18-rapports-presence-alertes-partage.md, lot 3) : un rapport enregistré par un manager,
 /// avec un lien public en lecture seule. Gérés par Flask (`/api/reports/saved`), donc en ligne seulement. Un suivi de
@@ -67,15 +69,27 @@ class SavedReport {
 Future<void> showSavedReports(BuildContext context, ReportDraft current) =>
     showDialog<void>(context: context, builder: (_) => _SavedReportsDialog(current: current));
 
-/// Suivis de budget partagés d'un client (Projets et clients › Clients, menu du client).
-Future<void> showBudgetReports(BuildContext context, {required String clientId, required String clientName}) =>
-    showDialog<void>(
-        context: context,
-        builder: (_) => _SavedReportsDialog(
-            current: ReportDraft(period: 'this_month', filters: {'client_id': clientId}),
-            budgetClient: (id: clientId, name: clientName)));
+/// Suivis de budget partagés d'un client (Projets et clients › Clients, menu du client). Sans projet budgété (facturé
+/// au temps passé), le suivi s'appelle « Suivi du temps passé » : la page montre alors le temps mois par mois.
+Future<void> showBudgetReports(BuildContext context, {required String clientId, required String clientName}) {
+  final timeOnly = !hasBudget(context.read<CatalogController>().projects, clientId);
+  return showDialog<void>(
+      context: context,
+      builder: (_) => _SavedReportsDialog(
+          current: ReportDraft(period: 'this_month', filters: {'client_id': clientId}),
+          budgetClient: (id: clientId, name: clientName, timeOnly: timeOnly)));
+}
 
-typedef BudgetClient = ({String id, String name});
+/// Un projet actif du client a un budget (comme `budget_lines` du serveur) : un carnet d'heures, ou des heures ou un
+/// montant pour l'enveloppe ou le forfait mensuel.
+bool hasBudget(Iterable<Project> projects, String clientId) => projects.any((p) =>
+    p.clientId == clientId &&
+    !p.archived &&
+    (p.budgetPeriod == 'prepaid' || (p.budgetHours ?? 0) > 0 || (p.budgetAmountCents ?? 0) > 0));
+
+typedef BudgetClient = ({String id, String name, bool timeOnly});
+
+String _trackingName(AppLocalizations l, BudgetClient c) => c.timeOnly ? l.timeReportName(c.name) : l.budgetReportName(c.name);
 
 class _SavedReportsDialog extends StatefulWidget {
   const _SavedReportsDialog({required this.current, this.budgetClient});
@@ -151,7 +165,7 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
     final theme = Theme.of(context);
     final client = widget.budgetClient;
     return AlertDialog(
-      title: Text(client == null ? l.sharedReports : l.budgetReportName(client.name)),
+      title: Text(client == null ? l.sharedReports : _trackingName(l, client)),
       content: SizedBox(
         width: 560,
         child: FutureBuilder<({List<SavedReport> reports, bool mail})>(
@@ -269,7 +283,7 @@ class _NewSharedReport extends StatefulWidget {
 
 class _NewSharedReportState extends State<_NewSharedReport> {
   late final _name = TextEditingController(
-      text: widget.budgetClient == null ? '' : context.l10n.budgetReportName(widget.budgetClient!.name));
+      text: widget.budgetClient == null ? '' : _trackingName(context.l10n, widget.budgetClient!));
   late String _period = widget.current.period;
   bool _detailed = false;
   bool _amounts = true;

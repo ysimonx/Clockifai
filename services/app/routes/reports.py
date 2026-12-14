@@ -226,7 +226,7 @@ def public_report(token: str):
         now = datetime.now(UTC)
         pdf = request.args.get("format") == "pdf"
         if rep["kind"] == "budget":
-            html, start, end, _ = client_budgets.page(conn, rep, now, pdf=pdf)
+            html, start, end, *_ = client_budgets.page(conn, rep, now, pdf=pdf)
         else:
             start, end = sr.period_range(rep["period"], now.astimezone(tz).date(), rep["week_start"],
                                          rep["date_from"], rep["date_to"])

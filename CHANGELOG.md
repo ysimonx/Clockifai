@@ -12,6 +12,11 @@ la date d'arrivée de chaque évolution.
 
 ### Ajouté
 
+- **Suivi du temps passé pour un client sans budget** : pour un client facturé au temps passé, le lien de
+  suivi (Clients › ⋯ › Suivi de budget) s'appelle « Suivi du temps passé » et montre, à la place des budgets, le
+  temps facturé et son montant mois par mois (le mois en cours et les six précédents), puis ses tickets ; l'envoi
+  par email donne le mois en cours et le précédent. La colonne Estimation des tickets n'apparaît plus si aucun
+  ticket n'est estimé (14 décembre 2026).
 - **Réunions et appels enregistrés dans « Aujourd'hui »** : vos enregistrements Plaud, envoyés par le script de
   synchronisation de votre Mac, deviennent des propositions à leurs heures réelles (dès une minute, même le soir, à
   midi ou pendant une session de Claude), avec le titre en description et le projet de leur dossier. « Ranger le

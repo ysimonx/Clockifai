@@ -219,7 +219,8 @@ class DayPlan {
 }
 
 const _minDraft = 10;
-const _minRecording = 5; // un appel de 5 minutes compte
+const _minRecording = Duration(minutes: 1); // un appel d'une minute compte ; en deçà, un enregistrement lancé par erreur
+const _minRecordingPiece = 5; // reste d'un enregistrement en partie déjà saisi : pas de miettes
 const _minGap = 15;
 
 int _snap(int m) => (m / 5).round() * 5;
@@ -443,18 +444,19 @@ DayPlan planDay({
     }
   }
 
-  // 0 bis. Enregistrements (plan 26) : horaires réels d'une réunion ou d'un appel, à la minute entamée, même hors de la
-  // journée type et sur la pause de midi. Seules ses entrées (et la présence) les réduisent : une réunion pendant une
-  // session de Claude compte pour les deux. Déjà repris dans une de ses entrées (même déplacée ou raccourcie) : plus
-  // proposé. Projet : celui de la correspondance du dossier, sinon aucun.
+  // 0 bis. Enregistrements (plan 26) : horaires réels d'une réunion ou d'un appel (une minute au moins), à la minute
+  // entamée, même hors de la journée type et sur la pause de midi. Seules ses entrées (et la présence) les réduisent :
+  // une réunion pendant une session de Claude compte pour les deux. Déjà repris dans une de ses entrées (même déplacée
+  // ou raccourcie) : plus proposé. Projet : celui de la correspondance du dossier, sinon aucun.
   final taken = {for (final e in [...mine, ...history]) ?e.sourceRef};
   for (final r in recordings) {
-    if (isFuture || taken.contains(r.ref)) continue;
+    if (isFuture || taken.contains(r.ref) || r.end.difference(r.start) < _minRecording) continue;
     var end = minuteOf(r.end.add(const Duration(seconds: 59)), d0);
     if (isToday && end > nowMin) end = nowMin;
     final sp = Span(math.max(0, minuteOf(r.start, d0)), math.min(1440, end));
-    if (sp.length < _minRecording || sp.length > 720) continue;
-    for (final piece in subtract([sp], [...busy, for (final d in drafts) d.span], min: _minRecording)) {
+    if (sp.length < 1 || sp.length > 720) continue;
+    final pieceMin = math.min(sp.length, _minRecordingPiece); // entier s'il est court, sinon des morceaux de 5 minutes
+    for (final piece in subtract([sp], [...busy, for (final d in drafts) d.span], min: pieceMin)) {
       place(Draft(
         key: 'rec:${r.ref}:${piece.start}',
         source: DraftSource.recording,

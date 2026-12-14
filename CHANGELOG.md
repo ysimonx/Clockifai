@@ -13,11 +13,11 @@ la date d'arrivée de chaque évolution.
 ### Ajouté
 
 - **Réunions et appels enregistrés dans « Aujourd'hui »** : vos enregistrements Plaud, envoyés par le script de
-  synchronisation de votre Mac, deviennent des propositions à leurs heures réelles (même le soir, à midi ou pendant
-  une session de Claude), avec le titre en description et le projet de leur dossier. « Ranger le dossier… » choisit
-  ce projet une fois pour toutes, aussi dans Paramètres › Dossiers des enregistrements ; sans projet rangé, rien
-  n'est deviné. Une fois confirmé, un enregistrement n'est plus proposé, et son entrée porte la mention « D'un
-  enregistrement » (14 décembre 2026).
+  synchronisation de votre Mac, deviennent des propositions à leurs heures réelles (dès une minute, même le soir, à
+  midi ou pendant une session de Claude), avec le titre en description et le projet de leur dossier. « Ranger le
+  dossier… » choisit ce projet une fois pour toutes, aussi dans Paramètres › Dossiers des enregistrements ; sans
+  projet rangé, rien n'est deviné. Une fois confirmé, un enregistrement n'est plus proposé, et son entrée porte la
+  mention « D'un enregistrement » (14 décembre 2026).
 - **Claude lit vos tâches** : dans Claude Code, demandez « quelles tâches sont ouvertes ? » ou « lis CLK-42 ». Claude
   voit les tâches ouvertes du projet du dépôt (filtrables par personne, tag ou étape), puis le contenu d'une tâche :
   description, tâche parente, sous-tâches. Lecture seule, rien de plus que ce que vous voyez dans l'app ; le texte

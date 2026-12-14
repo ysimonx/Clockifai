@@ -89,7 +89,7 @@ Le ticket fixe les règles suivantes :
 |---|---|---|
 | 0 | Plan 26, index `plans/README.md` | fait |
 | 1 | Serveur : migration (`recordings`, `recording_folders`, `time_entries.source_ref`, source `recording`), `POST /api/recordings`, `recordings` dans `GET /api/traces`, routes des correspondances, tests | fait |
-| 2 | `plaud_oauth` (autre dépôt) : option `--clockifai`, envoi après la synchro, README. Décrit dans l'issue ysimonx/plaud_oauth#1 (14 décembre 2026), codé sur le MacBook de la synchro | à faire |
+| 2 | `plaud_oauth` (autre dépôt) : option `--clockifai`, envoi après la synchro, README. Décrit dans l'issue ysimonx/plaud_oauth#1 (14 décembre 2026), codé sur le MacBook de la synchro | en cours : premiers envois reçus en prod le 14 décembre (14 enregistrements, horaires et durées crédibles) |
 | 3 | App : propositions `recording` dans `planDay`, rangement d'un dossier depuis la proposition et dans Paramètres, entrée confirmée avec sa source, icône, libellés, tests | fait |
 | 4 | Documentation : `donnees.md`, `openapi.yaml`, séquence, guide (membre, Aujourd'hui), CHANGELOG ; ticket #3 fermé | en cours : doc faite ; vidéo et fermeture du #3 après le lot 2 |
 
@@ -118,7 +118,9 @@ Le ticket fixe les règles suivantes :
 **Lot 3, app (14 décembre 2026)** :
 - **Calcul** (`features/today/day_plan.dart`) : `RecordingTrace`, `DraftSource.recording`, `ReasonKind.recording`.
   - Les enregistrements sont placés juste après la présence chantier, avant le temps de Claude, à la minute entamée,
-    5 minutes au moins.
+    une minute au moins (durée réelle) ; un reste de moins de 5 minutes, une fois ses entrées retirées, n'est pas
+    proposé. Seuil abaissé de 5 minutes à 1 le 14 décembre, après les premiers envois réels : 4 des 14 premiers
+    enregistrements, de vrais appels, duraient moins de 5 minutes.
   - Ils sont réduits par ses entrées et par la présence chantier seulement.
   - Une référence déjà présente dans une entrée (`sourceRef`, sur ses 35 derniers jours chargés) n'est plus
     proposée.

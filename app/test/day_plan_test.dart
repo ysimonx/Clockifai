@@ -194,6 +194,8 @@ void main() {
         rec('overlap', t23(13, 50), t23(14, 20)),
         rec('short', t23(17, 0), t23(17, 3, 30)),
         rec('five', t23(17, 10), t23(17, 14, 10)),
+        rec('blip', t23(17, 30), t23(17, 30, 40)),
+        rec('sliver', t23(15, 0), t23(16, 3)),
         rec('moved', t23(9, 0), t23(9, 30)),
       ],
     );
@@ -202,9 +204,11 @@ void main() {
       ('plaud:call', const Span(640, 673)), // pendant la session de Claude : on compte les deux ; à la minute entamée
       ('plaud:lunch', const Span(765, 785)), // sur la pause de midi
       ('plaud:overlap', const Span(830, 840)), // coupé par son entrée de 14:00
-      ('plaud:five', const Span(1030, 1035)), // 4 min 10 s : 5 minutes, le minimum
+      ('plaud:short', const Span(1020, 1024)), // 3 min 30 s : un appel court compte, à la minute entamée
+      ('plaud:five', const Span(1030, 1035)),
       ('plaud:evening', const Span(1140, 1160)), // hors de la journée type
-    ], reason: 'moins de 5 minutes : rien ; déjà repris dans une entrée, même un autre jour : plus proposé');
+    ], reason: 'moins d’une minute : rien ; reste de moins de 5 minutes après son entrée : rien ; déjà repris dans une '
+        'entrée, même un autre jour : plus proposé');
     final call = recorded.first;
     expect((call.key, call.description, call.projectId, call.taskId, call.folder, call.entrySource),
         ('rec:plaud:call:640', 'Point hebdo [Marc]', 'fid', 't9', 'Projets/Fidwork', 'recording'));

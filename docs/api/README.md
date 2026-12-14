@@ -19,7 +19,8 @@ locales remontent par PostgREST ([écriture hors ligne](sequences/ecriture-hors-
   `aud = authenticated`, puis l'appartenance active au workspace et le rôle (`services/app/auth.py`).
 - **Kiosque** : `X-Kiosk-Token: kio_…`, jeton d'appareil créé par un admin ; la tablette n'a pas de compte.
 - **Jeton personnel** : `Authorization: Bearer clk_…`, créé par un membre pour un poste ; utilisé par les hooks
-  Claude Code, l'extension VSCode et le MCP (`/api/activity/*`).
+  Claude Code, l'extension VSCode et le serveur MCP du plugin (`/api/activity/*`, lecture des tâches
+  `/api/tasks`).
 - **Rôle service** : la clé `SERVICE_ROLE_KEY` sert à Flask pour l'API admin de GoTrue (invitations). Elle ne
   doit jamais quitter le serveur.
 
@@ -99,6 +100,7 @@ Les écritures client passent par **upsert** : la politique SELECT doit accepter
 | Barre de menus macOS | [barre-de-menus-macos.md](sequences/barre-de-menus-macos.md) |
 | Suivi de Claude Code : jeton, hooks, entrées de l'agent | [claude-code.md](sequences/claude-code.md) |
 | Plan de Claude joint à une tâche | [plan-de-claude.md](sequences/plan-de-claude.md) |
+| Claude lit les tâches Clockifai | [lecture-des-taches.md](sequences/lecture-des-taches.md) |
 | Journal du jour : propositions, agenda, commits | [journal.md](sequences/journal.md) |
 | Enregistrements de réunions et d'appels (Plaud) | [enregistrements.md](sequences/enregistrements.md) |
 | Assistant « Demander à Clockifai » | [assistant.md](sequences/assistant.md) |

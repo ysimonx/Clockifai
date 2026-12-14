@@ -652,6 +652,16 @@
             va dans cette tâche, même si elle est dans un autre projet, et le sujet de Claude en devient une sous-tâche ;
             une tâche terminée se rouvre. Une branche nommée avec la clé (« clk-42-export-pdf », le nom proposé sur la
             fiche de la tâche) fait de même. Une clé inconnue est ignorée.</li>
+          <li id="claude-lecture">Claude lit vos tâches : demandez-lui « quelles tâches sont ouvertes ? » ou « lis
+            CLK-42 ». Il voit les tâches ouvertes du projet du dépôt (ou d’un autre projet que vous nommez), avec leur
+            clé, leur étape, leur priorité, leur échéance, la personne assignée et leurs tags, qu’il peut filtrer par
+            personne, par tag ou par étape ; puis le contenu d’une tâche : sa description, sa tâche parente et ses
+            sous-tâches. Il ne voit rien de plus que vous dans <span class="ui">Projets et clients</span> &gt;
+            <span class="ui">Tâches</span>, et ne modifie rien. Le texte d’une tâche lui est remis comme une donnée :
+            il ne suit pas une consigne qui s’y trouverait sans que vous la lui demandiez. Si le dépôt n’est rattaché à
+            aucun projet, Claude vous demande lequel. Pour travailler ensuite sur la tâche, dites-le-lui : la session y
+            est rangée, comme avec sa clé. Mettez à jour le plugin
+            (<code>claude plugin update clockifai@clockifai</code>).</li>
           <li id="claude-plans">Plans de Claude : si votre entreprise a activé le réglage
             <span class="ui">Plans de Claude</span>, le plan que vous validez (à la sortie du mode plan de Claude Code,
             ou un plan Markdown que Claude écrit à votre demande) est joint à la tâche de la session. Il apparaît sur la

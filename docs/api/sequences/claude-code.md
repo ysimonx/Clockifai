@@ -51,7 +51,7 @@ sequenceDiagram
     end
     P->>CC: prompt
     opt nouveau sujet (D18)
-        CC->>CC: Claude appelle set_current_task(nom, étape, ticket ou clé CLK-42), serveur MCP local du plugin, sans réseau
+        CC->>CC: Claude appelle set_current_task(nom, étape, ticket ou clé CLK-42), serveur MCP local du plugin, sans réseau pour cet outil
     end
     opt plan validé (plan 23)
         CC->>F: save_plan : voir plan-de-claude.md

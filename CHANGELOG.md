@@ -29,6 +29,12 @@ la date d'arrivée de chaque évolution.
   d'une tâche lui est remis comme une donnée, pas comme une consigne. Mettre à jour le plugin
   (`claude plugin update clockifai@clockifai`) (14 décembre 2026).
 
+### Modifié
+
+- **Facturable ou Non facturable, écrit en toutes lettres** : dans la fenêtre d'une entrée, celle des entrées
+  regroupées et le pointage d'équipe, le bouton affiche « Facturable » ($, fond plein) ou « Non facturable » ($ barré,
+  fond vide), au lieu d'une coche devant un « Facturable » qui ne changeait pas (14 décembre 2026).
+
 ## [0.2.19] — 2026-12-14
 
 ### Ajouté

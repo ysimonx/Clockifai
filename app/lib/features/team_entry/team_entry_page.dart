@@ -255,12 +255,7 @@ class _TeamEntryPageState extends State<TeamEntryPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilterChip(
-                  avatar: const Icon(Icons.attach_money, size: 18),
-                  label: Text(l.billable),
-                  selected: _billable,
-                  onSelected: (v) => setState(() => _billable = v),
-                ),
+                BillableChip(value: _billable, onChanged: (v) => setState(() => _billable = v)),
               ]),
               const SizedBox(height: 16),
               Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [

@@ -1,6 +1,7 @@
 # Plan 24 — Suivi de budget pour les clients
 
-> Statut : **fait** (8 décembre 2026), validé par Yannick le 8 décembre.
+> Statut : **fait** (14 décembre 2026), validé par Yannick le 8 décembre ; complété le 14 décembre pour les clients
+> facturés au temps passé.
 
 ## Besoin
 
@@ -53,6 +54,7 @@ Les clients de Yannick veulent suivre leur budget sans compte Clockifai. Le plan
 | 1 | Modes de budget, recharges du carnet, consommé retenu : app, jauges, « À surveiller », alertes | fait |
 | 2 | Page « Suivi de budget » d'un client : lien secret, HTML et PDF, envoi planifié | fait |
 | 3 | Documentation, guide et vidéo | fait |
+| 4 | Client facturé au temps passé (aucun projet budgété) : « Suivi du temps passé », temps et montant mois par mois | fait (14 décembre) |
 
 ## Lot 1 — Modes de budget et carnet d'heures
 
@@ -102,6 +104,22 @@ forfait et un carnet, puis la page du client).
   managers.
 - **Vidéos 0, 1, 3 et 4** retournées en 0.2.17 : nouvel en-tête de la semaine, et fenêtre de projet avec la forme
   du budget (légendes de la scène « projets » de la vidéo 4).
+
+## Lot 4 — Client facturé au temps passé (14 décembre 2026)
+
+Demande de Yannick : Gotrust est facturé au temps passé, sans budget, et son interlocuteur doit pouvoir suivre le
+temps consommé. La page commençait par « Budgets : Aucun projet budgété pour ce client ».
+
+- **Quand** : aucun projet actif du client n'a de budget (ni carnet, ni heures ou montant d'enveloppe ou de forfait),
+  la même règle que `budget_lines`, reprise par `hasBudget` dans l'app.
+- **Page** : « Temps passé par mois » remplace le bloc des budgets : le mois en cours puis les 6 précédents
+  (`month_lines`), temps facturé et montant, sans les mois vides d'avant la première entrée. Sous-titre et pied
+  « Suivi du temps passé ». La colonne Estimation des tickets n'apparaît que si un ticket est estimé (vaut aussi
+  pour les clients budgétés).
+- **Email planifié** : « Voici le suivi du temps passé… », avec le mois en cours et le précédent.
+- **App** : le suivi proposé s'appelle « Suivi du temps passé · Client » (dialogue et nom par défaut).
+- **Tests** : `test_client_budgets.py` (mois, rendu, email), intégration (page publique d'un client sans budget),
+  `saved_reports_test.dart` (`hasBudget`).
 
 ## Pistes
 

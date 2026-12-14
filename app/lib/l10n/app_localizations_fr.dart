@@ -787,8 +787,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String timeReportName(String client) {
+    return 'Suivi du temps passé · $client';
+  }
+
+  @override
   String get budgetReportsHelp =>
-      'Un lien en lecture seule pour le client, sans compte : les budgets de ses projets (enveloppe, forfait du mois, carnet d\'heures), ses tickets et, en option, le détail des entrées. Seul le temps facturable compte, arrondi selon la règle du workspace, sans nom de personne.';
+      'Un lien en lecture seule pour le client, sans compte : les budgets de ses projets (enveloppe, forfait du mois, carnet d\'heures) ou, sans budget, son temps passé mois par mois, ses tickets et, en option, le détail des entrées. Seul le temps facturable compte, arrondi selon la règle du workspace, sans nom de personne.';
 
   @override
   String get noBudgetReports => 'Aucun suivi partagé pour ce client.';

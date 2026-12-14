@@ -17,7 +17,7 @@ import psycopg
 from flask import render_template_string
 
 from .billing_time import rule_note
-from .budgets import Usage, billable_entries, consumption, month_bounds, task_used
+from .budgets import Usage, _round, billable_entries, consumption, month_bounds, task_used
 from .exporters import entry_amount
 from .profiles import zone
 from .report_rows import billed_rows
@@ -63,6 +63,8 @@ _MONTH_NAMES = {
 _TEXTS = {
     "fr": {
         "title": "Suivi de budget", "period": "Période du détail : du {start} au {end}",
+        "title_time": "Suivi du temps passé", "months": "Temps passé par mois", "month_col": "Mois",
+        "current": "en cours",
         "budgets": "Budgets", "no_budget": "Aucun projet budgété pour ce client.",
         "total": "Enveloppe du projet", "month": "Forfait mensuel · {month}", "prepaid": "Carnet d'heures",
         "hours": "Heures", "amount": "Montant", "of": "{used} sur {budget}", "left": "reste {left}",
@@ -75,13 +77,16 @@ _TEXTS = {
         "duration": "Durée", "no_entries": "Aucune entrée facturable sur cette période.",
         "pdf": "Télécharger le PDF", "billable_only": "Seul le temps facturable compte.",
         "footer": "Suivi de budget Clockifai en lecture seule, calculé le {at}.",
+        "footer_time": "Suivi du temps passé Clockifai en lecture seule, calculé le {at}.",
         "mail_subject": "Clockifai · {name} · {at}",
         "mail_intro": "Bonjour,\n\nVoici le suivi de budget « {name} » de {workspace} au {at} :\n\n",
+        "mail_intro_time": "Bonjour,\n\nVoici le suivi du temps passé « {name} » de {workspace} au {at} :\n\n",
         "mail_pdf": "Le détail est dans le PDF joint.", "mail_link": "En ligne : {url}",
         "mail_footer": "Envoyé par Clockifai à la demande de {creator}.",
     },
     "en": {
         "title": "Budget tracking", "period": "Detail period: from {start} to {end}",
+        "title_time": "Time tracking", "months": "Time spent by month", "month_col": "Month", "current": "current",
         "budgets": "Budgets", "no_budget": "No budgeted project for this client.",
         "total": "Project envelope", "month": "Monthly retainer · {month}", "prepaid": "Prepaid hours",
         "hours": "Hours", "amount": "Amount", "of": "{used} of {budget}", "left": "{left} left",
@@ -94,8 +99,10 @@ _TEXTS = {
         "duration": "Duration", "no_entries": "No billable entries in this period.",
         "pdf": "Download PDF", "billable_only": "Only billable time counts.",
         "footer": "Read-only Clockifai budget tracking, computed on {at}.",
+        "footer_time": "Read-only Clockifai time tracking, computed on {at}.",
         "mail_subject": "Clockifai · {name} · {at}",
         "mail_intro": "Hello,\n\nHere is the “{name}” budget tracking from {workspace} as of {at}:\n\n",
+        "mail_intro_time": "Hello,\n\nHere is the “{name}” time tracking from {workspace} as of {at}:\n\n",
         "mail_pdf": "Details are in the attached PDF.", "mail_link": "Online: {url}",
         "mail_footer": "Sent by Clockifai on behalf of {creator}.",
     },
@@ -162,6 +169,20 @@ def budget_lines(projects: list[dict], credits: list[dict], rows: list[dict], tz
     return out
 
 
+def month_lines(rows: list[dict], tz: tzinfo, now: datetime) -> list[dict]:
+    """Client facturé au temps passé (aucun projet budgété) : son temps facturé et son montant, le mois en cours puis
+    les [HISTORY_MONTHS] précédents, sans les mois vides d'avant sa première entrée. [rows] : `billable_entries`."""
+    out = []
+    for start, end in _months(now, tz, HISTORY_MONTHS):
+        inside = [r for r in rows if start <= r["start_at"] < end]
+        seconds = sum(r["duration_seconds"] or 0 for r in inside)
+        cents = _round(sum((r["duration_seconds"] or 0) / 3600 * (r["rate_cents"] or 0) for r in inside))
+        out.append({"month": start.date(), "used": seconds, "amount": cents})
+    while len(out) > 1 and not out[-1]["used"]:
+        out.pop()
+    return out
+
+
 def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, start: date, end: date, tz: tzinfo, *,
                  today: date | None = None) -> list[dict]:
     """Tickets ouverts, et ceux terminés pendant la période (d'après leur dernière modification) ; ouverts d'abord.
@@ -187,13 +208,16 @@ def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, start: date, end:
 
 def render(report: dict, *, workspace: str, client: str, currency: str, lang: str, tz: tzinfo, now: datetime,
            start: date, end: date, budgets: list[dict], tickets: list[dict], period_rows: list[dict],
-           detail: list[dict] | None, rounding_minutes: int, rounding_mode: str | None, pdf: bool = False) -> str:
+           detail: list[dict] | None, rounding_minutes: int, rounding_mode: str | None, pdf: bool = False,
+           months: list[dict] | None = None) -> str:
     """La page du suivi (ou le HTML de son PDF). [period_rows] : les entrées retenues de la période (totaux) ;
-    [detail] : `report_rows.billed_rows` si le rapport montre le détail des entrées, sinon None."""
+    [detail] : `report_rows.billed_rows` si le rapport montre le détail des entrées, sinon None ; [months] :
+    `month_lines` d'un client sans projet budgété (facturé au temps passé), qui remplacent le bloc des budgets."""
     lang = lang if lang in _TEXTS else "fr"
     t = _TEXTS[lang]
     local_now = now.astimezone(tz)
     amounts = report["show_amounts"]
+    time_only = not budgets and months is not None
 
     def money(cents: int) -> str:
         return _money(cents / 100, currency, lang)
@@ -202,12 +226,13 @@ def render(report: dict, *, workspace: str, client: str, currency: str, lang: st
         _TEMPLATE, t=t, lang=lang, pdf=pdf, name=report["name"], workspace=workspace, client=client,
         period=t["period"].format(start=_day(start, lang), end=_day(end, lang)), amounts=amounts,
         rule=rule_note(lang, rounding_minutes, rounding_mode), budgets=budgets, tickets=tickets, detail=detail,
+        months=months or [], time_only=time_only,
         period_seconds=sum(r["duration_seconds"] or 0 for r in period_rows),
         period_cents=round(sum((r["duration_seconds"] or 0) / 3600 * (r["rate_cents"] or 0) for r in period_rows)),
         h=lambda s: hours(s, lang), hm=_hm, money=money, month=lambda d: month_label(d, lang),
         day=lambda d: _day(d, lang), entry_day=lambda d: _day(d.astimezone(tz).date(), lang),
         entry_money=lambda r: _money(entry_amount(r), currency, lang),
-        footer=t["footer"].format(at=f"{_day(local_now.date(), lang)} {local_now:%H:%M}"),
+        footer=t["footer_time" if time_only else "footer"].format(at=f"{_day(local_now.date(), lang)} {local_now:%H:%M}"),
     )
 
 
@@ -216,6 +241,7 @@ class Page(NamedTuple):
     start: date
     end: date
     budgets: list[dict]
+    months: list[dict] | None = None
 
 
 def page(conn: psycopg.Connection, rep: dict, now: datetime, *, pdf: bool = False,
@@ -242,19 +268,21 @@ def page(conn: psycopg.Connection, rep: dict, now: datetime, *, pdf: bool = Fals
         detail = billed_rows(conn, workspace_id, start, end, tz, {"client_id": client_id, "billable": "true"},
                              minutes=rep["rounding_minutes"], mode=rep["rounding_mode"])
     budgets = budget_lines(projects, credits, rows, tz, now)
+    months = None if budgets else month_lines(rows, tz, now)
     html = render(
         rep, workspace=rep["workspace"], client=info["client"] if info else "", currency=rep["currency"],
         lang=rep["locale"], tz=tz, now=now, start=start, end=end, budgets=budgets,
         tickets=ticket_lines(tasks, consumption(rows, {}, window), info["task_key_prefix"] if info else "CLK",
                              start, end, tz, today=now.astimezone(tz).date()),
         period_rows=[r for r in rows if window[0] <= r["start_at"] < window[1]], detail=detail,
-        rounding_minutes=rep["rounding_minutes"], rounding_mode=rep["rounding_mode"], pdf=pdf)
-    return Page(html, start, end, budgets)
+        rounding_minutes=rep["rounding_minutes"], rounding_mode=rep["rounding_mode"], pdf=pdf, months=months)
+    return Page(html, start, end, budgets, months)
 
 
 def compose_email(rep: dict, budgets: list[dict], *, workspace: str, currency: str, lang: str, creator: str,
-                  now: datetime, tz: tzinfo, public_url: str | None) -> tuple[str, str]:
-    """Sujet et texte de l'email d'un suivi planifié : une ligne par budget, le lien public s'il y en a un."""
+                  now: datetime, tz: tzinfo, public_url: str | None, months: list[dict] | None = None) -> tuple[str, str]:
+    """Sujet et texte de l'email d'un suivi planifié : une ligne par budget, ou, pour un client facturé au temps passé
+    ([months]), le mois en cours et le précédent ; le lien public s'il y en a un."""
     lang = lang if lang in _TEXTS else "fr"
     t = _TEXTS[lang]
     at = _day(now.astimezone(tz).date(), lang)
@@ -282,7 +310,12 @@ def compose_email(rep: dict, budgets: list[dict], *, workspace: str, currency: s
             if b["money"] and rep["show_amounts"]:
                 parts.append(gauge(b["money"], money))
         lines.append(f"- {b['name']}{sep}" + ", ".join([label, *parts]))
-    text = (t["mail_intro"].format(name=rep["name"], workspace=workspace, at=at)
+    time_only = not budgets and bool(months)
+    if time_only:
+        for i, m in enumerate(months[:2]):
+            label = month_label(m["month"], lang) + (f" ({t['current']})" if i == 0 else "")
+            lines.append(f"- {label}{sep}" + ", ".join([h(m["used"]), *([money(m["amount"])] if rep["show_amounts"] else [])]))
+    text = (t["mail_intro_time" if time_only else "mail_intro"].format(name=rep["name"], workspace=workspace, at=at)
             + ("\n".join(lines) if lines else t["no_budget"])
             + "\n\n" + t["mail_pdf"] + ("\n" + t["mail_link"].format(url=public_url) if public_url else "")
             + "\n\n" + t["mail_footer"].format(creator=creator) + "\n")
@@ -339,9 +372,19 @@ _TEMPLATE = """<!doctype html>
   <div class="ws">{{ workspace }}</div>
   <h1>{{ name }}</h1>
   {# Le nom proposé par l'app (« Suivi de budget · Acme ») dit déjà tout. #}
-  {% if client not in name %}<div class="muted">{{ client }} · {{ t.title }}</div>{% endif %}
+  {% if client not in name %}<div class="muted">{{ client }} · {{ t.title_time if time_only else t.title }}</div>{% endif %}
   {% if not pdf %}<a class="pdf" href="?format=pdf">{{ t.pdf }}</a>{% endif %}
 
+  {% if time_only %}
+  <h2>{{ t.months }}</h2>
+  <div class="scroll"><table>
+    <tr><th>{{ t.month_col }}</th><th class="num">{{ t.billed }}</th>{% if amounts %}<th class="num">{{ t.amount }}</th>{% endif %}</tr>
+    {% for m in months %}
+    <tr><td>{{ month(m.month) }}{% if loop.first %} <span class="note">({{ t.current }})</span>{% endif %}</td>
+      <td class="num">{{ h(m.used) }}</td>{% if amounts %}<td class="num">{{ money(m.amount) }}</td>{% endif %}</tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
   <h2>{{ t.budgets }}</h2>
   {% if not budgets %}<p class="muted">{{ t.no_budget }}</p>{% endif %}
   {% for b in budgets %}
@@ -377,18 +420,20 @@ _TEMPLATE = """<!doctype html>
     {% endif %}
   </div>
   {% endfor %}
+  {% endif %}
 
   {% if tickets %}
   {% set has_due = tickets | selectattr('due') | list %}
+  {% set has_estimate = tickets | selectattr('estimate') | list %}
   <h2>{{ t.tickets }}</h2>
   <div class="scroll"><table>
-    <tr><th>{{ t.ticket }}</th><th>{{ t.project }}</th>{% if has_due %}<th>{{ t.due }}</th>{% endif %}<th class="num">{{ t.estimate }}</th><th class="num">{{ t.consumed }}</th></tr>
+    <tr><th>{{ t.ticket }}</th><th>{{ t.project }}</th>{% if has_due %}<th>{{ t.due }}</th>{% endif %}{% if has_estimate %}<th class="num">{{ t.estimate }}</th>{% endif %}<th class="num">{{ t.consumed }}</th></tr>
     {% for k in tickets %}
     <tr class="{{ 'done' if k.done else '' }}">
       <td>{% if k.key %}{% if k.url %}<a href="{{ k.url }}" rel="noopener noreferrer">{{ k.key }}</a>{% else %}{{ k.key }}{% endif %} · {% endif %}{{ k.name }}{% if k.done %} <span class="note">({{ t.done }})</span>{% endif %}</td>
       <td>{{ k.project }}</td>
       {% if has_due %}<td class="{{ 'over-text' if k.late else '' }}" style="white-space: nowrap">{{ day(k.due) if k.due else '' }}{% if k.late %} · {{ t.late }}{% endif %}</td>{% endif %}
-      <td class="num">{{ h(k.estimate) if k.estimate else '' }}</td>
+      {% if has_estimate %}<td class="num">{{ h(k.estimate) if k.estimate else '' }}</td>{% endif %}
       <td class="num {{ 'over-text' if k.percent is not none and k.percent >= 100 else '' }}">{{ h(k.used) }}{% if k.percent is not none %} · {{ k.percent }}{{ ' %' if lang == 'fr' else '%' }}{% endif %}</td>
     </tr>
     {% endfor %}

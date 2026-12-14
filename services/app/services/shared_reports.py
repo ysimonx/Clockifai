@@ -287,7 +287,7 @@ def send_due_reports(conn: psycopg.Connection, now: datetime, app_url: str, send
             page = client_budgets.page(conn, rep, now, pdf=True, period=(start, end))
             document = pdf(page.html)
             subject, text = client_budgets.compose_email(rep, page.budgets, creator=rep["creator"], now=now, tz=tz,
-                                                         public_url=public_url, **common)
+                                                         public_url=public_url, months=page.months, **common)
         else:
             rows = billed_rows(conn, str(rep["workspace_id"]), start, end, tz, dict(rep["filters"]),
                                minutes=rep["rounding_minutes"] if rep["rounding"] else 0, mode=rep["rounding_mode"])

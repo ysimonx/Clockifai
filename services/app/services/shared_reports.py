@@ -158,6 +158,10 @@ def _day(d: date, lang: str) -> str:
 
 
 def _hm(seconds: int) -> str:
+    """h:mm à la minute la plus proche ; « < 1 min » pour une séance de quelques secondes (une session courte de
+    Claude), qui afficherait 0:00 ou 0:01 alors qu'elle est facturée."""
+    if 0 < seconds < 60:
+        return "< 1 min"
     minutes = round(seconds / 60)
     return f"{minutes // 60}:{minutes % 60:02d}"
 

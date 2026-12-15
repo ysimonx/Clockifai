@@ -80,7 +80,8 @@ Les clients de Yannick veulent suivre leur budget sans compte Clockifai. Le plan
     précédents ; carnet : recharges, consommé, solde ;
   - tickets : tâches de ces projets avec une estimation ou un ticket client, ouvertes, ou terminées avec du temps
     facturé dans la période ; clé, nom, estimation, consommé (sous-tâches comprises) ;
-  - détail des entrées de la période, en option (`report_rows.billed_rows`), les plus récentes d'abord.
+  - détail des entrées de la période, en option (`report_rows.billed_rows`), les plus récentes d'abord ; une
+    séance de moins d'une minute affiche « < 1 min » (`shared_reports._hm`), pas 0:00.
 - Rendu : même HTML pour la page et le PDF, `noindex`, langue et fuseau du créateur. Route publique existante, envoi
   planifié existant.
 - App : Projets et clients › Clients, menu d'un client, « Suivi de budget » ; le type dans « Rapports partagés ».

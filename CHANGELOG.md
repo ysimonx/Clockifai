@@ -36,6 +36,8 @@ la date d'arrivée de chaque évolution.
   fond vide), au lieu d'une coche devant un « Facturable » qui ne changeait pas (14 décembre 2026).
 - **Suivi d'un client : entrées les plus récentes en premier** : le détail des entrées de la page de suivi (et de
   son PDF) commence par la dernière entrée (15 décembre 2026).
+- **Séances de quelques secondes** : sur les pages publiques (suivi d'un client, rapport partagé) et leurs PDF,
+  une séance de moins d'une minute affiche « < 1 min » au lieu de 0:00 (15 décembre 2026).
 
 ### Corrigé
 

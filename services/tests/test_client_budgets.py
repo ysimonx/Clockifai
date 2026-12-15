@@ -60,19 +60,22 @@ def test_tickets_open_and_done_in_the_period():
     def task(name: str, tid: str | None = None, **kw) -> dict:
         return {"id": tid or name, "project_id": "maintenance", "project_name": "Maintenance", "name": name, "number": None,
                 "ticket_key": None, "ticket_url": None, "estimate_seconds": None, "status": "active",
-                "updated_at": NOW, "children": [], **kw}
+                "children": [], **kw}
 
     tasks = [
         task("ENG-7 · Export", ticket_key="ENG-7", ticket_url="https://linear.app/acme/issue/ENG-7"),
         task("Mises à jour", "maj", number=42, estimate_seconds=10 * 3600, children=["sous"]),
-        task("Vieux", status="done", number=3, updated_at=datetime(2026, 10, 2, tzinfo=UTC)),
+        task("Vieux", status="done", number=3),
         task("Fini", status="done", number=4, estimate_seconds=3600),
     ]
-    usage = consumption(ROWS + [_row("maintenance", datetime(2026, 12, 3, 8, tzinfo=UTC), 90, task="sous")], {},
-                        (NOW, NOW))
-    lines = ticket_lines(tasks, usage, "CLK", date(2026, 12, 1), date(2026, 12, 31), PARIS)
+    old = _row("maintenance", datetime(2026, 10, 2, 8, tzinfo=UTC), 60, task="Vieux")
+    fini = _row("maintenance", datetime(2026, 12, 4, 8, tzinfo=UTC), 30, task="Fini")
+    usage = consumption(ROWS + [_row("maintenance", datetime(2026, 12, 3, 8, tzinfo=UTC), 90, task="sous"), old, fini],
+                        {}, (NOW, NOW))
+    lines = ticket_lines(tasks, usage, "CLK", consumption([fini], {}, (NOW, NOW)))
     assert [(k["key"], k["name"], k["done"]) for k in lines] == [
-        ("CLK-42", "Mises à jour", False), ("ENG-7", "Export", False), ("CLK-4", "Fini", True)]
+        ("CLK-42", "Mises à jour", False), ("ENG-7", "Export", False), ("CLK-4", "Fini", True)], \
+        "ouverts, et terminés avec du temps dans la période"
     assert (lines[0]["used"], lines[0]["percent"]) == (450 * 60 + 90 * 60, 90)
     assert all(k["due"] is None and not k["late"] for k in lines)
 
@@ -80,12 +83,12 @@ def test_tickets_open_and_done_in_the_period():
 def test_ticket_due_dates_and_lateness():
     def task(name: str, **kw) -> dict:
         return {"id": name, "project_id": "p", "project_name": "Appli", "name": name, "number": 1, "ticket_key": None,
-                "ticket_url": None, "estimate_seconds": 3600, "status": "active", "updated_at": NOW, "children": [], **kw}
+                "ticket_url": None, "estimate_seconds": 3600, "status": "active", "children": [], **kw}
 
     tasks = [task("Passée", due_on=date(2026, 12, 7)), task("Du jour", due_on=date(2026, 12, 8)),
              task("Finie en retard", due_on=date(2026, 12, 1), status="done"), task("Sans échéance")]
-    lines = ticket_lines(tasks, consumption([], {}, (NOW, NOW)), "CLK", date(2026, 12, 1), date(2026, 12, 31), PARIS,
-                         today=date(2026, 12, 8))
+    worked = consumption([_row("p", datetime(2026, 12, 2, 8, tzinfo=UTC), 30, task="Finie en retard")], {}, (NOW, NOW))
+    lines = ticket_lines(tasks, worked, "CLK", worked, today=date(2026, 12, 8))
     late = {k["name"]: (k["due"], k["late"]) for k in lines}
     assert late == {"Passée": (date(2026, 12, 7), True), "Du jour": (date(2026, 12, 8), False),
                     "Finie en retard": (date(2026, 12, 1), False), "Sans échéance": (None, False)}
@@ -99,7 +102,7 @@ def _render(**kw) -> str:
     if kw.pop("time_only", False):
         projects, credits = [_project("regie", "total")], []
         report["name"] = "Suivi du temps passé · Acme"
-        kw["months"] = month_lines(ROWS, PARIS, NOW)
+        kw["months"] = month_lines(ROWS, PARIS, NOW, *kw.pop("months_of", (date(2026, 1, 1), date(2026, 12, 31))))
     with Flask(__name__).app_context():
         return render(report, workspace="Studio", client="Acme", currency="EUR", lang="fr", tz=PARIS, now=NOW,
                   start=date(2026, 12, 1), end=date(2026, 12, 31),
@@ -128,6 +131,15 @@ def test_render_hides_amounts_and_shows_the_detail_on_request():
     assert "Alex" not in html, "aucun nom de personne"
     assert "€" not in html
 
+
+def test_render_lists_the_most_recent_entries_first():
+    def entry(day: int, text: str) -> dict:
+        return {"start_at": datetime(2026, 12, day, 8, tzinfo=UTC), "project_name": "Maintenance", "task_name": None,
+                "subtask_name": None, "description": text, "duration_seconds": 3600, "billable": True,
+                "hourly_rate_cents": 9000, "user_name": "Alex"}
+
+    html = _render(detail=[entry(2, "Premier jour"), entry(9, "Dernier jour"), entry(5, "Milieu")])
+    assert html.index("Dernier jour") < html.index("Milieu") < html.index("Premier jour")
 
 def test_render_shows_due_dates_only_when_a_ticket_has_one():
     def line(name: str, due: date | None, late: bool) -> dict:
@@ -159,14 +171,26 @@ def test_hours_format():
 
 
 def test_month_lines_for_a_client_billed_by_time_spent():
-    months = month_lines(ROWS, PARIS, NOW)
-    assert [(m["month"], m["used"], m["amount"]) for m in months] == [
-        (date(2026, 12, 1), 450 * 60, 67_500),
-        (date(2026, 11, 1), (120 + 330) * 60, 67_500),  # 23:30 UTC le 31 octobre : le 1er novembre à Paris
-        (date(2026, 10, 1), 0, 0),
-        (date(2026, 9, 1), 600 * 60, 90_000),
-    ], "le mois en cours puis les précédents, sans les mois vides d'avant la première entrée"
-    assert month_lines([], PARIS, NOW) == [{"month": date(2026, 12, 1), "used": 0, "amount": 0}]
+    months = month_lines(ROWS, PARIS, NOW, date(2026, 1, 1), date(2026, 12, 31))
+    assert [(m["month"], m["used"], m["amount"], m["current"]) for m in months] == [
+        (date(2026, 12, 1), 450 * 60, 67_500, True),
+        (date(2026, 11, 1), (120 + 330) * 60, 67_500, False),  # 23:30 UTC le 31 octobre : le 1er novembre à Paris
+        (date(2026, 10, 1), 0, 0, False),
+        (date(2026, 9, 1), 600 * 60, 90_000, False),
+    ], "les mois de la période jusqu'au mois en cours, sans les mois vides d'avant la première entrée"
+    assert month_lines([], PARIS, NOW, date(2026, 12, 1), date(2026, 12, 31)) == [
+        {"month": date(2026, 12, 1), "used": 0, "amount": 0, "current": True}]
+
+
+def test_month_lines_follow_the_chosen_period():
+    def of(start: date, end: date) -> list[tuple[date, bool]]:
+        return [(m["month"], m["current"]) for m in month_lines(ROWS, PARIS, NOW, start, end)]
+
+    assert of(date(2026, 12, 1), date(2026, 12, 31)) == [(date(2026, 12, 1), True)], "ce mois-ci"
+    assert of(date(2026, 11, 1), date(2026, 11, 30)) == [(date(2026, 11, 1), False)], "le mois dernier"
+    assert of(date(2026, 9, 15), date(2026, 11, 10)) == [
+        (date(2026, 11, 1), False), (date(2026, 10, 1), False), (date(2026, 9, 1), False)], "un mois vide au milieu reste"
+    assert of(date(2027, 1, 1), date(2027, 1, 31)) == [], "rien après le mois en cours"
 
 
 def test_render_for_a_client_billed_by_time_spent():
@@ -181,10 +205,13 @@ def test_render_for_a_client_billed_by_time_spent():
     assert "Estimation" not in html, "aucun ticket estimé : pas de colonne"
     assert "Suivi du temps passé Clockifai" in html
     assert "<th class=\"num\">Estimation</th>" in _render(time_only=True, tickets=[line(3600)])
+    one = _render(time_only=True, months_of=(date(2026, 12, 1), date(2026, 12, 31)))
+    assert "Temps passé par mois" not in one and "<h2>Budgets</h2>" not in one, "un seul mois : « Sur la période » suffit"
+    assert "Suivi du temps passé Clockifai" in one
 
 
 def test_email_for_a_client_billed_by_time_spent():
-    months = month_lines(ROWS, PARIS, NOW)
+    months = month_lines(ROWS, PARIS, NOW, date(2026, 1, 1), date(2026, 12, 31))
     _subject, text = compose_email({"name": "Suivi du temps passé · Acme", "show_amounts": True}, [], months=months,
                                    workspace="Studio", currency="EUR", lang="fr", creator="Alex", now=NOW, tz=PARIS,
                                    public_url=None)
@@ -194,3 +221,7 @@ def test_email_for_a_client_billed_by_time_spent():
     _subject, text = compose_email({"name": "Suivi", "show_amounts": False}, [], months=months, workspace="Studio",
                                    currency="EUR", lang="fr", creator="Alex", now=NOW, tz=PARIS, public_url=None)
     assert "- décembre 2026 (en cours) : 7,5 h\n" in text and "€" not in text
+    _subject, text = compose_email({"name": "Suivi", "show_amounts": False}, [], workspace="Studio", currency="EUR",
+                                   months=month_lines(ROWS, PARIS, NOW, date(2026, 11, 1), date(2026, 11, 30)),
+                                   lang="fr", creator="Alex", now=NOW, tz=PARIS, public_url=None)
+    assert "- novembre 2026 : 7,5 h\n" in text and "décembre" not in text and "en cours" not in text

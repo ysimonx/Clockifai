@@ -14,9 +14,9 @@ la date d'arrivée de chaque évolution.
 
 - **Suivi du temps passé pour un client sans budget** : pour un client facturé au temps passé, le lien de
   suivi (Clients › ⋯ › Suivi de budget) s'appelle « Suivi du temps passé » et montre, à la place des budgets, le
-  temps facturé et son montant mois par mois (le mois en cours et les six précédents), puis ses tickets ; l'envoi
-  par email donne le mois en cours et le précédent. La colonne Estimation des tickets n'apparaît plus si aucun
-  ticket n'est estimé (14 décembre 2026).
+  temps facturé et son montant pour chaque mois de la période choisie (sur un seul mois, « Sur la période » suffit),
+  puis ses tickets ; l'envoi par email en donne les deux derniers mois. La colonne Estimation des tickets
+  n'apparaît plus si aucun ticket n'est estimé (14 et 15 décembre 2026).
 - **Réunions et appels enregistrés dans « Aujourd'hui »** : vos enregistrements Plaud, envoyés par le script de
   synchronisation de votre Mac, deviennent des propositions à leurs heures réelles (dès une minute, même le soir, à
   midi ou pendant une session de Claude), avec le titre en description et le projet de leur dossier. « Ranger le
@@ -34,6 +34,14 @@ la date d'arrivée de chaque évolution.
 - **Facturable ou Non facturable, écrit en toutes lettres** : dans la fenêtre d'une entrée, celle des entrées
   regroupées et le pointage d'équipe, le bouton affiche « Facturable » ($, fond plein) ou « Non facturable » ($ barré,
   fond vide), au lieu d'une coche devant un « Facturable » qui ne changeait pas (14 décembre 2026).
+- **Suivi d'un client : entrées les plus récentes en premier** : le détail des entrées de la page de suivi (et de
+  son PDF) commence par la dernière entrée (15 décembre 2026).
+
+### Corrigé
+
+- **Suivi d'un client : tickets terminés de la période** : un ticket terminé n'y paraît plus que s'il a du temps
+  facturé sur la période choisie. Des tickets terminés des mois précédents s'affichaient, parce que leur date de
+  modification avait bougé sans qu'on y touche (15 décembre 2026).
 
 ## [0.2.19] — 2026-12-14
 

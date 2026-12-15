@@ -1,7 +1,7 @@
 # Plan 24 — Suivi de budget pour les clients
 
-> Statut : **fait** (14 décembre 2026), validé par Yannick le 8 décembre ; complété le 14 décembre pour les clients
-> facturés au temps passé.
+> Statut : **fait** (15 décembre 2026), validé par Yannick le 8 décembre ; complété le 14 décembre pour les clients
+> facturés au temps passé, retouché le 15 décembre (période choisie, tickets terminés, entrées récentes d'abord).
 
 ## Besoin
 
@@ -78,17 +78,19 @@ Les clients de Yannick veulent suivre leur budget sans compte Clockifai. Le plan
 - `services/client_budgets.py` :
   - par projet budgété du client : mode, budget, consommé, restant, jauge ; forfait : le mois en cours et les 6
     précédents ; carnet : recharges, consommé, solde ;
-  - tickets : tâches de ces projets avec une estimation ou un ticket client, ouvertes ou terminées pendant la
-    période ; clé, nom, estimation, consommé (sous-tâches comprises) ;
-  - détail des entrées de la période, en option (`report_rows.billed_rows`).
+  - tickets : tâches de ces projets avec une estimation ou un ticket client, ouvertes, ou terminées avec du temps
+    facturé dans la période ; clé, nom, estimation, consommé (sous-tâches comprises) ;
+  - détail des entrées de la période, en option (`report_rows.billed_rows`), les plus récentes d'abord.
 - Rendu : même HTML pour la page et le PDF, `noindex`, langue et fuseau du créateur. Route publique existante, envoi
   planifié existant.
 - App : Projets et clients › Clients, menu d'un client, « Suivi de budget » ; le type dans « Rapports partagés ».
 - **Fait** (`0037_budget_reports.admin.sql`, `services/client_budgets.py`) :
   - la page ne montre jamais le nom des personnes, le temps non facturable, les notes des recharges ni les projets
     archivés ou d'un autre client ;
-  - un ticket terminé paraît si sa dernière modification (`updated_at`) tombe dans la période : les tâches n'ont pas
-    de date de fin ;
+  - un ticket terminé paraît s'il a du temps facturé dans la période (lui ou ses sous-tâches) : les tâches n'ont pas
+    de date de fin, et `updated_at`, d'abord retenu, bouge sans elle (migration qui touche les lignes, clôture de
+    nuit des tâches de Claude) ; corrigé le 15 décembre, quand les tickets de novembre de Gotrust sont apparus dans
+    le suivi de décembre ;
   - un suivi ne garde que `filters.client_id` ; `rounding` est ignoré, la règle de durée s'applique toujours ; le
     type est fixé à la création.
 
@@ -112,11 +114,13 @@ temps consommé. La page commençait par « Budgets : Aucun projet budgété pou
 
 - **Quand** : aucun projet actif du client n'a de budget (ni carnet, ni heures ou montant d'enveloppe ou de forfait),
   la même règle que `budget_lines`, reprise par `hasBudget` dans l'app.
-- **Page** : « Temps passé par mois » remplace le bloc des budgets : le mois en cours puis les 6 précédents
-  (`month_lines`), temps facturé et montant, sans les mois vides d'avant la première entrée. Sous-titre et pied
+- **Page** : « Temps passé par mois » remplace le bloc des budgets : les mois de la période choisie, jamais au-delà
+  du mois en cours (`month_lines`), temps facturé et montant, sans les mois vides d'avant la première entrée ; caché
+  pour un seul mois (« Sur la période » le donne). D'abord le mois en cours et les 6 précédents quelle que soit la
+  période : Yannick, qui avait choisi « Ce mois-ci », y voyait les mois passés (15 décembre). Sous-titre et pied
   « Suivi du temps passé ». La colonne Estimation des tickets n'apparaît que si un ticket est estimé (vaut aussi
   pour les clients budgétés).
-- **Email planifié** : « Voici le suivi du temps passé… », avec le mois en cours et le précédent.
+- **Email planifié** : « Voici le suivi du temps passé… », avec les deux derniers mois de la période.
 - **App** : le suivi proposé s'appelle « Suivi du temps passé · Client » (dialogue et nom par défaut).
 - **Tests** : `test_client_budgets.py` (mois, rendu, email), intégration (page publique d'un client sans budget),
   `saved_reports_test.dart` (`hasBudget`).

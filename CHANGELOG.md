@@ -38,6 +38,8 @@ la date d'arrivée de chaque évolution.
   son PDF) commence par la dernière entrée (15 décembre 2026).
 - **Séances de quelques secondes** : sur les pages publiques (suivi d'un client, rapport partagé) et leurs PDF,
   une séance de moins d'une minute affiche « < 1 min » au lieu de 0:00 (15 décembre 2026).
+- **Suivi d'un client : temps des tickets sur la période** : chaque ticket montre le temps passé sur la période
+  choisie à côté de son total (« Sur la période », « Au total ») (15 décembre 2026).
 
 ### Corrigé
 

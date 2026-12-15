@@ -77,6 +77,8 @@ def test_tickets_open_and_done_in_the_period():
         ("CLK-42", "Mises à jour", False), ("ENG-7", "Export", False), ("CLK-4", "Fini", True)], \
         "ouverts, et terminés avec du temps dans la période"
     assert (lines[0]["used"], lines[0]["percent"]) == (450 * 60 + 90 * 60, 90)
+    assert (lines[2]["period"], lines[2]["used"]) == (30 * 60, 30 * 60) and lines[0]["period"] == 0, \
+        "temps de la période à part du total"
     assert all(k["due"] is None and not k["late"] for k in lines)
 
 
@@ -145,7 +147,7 @@ def test_render_lists_the_most_recent_entries_first():
 def test_render_shows_due_dates_only_when_a_ticket_has_one():
     def line(name: str, due: date | None, late: bool) -> dict:
         return {"key": "CLK-1", "url": None, "name": name, "project": "Appli", "done": False, "estimate": 3600,
-                "used": 1800, "percent": 50, "due": due, "late": late}
+                "period": 900, "used": 1800, "percent": 50, "due": due, "late": late}
 
     html = _render(tickets=[line("Export", date(2026, 12, 4), True), line("Import", None, False)])
     assert "<th>Échéance</th>" in html and "4 déc. 2026 · en retard" in html
@@ -197,7 +199,7 @@ def test_month_lines_follow_the_chosen_period():
 def test_render_for_a_client_billed_by_time_spent():
     def line(estimate: int | None) -> dict:
         return {"key": "GT-4", "url": None, "name": "Export", "project": "Régie", "done": False, "estimate": estimate,
-                "used": 1800, "percent": None, "due": None, "late": False}
+                "period": 1080, "used": 1800, "percent": None, "due": None, "late": False}
 
     html = _render(time_only=True, tickets=[line(None)])
     assert "Temps passé par mois" in html and "Aucun projet budgété" not in html and "<h2>Budgets</h2>" not in html
@@ -206,6 +208,8 @@ def test_render_for_a_client_billed_by_time_spent():
     assert "Estimation" not in html, "aucun ticket estimé : pas de colonne"
     assert "Suivi du temps passé Clockifai" in html
     assert "<th class=\"num\">Estimation</th>" in _render(time_only=True, tickets=[line(3600)])
+    assert "<th class=\"num\">Sur la période</th><th class=\"num\">Au total</th>" in html
+    assert "<td class=\"num\">0,3 h</td>" in html, "18 min sur la période, 30 au total"
     one = _render(time_only=True, months_of=(date(2026, 12, 1), date(2026, 12, 31)))
     assert "Temps passé par mois" not in one and "<h2>Budgets</h2>" not in one, "un seul mois : « Sur la période » suffit"
     assert "Suivi du temps passé Clockifai" in one

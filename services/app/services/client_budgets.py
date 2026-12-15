@@ -71,7 +71,7 @@ _TEXTS = {
         "over": "dépassé de {over}", "bought": "Achetées", "used": "Consommées", "balance": "Solde",
         "history": "Mois précédents", "credits": "Recharges", "no_credit": "Aucune recharge.",
         "date": "Date", "price": "Prix", "tickets": "Tickets", "ticket": "Ticket", "project": "Projet",
-        "estimate": "Estimation", "consumed": "Consommé", "done": "terminé", "in_period": "Sur la période",
+        "estimate": "Estimation", "consumed": "Au total", "done": "terminé", "in_period": "Sur la période",
         "due": "Échéance", "late": "en retard",
         "billed": "Temps facturé", "detail": "Détail des entrées", "description": "Description",
         "duration": "Durée", "no_entries": "Aucune entrée facturable sur cette période.",
@@ -93,7 +93,7 @@ _TEXTS = {
         "over": "exceeded by {over}", "bought": "Bought", "used": "Used", "balance": "Balance",
         "history": "Previous months", "credits": "Top-ups", "no_credit": "No top-up.",
         "date": "Date", "price": "Price", "tickets": "Tickets", "ticket": "Ticket", "project": "Project",
-        "estimate": "Estimate", "consumed": "Used", "done": "done", "in_period": "In the period",
+        "estimate": "Estimate", "consumed": "In total", "done": "done", "in_period": "In the period",
         "due": "Due", "late": "overdue",
         "billed": "Billed time", "detail": "Entries", "description": "Description",
         "duration": "Duration", "no_entries": "No billable entries in this period.",
@@ -201,13 +201,15 @@ def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, worked: Usage, *,
                  today: date | None = None) -> list[dict]:
     """Tickets ouverts, et les terminés qui ont du temps facturé pendant la période ([worked] : `consumption` des
     entrées de la période ; la date de modification d'un ticket ne dit pas quand il a été terminé, une migration ou le
-    job de nuit la changent) ; ouverts d'abord.
+    job de nuit la changent) ; ouverts d'abord. `period` : temps de la période, `used` : depuis le début, comparé à
+    l'estimation.
     Échéance (plans/25-assignation-priorite-echeance.md) : `late` pour un ticket ouvert dont l'échéance est passée
     à [today]. Jamais la personne assignée ni la priorité."""
     out = []
     for t in tasks:
         done = t["status"] == "done"
-        if done and not task_used(worked, t["id"], t["children"] or ()):
+        in_period = task_used(worked, t["id"], t["children"] or ())
+        if done and not in_period:
             continue
         key = t["ticket_key"] or (f"{prefix}-{t['number']}" if t["number"] else None)
         name = t["name"]
@@ -217,7 +219,8 @@ def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, worked: Usage, *,
         used = task_used(usage, t["id"], t["children"] or ())
         due = t.get("due_on")
         out.append({"key": key, "url": t["ticket_url"], "name": name, "project": t["project_name"], "done": done,
-                    "estimate": estimate, "used": used, "percent": used * 100 // estimate if estimate else None,
+                    "estimate": estimate, "period": in_period, "used": used,
+                    "percent": used * 100 // estimate if estimate else None,
                     "due": due, "late": bool(due and today and not done and due < today)})
     return sorted(out, key=lambda x: (x["done"], x["project"].lower(), (x["key"] or "").lower(), x["name"].lower()))
 
@@ -448,13 +451,14 @@ _TEMPLATE = """<!doctype html>
   {% set has_estimate = tickets | selectattr('estimate') | list %}
   <h2>{{ t.tickets }}</h2>
   <div class="scroll"><table>
-    <tr><th>{{ t.ticket }}</th><th>{{ t.project }}</th>{% if has_due %}<th>{{ t.due }}</th>{% endif %}{% if has_estimate %}<th class="num">{{ t.estimate }}</th>{% endif %}<th class="num">{{ t.consumed }}</th></tr>
+    <tr><th>{{ t.ticket }}</th><th>{{ t.project }}</th>{% if has_due %}<th>{{ t.due }}</th>{% endif %}{% if has_estimate %}<th class="num">{{ t.estimate }}</th>{% endif %}<th class="num">{{ t.in_period }}</th><th class="num">{{ t.consumed }}</th></tr>
     {% for k in tickets %}
     <tr class="{{ 'done' if k.done else '' }}">
       <td>{% if k.key %}{% if k.url %}<a href="{{ k.url }}" rel="noopener noreferrer">{{ k.key }}</a>{% else %}{{ k.key }}{% endif %} · {% endif %}{{ k.name }}{% if k.done %} <span class="note">({{ t.done }})</span>{% endif %}</td>
       <td>{{ k.project }}</td>
       {% if has_due %}<td class="{{ 'over-text' if k.late else '' }}" style="white-space: nowrap">{{ day(k.due) if k.due else '' }}{% if k.late %} · {{ t.late }}{% endif %}</td>{% endif %}
       {% if has_estimate %}<td class="num">{{ h(k.estimate) if k.estimate else '' }}</td>{% endif %}
+      <td class="num">{{ h(k.period) }}</td>
       <td class="num {{ 'over-text' if k.percent is not none and k.percent >= 100 else '' }}">{{ h(k.used) }}{% if k.percent is not none %} · {{ k.percent }}{{ ' %' if lang == 'fr' else '%' }}{% endif %}</td>
     </tr>
     {% endfor %}

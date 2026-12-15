@@ -126,8 +126,9 @@ def test_render_hides_amounts_and_shows_the_detail_on_request():
     entry = {"start_at": datetime(2026, 12, 2, 8, tzinfo=UTC), "project_name": "Maintenance", "task_name": "MAJ",
              "subtask_name": None, "description": "Mise à jour de Django", "duration_seconds": 450 * 60,
              "billable": True, "hourly_rate_cents": 9000, "user_name": "Alex"}
-    html = _render(amounts=False, detail=[entry])
+    html = _render(amounts=False, detail=[entry, {**entry, "description": "Session courte", "duration_seconds": 27}])
     assert "Mise à jour de Django" in html and "7:30" in html
+    assert "&lt; 1 min" in html and "0:00" not in html, "quelques secondes : ni 0:00 ni 0:01"
     assert "Alex" not in html, "aucun nom de personne"
     assert "€" not in html
 

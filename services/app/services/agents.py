@@ -58,16 +58,20 @@ def ensure_agent(conn: psycopg.Connection, workspace_id: str, pilot_id: str) -> 
     return agent_id
 
 
-def issue_token(conn: psycopg.Connection, workspace_id: str, pilot_id: str, name: str) -> dict:
-    """Jeton personnel d'un poste, et l'agent du pilote s'il manque (plan 10, D5 et D14). Le jeton en clair n'existe
-    qu'ici : l'instance n'en garde que l'empreinte. À appeler dans une transaction."""
+def issue_token(conn: psycopg.Connection, workspace_id: str, pilot_id: str, name: str,
+                scopes: list[str] | None = None) -> dict:
+    """Jeton personnel d'un poste (`{full}`, défaut), et l'agent du pilote s'il manque (plan 10, D5 et D14) ; un jeton
+    restreint (`{tasks:read}`, ticket #4) n'a pas d'agent. Le jeton en clair n'existe qu'ici : l'instance n'en garde
+    que l'empreinte. À appeler dans une transaction."""
+    scopes = scopes or ["full"]
     token = new_api_token()
     row = conn.execute(
-        "insert into clockifai_private.api_tokens (workspace_id, user_id, name, token_hash) "
-        "values (%s, %s, %s, %s) returning id",
-        (workspace_id, pilot_id, name, hash_token(token)),
+        "insert into clockifai_private.api_tokens (workspace_id, user_id, name, token_hash, scopes) "
+        "values (%s, %s, %s, %s, %s) returning id",
+        (workspace_id, pilot_id, name, hash_token(token), scopes),
     ).fetchone()
-    return {"id": str(row["id"]), "name": name, "token": token, "agent_id": ensure_agent(conn, workspace_id, pilot_id)}
+    agent = ensure_agent(conn, workspace_id, pilot_id) if "full" in scopes else None
+    return {"id": str(row["id"]), "name": name, "scopes": scopes, "token": token, "agent_id": agent}
 
 
 def active_agent(conn: psycopg.Connection, workspace_id: str, pilot_id: str) -> str | None:

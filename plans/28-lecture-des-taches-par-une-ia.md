@@ -1,7 +1,7 @@
 # Plan 28 — Lire les tâches depuis une IA
 
 > Statut : **fait** (20 décembre 2026), choix de Yannick le 14 décembre. Ticket GitHub #2 ; adresse de chaque tâche
-> (ticket #5) ajoutée le 20 décembre. Suite du plan 27 (ticket #1) ; première brique d'un trajet « du ticket à la
+> (ticket #5) et jeton en lecture des tâches seulement (ticket #4) ajoutés le 20 décembre. Suite du plan 27 (ticket #1) ; première brique d'un trajet « du ticket à la
 > pull request ».
 
 ## Contexte
@@ -79,6 +79,7 @@ Choix de Yannick (14 décembre 2026) :
 | 1 | Routes `GET /api/tasks` et `GET /api/tasks/<ref>`, tests, OpenAPI | fait |
 | 2 | Outils `list_tasks` et `read_task` du serveur MCP, tests du plugin, documentation, guide, CHANGELOG | fait |
 | 3 | Adresse web de chaque tâche (`url`), issue GitHub #5 | fait (20 décembre 2026) |
+| 4 | Jeton en lecture des tâches seulement (portées `["tasks:read"]`), issue GitHub #4 | fait (20 décembre 2026) |
 
 ### Lot 1 — Routes Flask
 
@@ -152,6 +153,34 @@ Un lecteur des tâches veut un lien qui ouvre la tâche dans l'app.
   « introuvable » tant qu'elle n'en change pas.
 - Tests : intégration `test_task_reads.py` (`url` de la liste, de la lecture, de la parente et des sous-tâches),
   app `task_sheet_test.dart` (attente avant la première synchronisation, adresses reprises après la connexion).
+
+### Lot 4 — Jeton en lecture des tâches seulement (issue #4, 20 décembre 2026)
+
+Un outil tiers doit lire les tâches sans rien pouvoir faire d'autre ; le jeton d'un poste envoie aussi de
+l'activité, rattache des dépôts, et sa création fait naître l'agent Claude du pilote.
+
+- **Base** : `0043_token_scope.admin.sql`, `api_tokens.scopes text[]` (`{full}` par défaut : les jetons existants ne
+  changent pas, ou `{tasks:read}`). Une liste plutôt qu'une valeur ou un booléen « lecture seule » (demande de
+  Yannick) : `tasks:write`, plus tard, ne demandera aucune migration ; la base n'exige qu'une liste non vide, Flask
+  valide les valeurs (`TOKEN_SCOPES`, `clean_scopes` : connues, sans doublon, `full` seule).
+- **Flask** :
+  - `require_user_or_token(scopes=…)` : le jeton passe si l'une de ses portées est admise ; `full` seulement par
+    défaut, donc une route nouvelle est fermée aux jetons
+    restreints sans y penser ; la portée se regarde une fois le jeton reconnu (un jeton inconnu reste 401), avant
+    toute lecture : 403 `token scope does not allow this`, sans dire si la ressource existe ;
+  - les deux routes de lecture admettent `READ_TASKS` (`full`, `tasks:read`) ; l'activité, les règles et l'envoi
+    des enregistrements restent à `full` ; les routes de l'app (JWT seul : exports, factures, jetons, rapports)
+    refusaient déjà tout jeton ;
+  - `POST /api/tokens` accepte `scopes` ; un jeton sans `full` ne crée pas d'agent (`issue_token`). La liste rend
+    les portées.
+- **App** : Paramètres › Intégrations › « Lecture des tâches par un outil » (`features/integrations/task_tokens.dart`) :
+  création (nom de l'outil, jeton montré une seule fois), dernière utilisation, révocation. La fenêtre Claude Code
+  ne montre plus que les jetons des postes (`tokensOfScope`) ; une portée que l'app ne connaît pas encore
+  s'affiche telle quelle (`scopesLabel`).
+- **Tests** : unitaires `test_token_scopes.py` (`clean_scopes`), intégration `integration/test_token_scopes.py` (un
+  lecteur lit, est refusé sur l'activité, les règles, les enregistrements, et par les routes de l'app ; aucun agent ;
+  un jeton de poste garde tout ; portées invalides 400 ; révoqué 401), app `task_tokens_test.dart`.
+- Pas d'écriture (créer, fermer une tâche) : hors du besoin.
 
 ## Pistes
 

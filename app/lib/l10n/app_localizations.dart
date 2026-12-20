@@ -4584,6 +4584,90 @@ abstract class AppLocalizations {
   /// **'Révoquer le jeton de « {name} » ? Ce poste n\'enverra plus le temps de Claude.'**
   String revokeTokenConfirm(String name);
 
+  /// No description provided for @taskTokens.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lecture des tâches par un outil'**
+  String get taskTokens;
+
+  /// No description provided for @taskTokensHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un jeton qui ne fait que lire les tâches, pour un outil externe'**
+  String get taskTokensHelp;
+
+  /// No description provided for @taskTokensIntro.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un outil externe (tableau de bord, autre IA…) lit les tâches de l\'entreprise avec l\'un de ces jetons : toutes les tâches, comme un membre, mais rien d\'autre (ni temps, ni activité, ni réglages). Il ne peut rien modifier.'**
+  String get taskTokensIntro;
+
+  /// No description provided for @taskTokenUsage.
+  ///
+  /// In fr, this message translates to:
+  /// **'À envoyer dans l\'en-tête Authorization ; une tâche se lit par sa clé, …/api/tasks/CLK-42.'**
+  String get taskTokenUsage;
+
+  /// No description provided for @taskTokenCreated.
+  ///
+  /// In fr, this message translates to:
+  /// **'Copiez ce jeton maintenant : il ne sera plus affiché.'**
+  String get taskTokenCreated;
+
+  /// No description provided for @noTaskTokens.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun jeton de lecture pour l\'instant.'**
+  String get noTaskTokens;
+
+  /// No description provided for @newTaskToken.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouveau jeton'**
+  String get newTaskToken;
+
+  /// No description provided for @createTaskToken.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer le jeton'**
+  String get createTaskToken;
+
+  /// No description provided for @taskTokenName.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom de l\'outil'**
+  String get taskTokenName;
+
+  /// No description provided for @taskTokenNameHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tableau de bord, n8n…'**
+  String get taskTokenNameHint;
+
+  /// No description provided for @taskTokenReadOnly.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lecture des tâches seulement'**
+  String get taskTokenReadOnly;
+
+  /// No description provided for @tokenNeverUsed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Jamais utilisé'**
+  String get tokenNeverUsed;
+
+  /// No description provided for @tokenUsedOn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dernière utilisation le {date}'**
+  String tokenUsedOn(Object date);
+
+  /// No description provided for @revokeTaskTokenConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Révoquer le jeton « {name} » ? Cet outil ne pourra plus lire les tâches.'**
+  String revokeTaskTokenConfirm(Object name);
+
   /// No description provided for @role.
   ///
   /// In fr, this message translates to:

@@ -729,7 +729,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/MemberRequired" }
+        "403": { $ref: "#/components/responses/MemberOrTokenScope" }
   /api/recordings/folders:
     get:
       tags: [journal]
@@ -1033,12 +1033,13 @@ paths:
     post:
       tags: [jetons personnels]
       operationId: createApiToken
-      summary: Créer un jeton personnel pour un poste
+      summary: Créer un jeton personnel (poste, ou lecture des tâches seulement)
       description: |
         Génère un jeton `clk_` + 32 caractères hexadécimaux et n'en stocke que le hachage SHA-256
-        (`clockifai_private.api_tokens`). Le jeton n'est renvoyé **qu'une fois**. Crée aussi, s'il manque,
-        l'agent Claude du pilote dans ce workspace (compte technique sans connexion possible) ; un agent
-        désactivé ou retiré par un admin n'est jamais réactivé.
+        (`clockifai_private.api_tokens`). Le jeton n'est renvoyé **qu'une fois**. Un jeton `["full"]` (défaut) crée
+        aussi, s'il manque, l'agent Claude du pilote dans ce workspace (compte technique sans connexion possible) ;
+        un agent désactivé ou retiré par un admin n'est jamais réactivé. Un jeton `["tasks:read"]` ne crée pas
+        d'agent.
       requestBody:
         required: true
         content:
@@ -1050,7 +1051,17 @@ paths:
                 workspace_id: { type: string, format: uuid }
                 name:
                   type: string
-                  description: Nom du poste ; tronqué à 80 caractères. Défaut « Poste ».
+                  description: Nom du poste ou de l'outil ; tronqué à 80 caractères. Défaut « Poste » (ou « Lecture des tâches »).
+                scopes:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { type: string, enum: [full, "tasks:read"] }
+                  default: [full]
+                  description: |
+                    Portées du jeton (ticket #4) : `["tasks:read"]` pour la lecture des tâches seulement ; `full` ne se
+                    combine avec aucune autre. Une liste, pour qu'une portée nouvelle ne demande aucune migration ;
+                    400 sinon (`scopes must be a non-empty list of …`).
       responses:
         "201":
           description: Jeton créé.
@@ -1245,7 +1256,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/TokenUnauthorized" }
-        "403": { $ref: "#/components/responses/MemberRequired" }
+        "403": { $ref: "#/components/responses/MemberOrTokenScope" }
 
   /api/activity/today:
     get:
@@ -1272,7 +1283,7 @@ paths:
               schema: { $ref: "#/components/schemas/ActivityToday" }
         "400": { $ref: "#/components/responses/WorkspaceIdRequired" }
         "401": { $ref: "#/components/responses/TokenUnauthorized" }
-        "403": { $ref: "#/components/responses/MemberRequired" }
+        "403": { $ref: "#/components/responses/MemberOrTokenScope" }
 
   /api/activity/projects:
     get:
@@ -1303,7 +1314,7 @@ paths:
                     items: { $ref: "#/components/schemas/ActivityProject" }
         "400": { $ref: "#/components/responses/WorkspaceIdRequired" }
         "401": { $ref: "#/components/responses/TokenUnauthorized" }
-        "403": { $ref: "#/components/responses/MemberRequired" }
+        "403": { $ref: "#/components/responses/MemberOrTokenScope" }
 
   /api/activity/rules:
     post:
@@ -1334,7 +1345,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/TokenUnauthorized" }
-        "403": { $ref: "#/components/responses/MemberRequired" }
+        "403": { $ref: "#/components/responses/MemberOrTokenScope" }
         "404":
           description: "`time_entry_id` qui n'est pas une entrée de mon agent, ou sans dépôt connu."
           content:
@@ -1786,7 +1797,10 @@ components:
       scheme: bearer
       description: |
         `Authorization: Bearer clk_…` : jeton personnel d'un poste (`POST /api/claude/link/poll` ou `POST /api/tokens`). Il porte son workspace ;
-        refusé s'il est révoqué ou si son propriétaire n'est plus membre actif du workspace.
+        refusé s'il est révoqué ou si son propriétaire n'est plus membre actif du workspace. Ses portées (une liste,
+        ticket #4) : `["full"]` (un poste) partout où un jeton est admis ; `["tasks:read"]` (un outil qui ne fait que
+        lire) sur `GET /api/tasks` et `GET /api/tasks/{ref}` seulement, 403 ailleurs. Une route passe si l'une des
+        portées du jeton y est admise.
     kioskToken:
       type: apiKey
       in: header
@@ -1826,6 +1840,14 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     MemberRequired:
       description: Pas membre actif du workspace (`not a member of this workspace`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    MemberOrTokenScope:
+      description: |
+        Pas membre actif du workspace (`not a member of this workspace`, avec un JWT), ou jeton dont aucune portée
+        n'est admise sur cette route (`token scope does not allow this` : un jeton `["tasks:read"]` ne lit que les
+        tâches), refusé avant toute lecture.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -2158,25 +2180,27 @@ components:
 
     ApiTokenCreated:
       type: object
-      required: [id, name, token, agent_id]
+      required: [id, name, scopes, token, agent_id]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        scopes: { type: array, items: { type: string } }
         token:
           type: string
           description: À coller dans la configuration du plugin Claude Code et de l'extension VSCode ; non récupérable ensuite.
           examples: ["clk_9f86d081884c7d659a2feaa0c55ad015"]
         agent_id:
-          type: string
+          type: [string, "null"]
           format: uuid
-          description: Utilisateur de l'agent Claude du pilote (« Claude · <nom> »).
+          description: Utilisateur de l'agent Claude du pilote (« Claude · <nom> ») ; nul pour un jeton sans `full`.
 
     ApiToken:
       type: object
-      required: [id, name, user_id, user_name, created_at, last_used_at]
+      required: [id, name, scopes, user_id, user_name, created_at, last_used_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        scopes: { type: array, items: { type: string } }
         user_id: { type: string, format: uuid }
         user_name: { type: [string, "null"] }
         created_at: { type: string, format: date-time }

@@ -23,6 +23,7 @@ import '../../data/drift/database.dart';
 import '../integrations/calendar_tile.dart';
 import '../integrations/recording_folders_tile.dart';
 import '../integrations/claude_code.dart';
+import '../integrations/task_tokens.dart';
 import '../presence/presence.dart' show PresenceTracker;
 import '../presence/presence_settings.dart';
 import '../today/day_plan.dart' show TypicalDay, hm, parseHm;
@@ -133,7 +134,9 @@ class SettingsPage extends StatelessWidget {
         ],
         if (session.workspace != null) ...[
           const SizedBox(height: 16),
-          _Section(title: l.integrations, children: const [ClaudeCodeTile(), CalendarTile(), RecordingFoldersTile()]),
+          _Section(
+              title: l.integrations,
+              children: const [ClaudeCodeTile(), CalendarTile(), RecordingFoldersTile(), TaskTokensTile()]),
         ],
         const SizedBox(height: 16),
         _Section(title: l.help, children: [

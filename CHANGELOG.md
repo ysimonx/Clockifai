@@ -10,6 +10,8 @@ la date d'arrivée de chaque évolution.
 
 ## [Non publié]
 
+## [0.2.20] — 2026-12-20
+
 ### Ajouté
 
 - **Tâches fermées depuis une date** : la lecture des tâches par un outil (`GET /api/tasks?closed_since=…`) rend

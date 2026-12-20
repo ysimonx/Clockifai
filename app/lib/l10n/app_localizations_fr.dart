@@ -809,6 +809,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'Détail des entrées de la période (descriptions comprises)';
 
   @override
+  String get budgetOffered => 'Montrer le temps offert';
+
+  @override
+  String get budgetOfferedHelp =>
+      'Le temps non facturable du client, à part et sans montant';
+
+  @override
+  String get budgetOfferedHide => 'Cacher le temps offert';
+
+  @override
+  String get budgetOfferedShort => 'temps offert';
+
+  @override
   String get calendar => 'Calendrier';
 
   @override

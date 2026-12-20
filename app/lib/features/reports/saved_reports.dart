@@ -42,6 +42,7 @@ class SavedReport {
         to = j['date_to'] == null ? null : DateTime.parse(j['date_to'] as String),
         detailed = j['detailed'] as bool,
         showAmounts = j['show_amounts'] as bool,
+        showOffered = j['show_offered'] as bool? ?? false,
         publicPath = j['public_path'] as String?,
         schedule = j['schedule'] as String?,
         recipients = [for (final e in j['recipients'] as List? ?? const []) e as String];
@@ -56,6 +57,9 @@ class SavedReport {
   final DateTime? to;
   final bool detailed;
   final bool showAmounts;
+
+  /// Suivi d'un client : son temps non facturable, « offert », à part et sans montant (plan 24, lot 5).
+  final bool showOffered;
   final String? publicPath;
 
   /// Envoi par email (lot 4) : `weekly`, `monthly` ou null ; et ses destinataires.
@@ -197,6 +201,7 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
                           if (r.kind == 'budget' && client == null) l.budgetTracking,
                           periodLabel(context, r.period, r.from, r.to),
                           if (r.detailed) l.sharedDetailedShort,
+                          if (r.showOffered) l.budgetOfferedShort,
                           if (r.publicPath == null) l.sharedLinkOff,
                           if (r.schedule != null)
                             '${r.schedule == 'weekly' ? l.sharedWeeklyShort : l.sharedMonthlyShort} → ${l.sharedRecipientsCount(r.recipients.length)}',
@@ -218,6 +223,8 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
                                   await _update(r, {'public': r.publicPath == null});
                                 case 'newLink':
                                   await _update(r, {'new_link': true});
+                                case 'offered':
+                                  await _update(r, {'show_offered': !r.showOffered});
                                 case 'schedule':
                                   await _editSchedule(r);
                                 case 'delete':
@@ -229,6 +236,9 @@ class _SavedReportsDialogState extends State<_SavedReportsDialog> {
                             itemBuilder: (_) => [
                               PopupMenuItem(value: 'public', child: Text(r.publicPath == null ? l.sharedLinkOpen : l.sharedLinkClose)),
                               if (r.publicPath != null) PopupMenuItem(value: 'newLink', child: Text(l.sharedNewLink)),
+                              if (r.kind == 'budget')
+                                PopupMenuItem(
+                                    value: 'offered', child: Text(r.showOffered ? l.budgetOfferedHide : l.budgetOffered)),
                               PopupMenuItem(value: 'schedule', child: Text(l.sharedEditSchedule)),
                               PopupMenuItem(value: 'delete', child: Text(l.delete)),
                             ],
@@ -287,6 +297,7 @@ class _NewSharedReportState extends State<_NewSharedReport> {
   late String _period = widget.current.period;
   bool _detailed = false;
   bool _amounts = true;
+  bool _offered = false;
   bool _public = true;
   String? _schedule;
   final _recipients = TextEditingController();
@@ -313,6 +324,7 @@ class _NewSharedReportState extends State<_NewSharedReport> {
       'rounding': c.rounding,
       'detailed': _detailed,
       'show_amounts': _amounts,
+      if (widget.budgetClient != null) 'show_offered': _offered,
       'public': _public,
       'schedule': _schedule,
       'recipients': _schedule == null ? const <String>[] : recipients,
@@ -360,6 +372,14 @@ class _NewSharedReportState extends State<_NewSharedReport> {
             onChanged: (v) => setState(() => _amounts = v!),
             title: Text(l.sharedAmounts),
           ),
+          if (budget)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _offered,
+              onChanged: (v) => setState(() => _offered = v!),
+              title: Text(l.budgetOffered),
+              subtitle: Text(l.budgetOfferedHelp),
+            ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _public,

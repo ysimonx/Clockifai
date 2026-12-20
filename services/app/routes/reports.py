@@ -30,8 +30,8 @@ from ..services.report_rows import NONE, billed_rows
 
 bp = Blueprint("reports", __name__)
 
-_COLUMNS = ("id, kind, name, period, date_from, date_to, filters, detailed, show_amounts, rounding, public_token, "
-            "created_at, schedule, recipients, last_sent_at")
+_COLUMNS = ("id, kind, name, period, date_from, date_to, filters, detailed, show_amounts, show_offered, rounding, "
+            "public_token, created_at, schedule, recipients, last_sent_at")
 
 
 def _item(row: dict) -> dict:
@@ -40,7 +40,8 @@ def _item(row: dict) -> dict:
         "date_from": row["date_from"].isoformat() if row["date_from"] else None,
         "date_to": row["date_to"].isoformat() if row["date_to"] else None,
         "filters": row["filters"], "detailed": row["detailed"], "show_amounts": row["show_amounts"],
-        "rounding": row["rounding"],
+        # Suivi d'un client : le temps non facturable, « offert », montré à part (plan 24, lot 5).
+        "show_offered": row["show_offered"], "rounding": row["rounding"],
         # Chemin seulement : l'app le complète avec l'adresse de l'instance qu'elle connaît.
         "public_path": f"/api/reports/public/{row['public_token']}" if row["public_token"] else None,
         "created_at": row["created_at"].isoformat(),
@@ -54,8 +55,8 @@ def _fields(conn, body: dict, current: dict | None = None) -> dict:
     """Champs modifiables validés ; ceux qui manquent gardent leur valeur ([current]) ou leur défaut. Le type est fixé
     à la création ; un suivi de budget ne garde que son client, du workspace."""
     cur = current or {"kind": body.get("kind", "report"), "name": None, "period": "this_month", "date_from": None,
-                      "date_to": None, "filters": {}, "detailed": False, "show_amounts": True, "rounding": False,
-                      "schedule": None, "recipients": []}
+                      "date_to": None, "filters": {}, "detailed": False, "show_amounts": True, "show_offered": False,
+                      "rounding": False, "schedule": None, "recipients": []}
     out = {"kind": cur["kind"]}
     if out["kind"] not in sr.KINDS:
         abort(400, "kind must be report or budget")
@@ -85,13 +86,15 @@ def _fields(conn, body: dict, current: dict | None = None) -> dict:
             abort(400, "a budget report needs filters.client_id, a client of the workspace")
         filters = {"client_id": client}
     out["filters"] = filters
-    for key in ("detailed", "show_amounts", "rounding"):
+    for key in ("detailed", "show_amounts", "show_offered", "rounding"):
         value = body.get(key, cur[key])
         if not isinstance(value, bool):
             abort(400, f"{key} must be a boolean")
         out[key] = value
     if out["kind"] == "budget":
         out["rounding"] = False  # la règle de durée s'applique toujours au suivi
+    else:
+        out["show_offered"] = False  # un rapport a déjà son filtre Facturable
     out["schedule"] = body.get("schedule", cur["schedule"])
     if out["schedule"] not in (None, *sr.SCHEDULES):
         abort(400, "schedule must be weekly, monthly or null")
@@ -136,14 +139,14 @@ def create_saved():
             f"""
             insert into clockifai_private.saved_reports
               (workspace_id, created_by, kind, name, period, date_from, date_to, filters, detailed, show_amounts,
-               rounding, public_token, schedule, recipients, last_sent_period)
-            values (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s)
+               show_offered, rounding, public_token, schedule, recipients, last_sent_period)
+            values (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s, %s)
             returning {_COLUMNS}
             """,
             (g.workspace_id, g.user.id, f["kind"], f["name"], f["period"], f["date_from"], f["date_to"],
              json.dumps(f["filters"]),
-             f["detailed"], f["show_amounts"], f["rounding"], token, f["schedule"], f["recipients"],
-             _last_complete(conn, f["schedule"])),
+             f["detailed"], f["show_amounts"], f["show_offered"], f["rounding"], token, f["schedule"],
+             f["recipients"], _last_complete(conn, f["schedule"])),
         ).fetchone()
         conn.commit()
     return jsonify(_item(row)), 201
@@ -174,13 +177,15 @@ def update_saved(report_id):
             f"""
             update clockifai_private.saved_reports
                set name = %s, period = %s, date_from = %s, date_to = %s, filters = %s::jsonb, detailed = %s,
-                   show_amounts = %s, rounding = %s, public_token = %s, schedule = %s, recipients = %s,
+                   show_amounts = %s, show_offered = %s, rounding = %s, public_token = %s, schedule = %s,
+                   recipients = %s,
                    last_sent_period = %s, updated_at = now()
              where id = %s
             returning {_COLUMNS}
             """,
             (f["name"], f["period"], f["date_from"], f["date_to"], json.dumps(f["filters"]), f["detailed"],
-             f["show_amounts"], f["rounding"], token, f["schedule"], f["recipients"], last_sent, str(report_id)),
+             f["show_amounts"], f["show_offered"], f["rounding"], token, f["schedule"], f["recipients"], last_sent,
+             str(report_id)),
         ).fetchone()
         conn.commit()
     return jsonify(_item(row))

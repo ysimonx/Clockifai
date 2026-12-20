@@ -12,6 +12,10 @@ la date d'arrivée de chaque évolution.
 
 ### Ajouté
 
+- **Temps offert sur le suivi d'un client** : avec « Montrer le temps offert » (dans « Partager le suivi », ou le
+  menu ⋯ d'un suivi déjà partagé), la page du client montre son temps non facturable de la période à part, en
+  « Temps offert », et ses entrées dans le détail avec « offert » à la place du montant. Décoché par défaut
+  (20 décembre 2026).
 - **Suivi du temps passé pour un client sans budget** : pour un client facturé au temps passé, le lien de
   suivi (Clients › ⋯ › Suivi de budget) s'appelle « Suivi du temps passé » et montre, à la place des budgets, le
   temps facturé et son montant pour chaque mois de la période choisie (sur un seul mois, « Sur la période » suffit),

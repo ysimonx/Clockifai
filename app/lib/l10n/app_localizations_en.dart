@@ -803,6 +803,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get budgetDetailed => 'Entries of the period (descriptions included)';
 
   @override
+  String get budgetOffered => 'Show complimentary time';
+
+  @override
+  String get budgetOfferedHelp =>
+      'The client\'s non-billable time, shown separately with no amount';
+
+  @override
+  String get budgetOfferedHide => 'Hide complimentary time';
+
+  @override
+  String get budgetOfferedShort => 'complimentary time';
+
+  @override
   String get calendar => 'Calendar';
 
   @override

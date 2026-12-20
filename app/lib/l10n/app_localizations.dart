@@ -1381,6 +1381,30 @@ abstract class AppLocalizations {
   /// **'Détail des entrées de la période (descriptions comprises)'**
   String get budgetDetailed;
 
+  /// No description provided for @budgetOffered.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montrer le temps offert'**
+  String get budgetOffered;
+
+  /// No description provided for @budgetOfferedHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le temps non facturable du client, à part et sans montant'**
+  String get budgetOfferedHelp;
+
+  /// No description provided for @budgetOfferedHide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cacher le temps offert'**
+  String get budgetOfferedHide;
+
+  /// No description provided for @budgetOfferedShort.
+  ///
+  /// In fr, this message translates to:
+  /// **'temps offert'**
+  String get budgetOfferedShort;
+
   /// No description provided for @calendar.
   ///
   /// In fr, this message translates to:

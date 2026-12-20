@@ -22,7 +22,7 @@ sequenceDiagram
     F->>PG: projet du dépôt : règle de la personne, sinon dépôt rattaché par un admin
     alt projet trouvé
         F->>PG: tâches actives de premier niveau, filtres, ordre priorité › échéance › numéro
-        F-->>M: {project, tasks, truncated} (sans description)
+        F-->>M: {project, tasks, truncated} (sans description ; url : la fiche dans l'app web)
     else aucun projet
         F-->>M: {project: null, projects}
     end
@@ -33,7 +33,7 @@ sequenceDiagram
     CC->>M: read_task {key: "CLK-42"}
     M->>F: GET /api/tasks/CLK-42 (Bearer clk_…)
     F->>PG: tâche du workspace du jeton (clé au préfixe du workspace, ou id), parente, sous-tâches, tags
-    F-->>M: {task: {…, description}} ou 404
+    F-->>M: {task: {…, url, description}} ou 404
     M-->>CC: JSON précédé de « notice »
     opt la personne demande d'y travailler
         CC->>M: set_current_task {name, step, ticket: "CLK-42"}

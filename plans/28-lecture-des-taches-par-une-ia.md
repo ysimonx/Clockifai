@@ -1,7 +1,8 @@
 # Plan 28 — Lire les tâches depuis une IA
 
-> Statut : **fait** (14 décembre 2026), choix de Yannick le 14 décembre. Ticket GitHub #2. Suite du plan 27
-> (ticket #1) ; première brique d'un trajet « du ticket à la pull request ».
+> Statut : **fait** (20 décembre 2026), choix de Yannick le 14 décembre. Ticket GitHub #2 ; adresse de chaque tâche
+> (ticket #5) ajoutée le 20 décembre. Suite du plan 27 (ticket #1) ; première brique d'un trajet « du ticket à la
+> pull request ».
 
 ## Contexte
 
@@ -77,6 +78,7 @@ Choix de Yannick (14 décembre 2026) :
 |---|---|---|
 | 1 | Routes `GET /api/tasks` et `GET /api/tasks/<ref>`, tests, OpenAPI | fait |
 | 2 | Outils `list_tasks` et `read_task` du serveur MCP, tests du plugin, documentation, guide, CHANGELOG | fait |
+| 3 | Adresse web de chaque tâche (`url`), issue GitHub #5 | fait (20 décembre 2026) |
 
 ### Lot 1 — Routes Flask
 
@@ -134,6 +136,22 @@ Choix de Yannick (14 décembre 2026) :
   - `list_tasks` trouve seul le projet du dépôt (« clockifai ») ; le filtre d'étape et la limite (`truncated`) marchent ;
   - `read_task CLK-34` rend projet, client et sous-tâches ; une clé inconnue répond « Tâche introuvable » ;
   - l'avertissement `notice` est en tête de chaque réponse, et le suivi du temps de la session continue.
+
+### Lot 3 — Adresse web de chaque tâche (issue #5, 20 décembre 2026)
+
+Un lecteur des tâches veut un lien qui ouvre la tâche dans l'app.
+
+- Chaque tâche rendue par les deux routes, et la parente et les sous-tâches de la lecture, portent `url` :
+  `APP_PUBLIC_URL` (l'adresse du site, `SITE_URL`) suivie de `/tasks/<id>`, la fiche du plan 23 (`task_url`,
+  `routes/tasks.py`). Le serveur MCP du plugin la transmet telle quelle.
+- App : sans session, l'adresse d'une fiche survit à la connexion comme le lien d'un poste (`resumesAfterLogin`,
+  `router.dart` : chemins `/connect/…` et `/tasks/…` seulement, jamais une autre adresse). Tant que la première
+  synchronisation n'est pas faite, la fiche d'une tâche absente attend (roue) au lieu d'afficher « Tâche
+  introuvable » (`SessionController.hasSynced`).
+- Limite : la fiche cherche la tâche dans le workspace courant ; celle d'un autre workspace de la personne reste
+  « introuvable » tant qu'elle n'en change pas.
+- Tests : intégration `test_task_reads.py` (`url` de la liste, de la lecture, de la parente et des sous-tâches),
+  app `task_sheet_test.dart` (attente avant la première synchronisation, adresses reprises après la connexion).
 
 ## Pistes
 

@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 import pytest
 
 from .test_activity_api import SERVICE, _add_member, api
-from .test_backend import SERVICES, iso, rest, signup
+from .test_backend import ENV, SERVICES, iso, rest, signup
 
 pytestmark = pytest.mark.skipif(__import__("os").environ.get("INTEGRATION") != "1", reason="INTEGRATION=1 requis")
 
@@ -79,6 +79,11 @@ def _titles(body) -> list[str]:
     return [t["title"] for t in body["tasks"]]
 
 
+def _url(task_id: str) -> str:
+    """Fiche de la tâche dans l'app web (issue #5) : l'adresse du site (SITE_URL, APP_PUBLIC_URL de Flask)."""
+    return f"{ENV.get('SITE_URL', 'http://localhost:3000').rstrip('/')}/tasks/{task_id}"
+
+
 def test_the_open_tasks_of_the_project_of_the_repository(board):
     status, body = _list(board["token"], **REPO)
     assert status == 200, body
@@ -87,7 +92,8 @@ def test_the_open_tasks_of_the_project_of_the_repository(board):
     assert body["truncated"] is False
     export = body["tasks"][1]
     assert export == {
-        "id": board["export"], "key": board["keys"][board["export"]], "title": "Export PDF", "stage": "in_progress",
+        "id": board["export"], "key": board["keys"][board["export"]], "url": _url(board["export"]),
+        "title": "Export PDF", "stage": "in_progress",
         "priority": "high", "due_on": None, "assignee": "marc", "tags": ["IA"], "ticket": None, "by_claude": False,
         "subtasks": {"open": 1, "total": 1},
     }
@@ -147,10 +153,12 @@ def test_a_task_is_read_by_its_key_with_its_description_and_subtasks(board):
     assert (task["stage"], task["priority"], task["assignee"], task["tags"]) == ("in_progress", "high", "marc", ["IA"])
     assert task["description"] == f"Le PDF du rapport.\n\n{TRAP}"
     assert task["parent"] is None
-    assert task["subtasks"] == [{"key": keys[board["sub"]], "title": "Gabarit", "stage": "todo"}]
+    assert task["url"] == _url(board["export"])
+    assert task["subtasks"] == [{"key": keys[board["sub"]], "title": "Gabarit", "stage": "todo", "url": _url(board["sub"])}]
 
     status, body = api("GET", f"/api/tasks/{board['sub']}", board["token"])
-    assert status == 200 and body["task"]["parent"] == {"key": keys[board["export"]], "title": "Export PDF"}
+    assert status == 200 and body["task"]["parent"] == {
+        "key": keys[board["export"]], "title": "Export PDF", "url": _url(board["export"])}
     status, body = api("GET", f"/api/tasks/{keys[board['done']]}", board["token"])
     assert status == 200 and body["task"]["stage"] == "done"
 

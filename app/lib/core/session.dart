@@ -49,8 +49,11 @@ class SessionController extends ChangeNotifier {
   List<Membership> get memberships => _memberships;
   SyncStatus? get syncStatus => _status;
 
+  /// Une synchronisation complète a déjà eu lieu sur cet appareil (sinon, une donnée absente peut être en route).
+  bool get hasSynced => _status?.hasSynced ?? false;
+
   /// Vrai tant que la première synchronisation n'a pas livré d'adhésion.
-  bool get waitingForFirstSync => isSignedIn && _memberships.isEmpty && !(_status?.hasSynced ?? false);
+  bool get waitingForFirstSync => isSignedIn && _memberships.isEmpty && !hasSynced;
 
   Membership? get current {
     for (final m in _memberships) {

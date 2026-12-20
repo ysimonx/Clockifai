@@ -14,14 +14,16 @@ ajoutera branches et demandes de fusion). Un plan se lit par son pilote, les man
 exports, assistant).
 
 La liste et la lecture servent les outils `list_tasks` et `read_task` du serveur MCP du plugin Claude Code : tout membre
-lit toutes les tâches de son workspace, comme `tasks_select`, et rien d'autre (ni temps, ni commits, ni plans).
+lit toutes les tâches de son workspace, comme `tasks_select`, et rien d'autre (ni temps, ni commits, ni plans). Chaque
+tâche rendue porte `url`, l'adresse de sa fiche dans l'app web (`APP_PUBLIC_URL` + `/tasks/<id>`), qui reprend après
+la connexion.
 """
 
 from __future__ import annotations
 
 import uuid
 
-from flask import Blueprint, abort, g, jsonify, request
+from flask import Blueprint, abort, current_app, g, jsonify, request
 
 from ..auth import MANAGER_ROLES, require_user, require_user_or_token, workspace_role
 from ..db import connection, fetch_all, fetch_one
@@ -83,11 +85,17 @@ def _key(prefix: str, number: int | None) -> str | None:
     return task_key(prefix, number) if number is not None else None
 
 
+def task_url(task_id) -> str:
+    """Adresse de la fiche d'une tâche dans l'app web (plans/23-fiche-de-tache.md) ; issue #5."""
+    return f"{current_app.config['APP_PUBLIC_URL'].rstrip('/')}/tasks/{task_id}"
+
+
 def _task_json(row, prefix: str) -> dict:
     ticket = {"key": row["ticket_key"], "url": row["ticket_url"]} if row["ticket_key"] or row["ticket_url"] else None
     return {
         "id": str(row["id"]),
         "key": _key(prefix, row["number"]),
+        "url": task_url(row["id"]),
         "title": row["name"],
         "stage": _stage(row),
         "priority": row["priority"],
@@ -212,18 +220,20 @@ def read_task(ref: str):
         ).fetchone()
         if row is None:
             abort(404, "task not found")
-        parent = conn.execute("select number, name from public.tasks where id = %s and deleted_at is null",
+        parent = conn.execute("select id, number, name from public.tasks where id = %s and deleted_at is null",
                               (row["parent_id"],)).fetchone() if row["parent_id"] else None
         subtasks = conn.execute(
-            "select number, name, status, stage from public.tasks where parent_id = %s and deleted_at is null "
+            "select id, number, name, status, stage from public.tasks where parent_id = %s and deleted_at is null "
             "order by number nulls last, created_at", (row["id"],)).fetchall()
     return jsonify(task={
         **_task_json(row, prefix),
         "project": row["project"],
         "client": row["client"],
         "estimate_seconds": row["estimate_seconds"],
-        "parent": {"key": _key(prefix, parent["number"]), "title": parent["name"]} if parent else None,
-        "subtasks": [{"key": _key(prefix, s["number"]), "title": s["name"], "stage": _stage(s)} for s in subtasks],
+        "parent": {"key": _key(prefix, parent["number"]), "title": parent["name"], "url": task_url(parent["id"])}
+        if parent else None,
+        "subtasks": [{"key": _key(prefix, s["number"]), "title": s["name"], "stage": _stage(s), "url": task_url(s["id"])}
+                     for s in subtasks],
         "description": row["description"] or "",
     })
 

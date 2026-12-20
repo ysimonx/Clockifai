@@ -16,6 +16,7 @@ import 'package:clockifai/features/tasks/task_stage.dart';
 import 'package:clockifai/features/tasks/tasks_page.dart';
 import 'package:clockifai/features/today/due_tasks.dart';
 import 'package:clockifai/l10n/app_localizations.dart';
+import 'package:clockifai/router.dart' show resumesAfterLogin;
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -30,7 +31,7 @@ const claude = 'agent-1';
 const marc = 'user-2';
 
 class _Session extends ChangeNotifier implements SessionController {
-  _Session(this.workspace, {this.isManager = true});
+  _Session(this.workspace, {this.isManager = true, this.hasSynced = true});
   @override
   final Workspace workspace;
   @override
@@ -43,6 +44,8 @@ class _Session extends ChangeNotifier implements SessionController {
   bool get isAdmin => false;
   @override
   bool get canCreateTasks => true;
+  @override
+  final bool hasSynced;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -344,6 +347,42 @@ void main() {
     await show(tester, const TaskSheetPage(taskId: 'inconnue'));
     expect(find.text('Tâche introuvable'), findsOneWidget);
     await close(tester);
+  });
+
+  testWidgets('lien ouvert avant la première synchronisation : on attend la tâche, pas « introuvable »', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SessionController>.value(value: _Session(workspace, hasSynced: false)),
+        ChangeNotifierProvider<CatalogController>.value(value: catalog),
+      ],
+      child: MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const Scaffold(body: TaskSheetPage(taskId: 'inconnue')),
+      ),
+    ));
+    await tester.pump(); // pas de pumpAndSettle : la roue tourne sans fin
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Tâche introuvable'), findsNothing);
+    await close(tester);
+  });
+
+  test('adresses reprises après la connexion : lien d’un poste ou fiche d’une tâche, chemin interne seulement', () {
+    expect(resumesAfterLogin('/tasks/7d0c5a1e'), isTrue);
+    expect(resumesAfterLogin('/connect/abc'), isTrue);
+    expect(resumesAfterLogin('/today'), isFalse);
+    expect(resumesAfterLogin('//evil.example/tasks/x'), isFalse);
+    expect(resumesAfterLogin('https://evil.example/tasks/x'), isFalse);
+    expect(resumesAfterLogin('/tasks/x?next=https://evil.example'), isFalse);
   });
 
   testWidgets('liste des tâches', (tester) async {

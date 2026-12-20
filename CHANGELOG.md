@@ -12,6 +12,10 @@ la date d'arrivée de chaque évolution.
 
 ### Ajouté
 
+- **Adresse de chaque tâche** : la lecture des tâches par une IA (et le serveur MCP du plugin) donne pour chaque
+  tâche l'adresse de sa fiche dans l'application web. Ouverte sans session, cette adresse demande la connexion puis
+  ouvre la fiche, au lieu de retomber sur « Aujourd'hui » ; juste après la connexion, la fiche attend la tâche au lieu
+  d'afficher « Tâche introuvable » (20 décembre 2026, ticket #5).
 - **Temps offert sur le suivi d'un client** : avec « Montrer le temps offert » (dans « Partager le suivi », ou le
   menu ⋯ d'un suivi déjà partagé), la page du client montre son temps non facturable de la période à part, en
   « Temps offert », et ses entrées dans le détail avec « offert » à la place du montant. Décoché par défaut

@@ -4,8 +4,8 @@ Un rapport enregistré de type `budget` (`clockifai_private.saved_reports.kind`,
 montre, sans compte, les budgets des projets du client (enveloppe, forfait du mois et des 6 précédents, carnet d'heures
 et ses recharges), ses tickets (estimation et consommé, sous-tâches comprises) et, avec l'option « détail », les
 entrées facturables de la période. Le consommé est celui de `budgets.py` : temps facturable retenu, un seul total
-(humains et agents Claude confondus, aucun nom de personne). Ni les notes des recharges ni le temps non facturable n'y
-paraissent. Calculée à l'ouverture, dans le fuseau et la langue du créateur ; le même HTML sert au PDF.
+(humains et agents Claude confondus, aucun nom de personne). Les notes des recharges n'y paraissent jamais, le temps
+non facturable seulement avec l'option `show_offered` (lot 5) : « offert », à part et sans montant. Calculée à l'ouverture, dans le fuseau et la langue du créateur ; le même HTML sert au PDF.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from .billing_time import rule_note
 from .budgets import Usage, _round, billable_entries, consumption, month_bounds, task_used
 from .exporters import entry_amount
 from .profiles import zone
-from .report_rows import billed_rows
+from .report_rows import billed_rows, detailed_rows
 from .shared_reports import _day, _hm, _money, period_range
 
 HISTORY_MONTHS = 6
@@ -76,6 +76,8 @@ _TEXTS = {
         "billed": "Temps facturé", "detail": "Détail des entrées", "description": "Description",
         "duration": "Durée", "no_entries": "Aucune entrée facturable sur cette période.",
         "pdf": "Télécharger le PDF", "billable_only": "Seul le temps facturable compte.",
+        "offered": "Temps offert", "offered_short": "offert",
+        "offered_note": "Le temps offert, non facturé, est montré à part.",
         "footer": "Suivi de budget Clockifai en lecture seule, calculé le {at}.",
         "footer_time": "Suivi du temps passé Clockifai en lecture seule, calculé le {at}.",
         "mail_subject": "Clockifai · {name} · {at}",
@@ -98,6 +100,8 @@ _TEXTS = {
         "billed": "Billed time", "detail": "Entries", "description": "Description",
         "duration": "Duration", "no_entries": "No billable entries in this period.",
         "pdf": "Download PDF", "billable_only": "Only billable time counts.",
+        "offered": "Complimentary time", "offered_short": "complimentary",
+        "offered_note": "Complimentary time is not billed and is shown separately.",
         "footer": "Read-only Clockifai budget tracking, computed on {at}.",
         "footer_time": "Read-only Clockifai time tracking, computed on {at}.",
         "mail_subject": "Clockifai · {name} · {at}",
@@ -228,11 +232,13 @@ def ticket_lines(tasks: list[dict], usage: Usage, prefix: str, worked: Usage, *,
 def render(report: dict, *, workspace: str, client: str, currency: str, lang: str, tz: tzinfo, now: datetime,
            start: date, end: date, budgets: list[dict], tickets: list[dict], period_rows: list[dict],
            detail: list[dict] | None, rounding_minutes: int, rounding_mode: str | None, pdf: bool = False,
-           months: list[dict] | None = None) -> str:
+           months: list[dict] | None = None, offered_seconds: int | None = None) -> str:
     """La page du suivi (ou le HTML de son PDF). [period_rows] : les entrées retenues de la période (totaux) ;
     [detail] : `report_rows.billed_rows` si le rapport montre le détail des entrées (les plus récentes d'abord), sinon
     None ; [months] : `month_lines` d'un client sans projet budgété (facturé au temps passé), qui remplacent le bloc
-    des budgets (tableau caché s'il n'y a qu'un mois : « Sur la période » le donne déjà)."""
+    des budgets (tableau caché s'il n'y a qu'un mois : « Sur la période » le donne déjà) ; [offered_seconds] : le temps
+    non facturable de la période si le suivi le montre (`show_offered`), sinon None ; ses entrées sont alors dans
+    [detail], « offertes », sans montant."""
     lang = lang if lang in _TEXTS else "fr"
     t = _TEXTS[lang]
     local_now = now.astimezone(tz)
@@ -247,7 +253,7 @@ def render(report: dict, *, workspace: str, client: str, currency: str, lang: st
         period=t["period"].format(start=_day(start, lang), end=_day(end, lang)), amounts=amounts,
         rule=rule_note(lang, rounding_minutes, rounding_mode), budgets=budgets, tickets=tickets,
         detail=None if detail is None else sorted(detail, key=lambda r: r["start_at"], reverse=True),
-        months=months or [], time_only=time_only,
+        months=months or [], time_only=time_only, offered_seconds=offered_seconds,
         period_seconds=sum(r["duration_seconds"] or 0 for r in period_rows),
         period_cents=round(sum((r["duration_seconds"] or 0) / 3600 * (r["rate_cents"] or 0) for r in period_rows)),
         h=lambda s: hours(s, lang), hm=_hm, money=money, month=lambda d: month_label(d, lang),
@@ -285,10 +291,14 @@ def page(conn: psycopg.Connection, rep: dict, now: datetime, *, pdf: bool = Fals
     window = (datetime.combine(start, datetime.min.time(), tz),
               datetime.combine(end, datetime.min.time(), tz) + _ONE_DAY)
     period_rows = [r for r in rows if window[0] <= r["start_at"] < window[1]]
+    # Temps offert (lot 5) : les entrées non facturables du client, durée réelle (la règle de durée ne vaut que pour le
+    # temps facturable), sans montant ; seulement si le suivi le montre.
+    offered = (detailed_rows(conn, workspace_id, start, end, tz, {"client_id": client_id, "billable": "false"})
+               if rep.get("show_offered") else None)
     detail = None
     if rep["detailed"]:
         detail = billed_rows(conn, workspace_id, start, end, tz, {"client_id": client_id, "billable": "true"},
-                             minutes=rep["rounding_minutes"], mode=rep["rounding_mode"])
+                             minutes=rep["rounding_minutes"], mode=rep["rounding_mode"]) + (offered or [])
     budgets = budget_lines(projects, credits, rows, tz, now)
     months = None if budgets else month_lines(rows, tz, now, start, end)
     html = render(
@@ -297,7 +307,8 @@ def page(conn: psycopg.Connection, rep: dict, now: datetime, *, pdf: bool = Fals
         tickets=ticket_lines(tasks, consumption(rows, {}, window), info["task_key_prefix"] if info else "CLK",
                              consumption(period_rows, {}, window), today=now.astimezone(tz).date()),
         period_rows=period_rows, detail=detail,
-        rounding_minutes=rep["rounding_minutes"], rounding_mode=rep["rounding_mode"], pdf=pdf, months=months)
+        rounding_minutes=rep["rounding_minutes"], rounding_mode=rep["rounding_mode"], pdf=pdf, months=months,
+        offered_seconds=None if offered is None else sum(r["duration_seconds"] or 0 for r in offered))
     return Page(html, start, end, budgets, months)
 
 
@@ -470,6 +481,7 @@ _TEMPLATE = """<!doctype html>
   <div class="cards">
     <div class="card"><div class="label">{{ t.billed }}</div><div class="value">{{ h(period_seconds) }}</div></div>
     {% if amounts %}<div class="card"><div class="label">{{ t.amount }}</div><div class="value">{{ money(period_cents) }}</div></div>{% endif %}
+    {% if offered_seconds %}<div class="card"><div class="label">{{ t.offered }}</div><div class="value">{{ h(offered_seconds) }}</div></div>{% endif %}
   </div>
 
   {% if detail is not none %}
@@ -481,13 +493,13 @@ _TEMPLATE = """<!doctype html>
     {% for r in detail %}
     <tr><td style="white-space: nowrap">{{ entry_day(r.start_at) }}</td>
       <td>{{ r.project_name or '' }}{% if r.task_name %} › {{ r.task_name }}{% endif %}{% if r.subtask_name %} › {{ r.subtask_name }}{% endif %}</td>
-      <td>{{ r.description }}</td><td class="num">{{ hm(r.duration_seconds or 0) }}</td>
-      {% if amounts %}<td class="num">{{ entry_money(r) }}</td>{% endif %}</tr>
+      <td>{{ r.description }}</td><td class="num">{{ hm(r.duration_seconds or 0) }}{% if not r.billable and not amounts %} <span class="note">({{ t.offered_short }})</span>{% endif %}</td>
+      {% if amounts %}<td class="num">{% if r.billable %}{{ entry_money(r) }}{% else %}<span class="note">{{ t.offered_short }}</span>{% endif %}</td>{% endif %}</tr>
     {% endfor %}
   </table></div>
   {% endif %}
   {% endif %}
 
-  <footer>{{ t.billable_only }}{% if rule %} {{ rule }}{% endif %}<br>{{ footer }}</footer>
+  <footer>{{ t.billable_only }}{% if rule %} {{ rule }}{% endif %}{% if offered_seconds is not none %} {{ t.offered_note }}{% endif %}<br>{{ footer }}</footer>
 </main></body></html>
 """

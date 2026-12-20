@@ -31,8 +31,11 @@ sequenceDiagram
         F->>F: règle de durée du workspace (billing_time.apply_rule), par personne et par client
         F->>PG: projets du client, recharges des carnets, tickets (tâches estimées ou liées à un ticket)
         F->>F: par projet : enveloppe, forfait du mois et des 6 précédents, carnet et solde ;<br/>sans projet budgété (temps passé) : temps et montant des mois de la période ;<br/>tickets ouverts, et terminés avec du temps dans la période (temps de la période et total) ; temps de la période
+        opt Temps offert (show_offered)
+            F->>PG: entrées non facturables du client sur la période (report_rows.detailed_rows), durée réelle
+        end
         opt Détail des entrées
-            F->>PG: entrées facturables de la période (report_rows.billed_rows)
+            F->>PG: entrées facturables de la période (report_rows.billed_rows), et les offertes sans montant
         end
         F-->>C: page HTML sans script (noindex, no-store), ou PDF avec format=pdf
     end

@@ -135,6 +135,21 @@ def test_render_hides_amounts_and_shows_the_detail_on_request():
     assert "€" not in html
 
 
+def test_render_shows_offered_time_only_when_asked():
+    paid = {"start_at": datetime(2026, 12, 2, 8, tzinfo=UTC), "project_name": "Maintenance", "task_name": None,
+            "subtask_name": None, "description": "Mise à jour", "duration_seconds": 3600, "billable": True,
+            "hourly_rate_cents": 9000, "user_name": "Alex"}
+    gift = {**paid, "start_at": datetime(2026, 12, 3, 8, tzinfo=UTC), "description": "Petit coup de main",
+            "duration_seconds": 1800, "billable": False}
+    html = _render(detail=[paid, gift], offered_seconds=1800)
+    assert "<div class=\"label\">Temps offert</div><div class=\"value\">0,5 h</div>" in html
+    assert "Petit coup de main" in html and "<span class=\"note\">offert</span>" in html, "sans montant"
+    assert "90,00\xa0€" in html and "Le temps offert, non facturé, est montré à part." in html
+    no_amounts = _render(amounts=False, detail=[paid, gift], offered_seconds=1800)
+    assert "0:30 <span class=\"note\">(offert)</span>" in no_amounts and "€" not in no_amounts
+    assert "offert" not in _render(detail=[paid]), "option décochée : rien"
+    assert "Temps offert" not in _render(detail=[paid], offered_seconds=0), "rien d'offert : pas de carte"
+
 def test_render_lists_the_most_recent_entries_first():
     def entry(day: int, text: str) -> dict:
         return {"start_at": datetime(2026, 12, day, 8, tzinfo=UTC), "project_name": "Maintenance", "task_name": None,

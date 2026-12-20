@@ -157,11 +157,13 @@ def test_public_page_of_a_client_billed_by_time_spent(studio):
     last_month = (at.date() - timedelta(days=1)).replace(day=1)
     before = datetime.combine(last_month, time(14), PARIS)
     _, members = rest("GET", f"workspace_members?workspace_id=eq.{wid}&display_name=eq.Dev%20Secret&select=user_id", boss)
-    for start, minutes, tid, text in ((at, 150, task, "Import des contrats"), (before, 60, old_task, "Reprise")):
+    for start, minutes, tid, text, billable in ((at, 150, task, "Import des contrats", True),
+                                                (before, 60, old_task, "Reprise", True),
+                                                (at + timedelta(hours=3), 45, task, "Coup de main offert", False)):
         assert rest("POST", "time_entries", dev, {
             "workspace_id": wid, "user_id": members[0]["user_id"], "project_id": project, "task_id": tid,
             "description": text, "start_at": iso(start), "end_at": iso(start + timedelta(minutes=minutes)),
-            "billable": True})[0] == 201
+            "billable": billable})[0] == 201
 
     status, rep = api("POST", "/api/reports/saved", boss, {
         "workspace_id": wid, "name": "Suivi du temps passé · Régie SA", "kind": "budget", "public": True,
@@ -173,6 +175,7 @@ def test_public_page_of_a_client_billed_by_time_spent(studio):
     assert "2,5 h" in page and "200,00" in page
     assert "RG-3" in page and "Estimation" not in page, "aucun ticket estimé : pas de colonne"
     assert "RG-1" not in page, "terminé, sans temps ce mois-ci"
+    assert "offert" not in page and rep["show_offered"] is False, "temps offert : option décochée par défaut"
     assert "Import des contrats" not in page and "Dev Secret" not in page
     assert "Suivi du temps passé Clockifai" in page
     assert api("DELETE", f"/api/reports/saved/{rep['id']}?workspace_id={wid}", boss)[0] == 204
@@ -185,4 +188,19 @@ def test_public_page_of_a_client_billed_by_time_spent(studio):
     page = api("GET", rep["public_path"], None)[1].decode()
     assert "Temps passé par mois" in page and "(en cours)" in page and "80,00" in page
     assert "RG-1" in page, "terminé, avec du temps dans la période"
+    assert api("DELETE", f"/api/reports/saved/{rep['id']}?workspace_id={wid}", boss)[0] == 204
+
+    # Temps offert (lot 5) : l'entrée non facturable, à part et sans montant.
+    status, rep = api("POST", "/api/reports/saved", boss, {
+        "workspace_id": wid, "name": "Suivi du temps passé · Régie SA", "kind": "budget", "public": True,
+        "detailed": True, "show_offered": True, "filters": {"client_id": client}})
+    assert status == 201 and rep["show_offered"] is True, rep
+    page = api("GET", rep["public_path"], None)[1].decode()
+    assert "Temps offert" in page and "0,8 h" in page and "Coup de main offert" in page
+    assert '<span class="note">offert</span>' in page and "2,5 h" in page, "le temps facturé ne change pas"
+    status, rep = api("PUT", f"/api/reports/saved/{rep['id']}?workspace_id={wid}", boss,
+                      {"workspace_id": wid, "show_offered": False})
+    assert status == 200 and rep["show_offered"] is False, rep
+    page = api("GET", rep["public_path"], None)[1].decode()
+    assert "Coup de main offert" not in page and "Temps offert" not in page
     assert api("DELETE", f"/api/reports/saved/{rep['id']}?workspace_id={wid}", boss)[0] == 204

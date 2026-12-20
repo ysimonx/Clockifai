@@ -1,7 +1,8 @@
 # Plan 24 — Suivi de budget pour les clients
 
-> Statut : **fait** (15 décembre 2026), validé par Yannick le 8 décembre ; complété le 14 décembre pour les clients
-> facturés au temps passé, retouché le 15 décembre (période choisie, tickets terminés, entrées récentes d'abord).
+> Statut : **fait** (20 décembre 2026), validé par Yannick le 8 décembre ; complété le 14 décembre pour les clients
+> facturés au temps passé, retouché le 15 décembre (période choisie, tickets terminés, entrées récentes d'abord) ;
+> temps offert en option le 20 décembre.
 
 ## Besoin
 
@@ -55,6 +56,7 @@ Les clients de Yannick veulent suivre leur budget sans compte Clockifai. Le plan
 | 2 | Page « Suivi de budget » d'un client : lien secret, HTML et PDF, envoi planifié | fait |
 | 3 | Documentation, guide et vidéo | fait |
 | 4 | Client facturé au temps passé (aucun projet budgété) : « Suivi du temps passé », temps et montant mois par mois | fait (14 décembre) |
+| 5 | Temps offert : le temps non facturable du client, à part et sans montant, en option pour chaque suivi | fait (20 décembre) |
 
 ## Lot 1 — Modes de budget et carnet d'heures
 
@@ -126,6 +128,23 @@ temps consommé. La page commençait par « Budgets : Aucun projet budgété pou
 - **App** : le suivi proposé s'appelle « Suivi du temps passé · Client » (dialogue et nom par défaut).
 - **Tests** : `test_client_budgets.py` (mois, rendu, email), intégration (page publique d'un client sans budget),
   `saved_reports_test.dart` (`hasBudget`).
+
+## Lot 5 — Temps offert (20 décembre 2026)
+
+Demande de Yannick : après avoir passé en non facturable des entrées de Gotrust, il regrettait qu'elles disparaissent
+de la page du client, au lieu d'y paraître sans montant. Le plan avait écarté le temps non facturable de la page :
+il peut être du travail interne. Choix de Yannick : une option par suivi, décochée par défaut, et le mot « offert ».
+
+- **Base** : `0042_report_offered_time.admin.sql`, `saved_reports.show_offered` (faux par défaut ; forcé à faux pour
+  un rapport, qui a déjà son filtre Facturable).
+- **Page** : carte « Temps offert » à côté du temps facturé (si la période en a) ; avec le détail, les entrées non
+  facturables parmi les autres, durée réelle (la règle de durée ne vaut que pour le temps facturable), « offert » à
+  la place du montant ; une phrase en pied de page. Les totaux facturés, les mois, les budgets et les tickets ne
+  comptent toujours que le temps facturable.
+- **App** : case « Montrer le temps offert » dans « Partager le suivi », et « Montrer / Cacher le temps offert »
+  dans le menu ⋯ d'un suivi existant (même lien).
+- **Tests** : `test_client_budgets.py` (rendu avec et sans l'option, sans montants), intégration (option par défaut,
+  à la création, retirée par `PUT`), `saved_reports_test.dart`.
 
 ## Pistes
 

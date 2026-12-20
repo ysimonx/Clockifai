@@ -1928,6 +1928,12 @@ components:
             member_kind: { type: string, enum: [human, agent] }
         detailed: { type: boolean, description: "Détail des entrées, descriptions comprises (défaut : non)." }
         show_amounts: { type: boolean, description: "Montants affichés (défaut : oui)." }
+        show_offered:
+          type: boolean
+          description: |
+            Suivi d'un client (`kind = budget`, plan 24, lot 5) : son temps non facturable de la période, « offert »,
+            montré à part (carte « Temps offert » et, avec le détail, ses entrées sans montant). Défaut : non ; toujours
+            faux pour un rapport.
         rounding: { type: boolean, description: "Règle de durée du workspace appliquée et énoncée dans le rapport : arrondi au plus proche ou minimum par séance (défaut : non)." }
         public: { type: boolean, description: "Lien public ouvert (vrai) ou fermé (faux)." }
         schedule:
@@ -1944,7 +1950,7 @@ components:
           description: Destinataires (membres ou externes), mis en minuscules et sans doublon.
     SavedReport:
       type: object
-      required: [id, kind, name, period, filters, detailed, show_amounts, rounding, public_path, created_at]
+      required: [id, kind, name, period, filters, detailed, show_amounts, show_offered, rounding, public_path, created_at]
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [report, budget] }
@@ -1955,6 +1961,7 @@ components:
         filters: { type: object }
         detailed: { type: boolean }
         show_amounts: { type: boolean }
+        show_offered: { type: boolean }
         rounding: { type: boolean }
         public_path:
           type: [string, "null"]

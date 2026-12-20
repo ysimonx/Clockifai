@@ -16,6 +16,16 @@ Project _project(String client, {int? hours, int? cents, String? period, bool ar
     archived: archived);
 
 void main() {
+  test('temps offert d’un suivi : lu du serveur, décoché par défaut (serveur plus ancien)', () {
+    Map<String, dynamic> json([bool? offered]) => {
+          'id': 'r1', 'kind': 'budget', 'name': 'Suivi', 'period': 'this_month', 'filters': {'client_id': 'acme'},
+          'detailed': true, 'show_amounts': true, 'public_path': '/api/reports/public/x',
+          'show_offered': ?offered,
+        };
+    expect(SavedReport.fromJson(json(true)).showOffered, isTrue);
+    expect(SavedReport.fromJson(json()).showOffered, isFalse);
+  });
+
   test('destinataires : virgules, points-virgules, espaces ou retours à la ligne', () {
     expect(splitRecipients(' compta@acme.fr, lea@studio.fr;\nzoe@x.fr  '), ['compta@acme.fr', 'lea@studio.fr', 'zoe@x.fr']);
     expect(splitRecipients(' , '), isEmpty);

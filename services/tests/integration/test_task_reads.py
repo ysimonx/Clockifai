@@ -186,6 +186,71 @@ def test_the_app_reads_with_its_session_and_a_workspace(board):
     assert api("GET", "/api/tasks", None)[0] == 401
 
 
+def _closed(token: str, project: str, since: str, **params):
+    status, body = _list(token, project=project, closed_since=since, **params)
+    assert status == 200, body
+    return body
+
+
+def _closed_at(task_id: str) -> str | None:
+    _, rows = rest("GET", f"tasks?id=eq.{task_id}&select=closed_at", SERVICE)
+    return rows[0]["closed_at"]
+
+
+def test_the_closed_tasks_since_a_date(board):
+    """Issue #6 : terminées ou supprimées depuis `closed_since`, sans sous-tâche, dans l'ordre de fermeture."""
+    body = _closed(board["token"], "Appli lecture", "2026-01-01")
+    assert _titles(body) == ["Ancienne", "Effacée"]
+    done, gone = body["tasks"]
+    assert (done["id"], done["stage"], done["outcome"]) == (board["done"], "done", "done")
+    assert (gone["id"], gone["outcome"]) == (board["gone"], "deleted")
+    assert done["closed_at"] <= gone["closed_at"]
+    assert done["url"] == _url(board["done"]) and done["key"] == board["keys"][board["done"]]
+    # Un instant après la dernière fermeture : plus rien ; la borne est comprise.
+    assert _titles(_closed(board["token"], "Appli lecture", gone["closed_at"])) == ["Effacée"]
+    assert _closed(board["token"], "Appli lecture", "2999-01-01T00:00:00+01:00")["tasks"] == []
+    # Filtres de la liste : personne assignée et tag s'appliquent, pas l'étape ; date illisible refusée.
+    assert _closed(board["token"], "Appli lecture", "2026-01-01", assignee="me")["tasks"] == []
+    assert _list(board["token"], project="Appli lecture", closed_since="2026-01-01", stage="todo") == (
+        400, {"error": "stage only applies to open tasks"})
+    assert _list(board["token"], project="Appli lecture", closed_since="hier")[0] == 400
+
+
+def test_closing_reopening_and_deleting_a_task(board):
+    owner, token = board["owner"], board["token"]
+    project = _new(owner, "projects", workspace_id=board["wid"], name="Historique")
+    first = _new(owner, "tasks", workspace_id=board["wid"], project_id=project, name="Premier")
+    second = _new(owner, "tasks", workspace_id=board["wid"], project_id=project, name="Second")
+    assert _closed_at(first) is None
+
+    def patch(task_id: str, **body):
+        assert rest("PATCH", f"tasks?id=eq.{task_id}", owner, body)[0] in (200, 204)
+
+    patch(first, closed_at="2026-01-01T00:00:00Z")  # posée par le serveur seulement
+    assert _closed_at(first) is None
+    patch(first, status="done")
+    patch(second, deleted_at=iso(datetime.now(UTC)))
+    body = _closed(token, project, "2026-01-01")
+    assert [(t["title"], t["outcome"]) for t in body["tasks"]] == [("Premier", "done"), ("Second", "deleted")]
+    closed_at = _closed_at(first)
+    patch(first, description="Notes après coup", closed_at="2026-01-01T00:00:00Z")
+    assert _closed_at(first) == closed_at  # une autre modification ne la change pas
+
+    patch(first, status="active")  # rouverte : de nouveau dans les ouvertes
+    assert _closed_at(first) is None
+    assert _titles(_closed(token, project, "2026-01-01")) == ["Second"]
+    assert _titles(_list(token, project=project)[1]) == ["Premier"]
+    patch(first, status="done")  # refermée : après la seconde
+    body = _closed(token, project, "2026-01-01", limit=1)
+    assert _titles(body) == ["Second"] and body["truncated"] is True
+    # Page suivante depuis la dernière fermeture lue : la borne est comprise, la dernière tâche revient en tête.
+    assert _titles(_closed(token, project, body["tasks"][-1]["closed_at"], limit=2)) == ["Second", "Premier"]
+
+    patch(first, deleted_at=iso(datetime.now(UTC)))  # terminée puis supprimée : supprimée
+    assert [(t["title"], t["outcome"]) for t in _closed(token, project, "2026-01-01")["tasks"]] == [
+        ("Second", "deleted"), ("Premier", "deleted")]
+
+
 def _mcp(cwd: Path, token: str, *calls: tuple[str, dict]) -> list[dict]:
     """Le serveur MCP du plugin, lancé comme par Claude Code dans le dossier du dépôt, avec le jeton du poste."""
     lines = [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": name, "arguments": args}}

@@ -1,6 +1,6 @@
 """Lecture des tâches par une IA (plans/28-lecture-des-taches-par-une-ia.md) : filtres de la liste des tâches ouvertes
-d'un projet et référence d'une tâche (clé « CLK-42 » ou id). Fonctions pures, testées sans base ; les requêtes sont
-dans routes/tasks.py.
+(ou fermées depuis une date, issue #6) d'un projet et référence d'une tâche (clé « CLK-42 » ou id). Fonctions pures,
+testées sans base ; les requêtes sont dans routes/tasks.py.
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from .task_keys import task_number
 
@@ -31,6 +32,7 @@ class Filters:
     tag: str | None  # nom, sans casse
     stage: str | None  # « todo » (étape vide comprise) ou « in_progress »
     limit: int
+    closed_since: datetime | None = None  # fermées (terminées ou supprimées) depuis ce moment, au lieu des ouvertes
 
 
 def _text(args: Mapping[str, str], name: str, size: int = TEXT_MAX) -> str | None:
@@ -53,9 +55,24 @@ def parse_filters(args: Mapping[str, str]) -> Filters:
     assignee = _text(args, "assignee")
     if assignee is not None and assignee.lower() in ("me", "none"):
         assignee = assignee.lower()
+    closed_since = parse_moment(_text(args, "closed_since"))
+    if closed_since is not None and stage is not None:
+        raise ReadError("stage only applies to open tasks")
     return Filters(project=_text(args, "project"), remote_key=_text(args, "remote_key"),
                    cwd=_text(args, "cwd", PATH_MAX), assignee=assignee, tag=_text(args, "tag"), stage=stage,
-                   limit=limit)
+                   limit=limit, closed_since=closed_since)
+
+
+def parse_moment(value: str | None) -> datetime | None:
+    """Date ISO (« 2026-12-01 », minuit UTC) ou date et heure ISO (« 2026-12-01T08:00:00+01:00 » ; sans décalage,
+    UTC), rendue en UTC."""
+    if value is None:
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        raise ReadError("closed_since must be an ISO date or date-time") from None
+    return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).astimezone(UTC)
 
 
 def as_uuid(value: str | None) -> str | None:

@@ -1,7 +1,8 @@
 # Plan 28 — Lire les tâches depuis une IA
 
 > Statut : **fait** (20 décembre 2026), choix de Yannick le 14 décembre. Ticket GitHub #2 ; adresse de chaque tâche
-> (ticket #5) et jeton en lecture des tâches seulement (ticket #4) ajoutés le 20 décembre. Suite du plan 27 (ticket #1) ; première brique d'un trajet « du ticket à la
+> (ticket #5), jeton en lecture des tâches seulement (ticket #4) et tâches fermées depuis une date (ticket #6)
+> ajoutés le 20 décembre. Suite du plan 27 (ticket #1) ; première brique d'un trajet « du ticket à la
 > pull request ».
 
 ## Contexte
@@ -80,6 +81,7 @@ Choix de Yannick (14 décembre 2026) :
 | 2 | Outils `list_tasks` et `read_task` du serveur MCP, tests du plugin, documentation, guide, CHANGELOG | fait |
 | 3 | Adresse web de chaque tâche (`url`), issue GitHub #5 | fait (20 décembre 2026) |
 | 4 | Jeton en lecture des tâches seulement (portées `["tasks:read"]`), issue GitHub #4 | fait (20 décembre 2026) |
+| 5 | Tâches fermées depuis une date (`closed_since`, `tasks.closed_at`), issue GitHub #6 | fait (20 décembre 2026) |
 
 ### Lot 1 — Routes Flask
 
@@ -181,6 +183,30 @@ l'activité, rattache des dépôts, et sa création fait naître l'agent Claude 
   lecteur lit, est refusé sur l'activité, les règles, les enregistrements, et par les routes de l'app ; aucun agent ;
   un jeton de poste garde tout ; portées invalides 400 ; révoqué 401), app `task_tokens_test.dart`.
 - Pas d'écriture (créer, fermer une tâche) : hors du besoin.
+
+### Lot 5 — Tâches fermées depuis une date (issue #6, 20 décembre 2026)
+
+Un lecteur qui garde l'historique (tâches faites, par mois) ne voyait jamais une tâche se fermer : elle disparaissait
+seulement de la liste des ouvertes.
+
+- **Base** : `0044_task_closed_at.sql`, `tasks.closed_at`, posée par le trigger `tasks_closed_at` et par lui seul
+  (une valeur envoyée par un client est ignorée ; absente du schéma de l'app) : nulle pour une tâche ouverte, l'heure
+  du serveur (`clock_timestamp()`, distincte pour chaque tâche d'une même transaction, celle du job de clôture par
+  exemple) quand elle est terminée ou supprimée, ou restaurée encore terminée. `updated_at` ne pouvait pas servir :
+  194 des 252 tâches terminées de la prod portaient celui d'une migration du 8 décembre.
+- **Rattrapage** des tâches déjà fermées : supprimées, la date de suppression ; terminées, la fin de leur dernière
+  entrée de temps, sous-tâches comprises (251 sur 252 en ont), à défaut `updated_at`. `set_updated_at` est suspendu le
+  temps de cette mise à jour.
+- **Flask** : `GET /api/tasks?closed_since=<date ISO ou date et heure>` rend, au lieu des ouvertes, les tâches de
+  premier niveau fermées depuis ce moment, borne comprise, de la plus ancienne fermeture à la plus récente, avec
+  `closed_at` et `outcome` (`done`, ou `deleted`, qui l'emporte pour une tâche terminée puis supprimée). Personne
+  assignée, tag et `limit` (100 au plus) s'appliquent, l'étape non (400). Liste tronquée : rappeler avec le
+  `closed_at` de la dernière tâche reçue (elle revient en tête). Admis par un jeton `tasks:read`.
+- Pas d'issue « archivée » : une tâche n'a pas d'état archivé (seuls les projets en ont).
+- Le serveur MCP du plugin ne s'en sert pas : l'outil `list_tasks` reste sur les tâches ouvertes.
+- **Tests** : unitaires `test_task_reads.py` (dates acceptées, refusées, sans étape), intégration
+  `integration/test_task_reads.py` (terminée et supprimée, ordre, borne, filtres ; `closed_at` ignorée d'un client,
+  inchangée par une autre modification, effacée à la réouverture, nouvelle date à la refermeture ; page suivante).
 
 ## Pistes
 

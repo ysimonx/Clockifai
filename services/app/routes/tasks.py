@@ -1,7 +1,7 @@
 """Fiche d'une tâche, partie en ligne (plans/23-fiche-de-tache.md, lots 1 et 3), et lecture des tâches par une IA
 (plans/28-lecture-des-taches-par-une-ia.md).
 
-  GET    /api/tasks              → {project, projects?, tasks, truncated}   (JWT ou jeton `clk_…`)
+  GET    /api/tasks              → {project, projects?, tasks, truncated}   (JWT ou jeton `clk_…` ; `closed_since`)
   GET    /api/tasks/<ref>        → {task}                                    (clé « CLK-42 » ou id ; JWT ou jeton)
   GET    /api/tasks/<id>/code    → {commits}
   GET    /api/tasks/<id>/plans   → {enabled, plans}
@@ -16,7 +16,9 @@ exports, assistant).
 La liste et la lecture servent les outils `list_tasks` et `read_task` du serveur MCP du plugin Claude Code : tout membre
 lit toutes les tâches de son workspace, comme `tasks_select`, et rien d'autre (ni temps, ni commits, ni plans). Chaque
 tâche rendue porte `url`, l'adresse de sa fiche dans l'app web (`APP_PUBLIC_URL` + `/tasks/<id>`), qui reprend après
-la connexion.
+la connexion. Avec `closed_since`, la liste rend les tâches fermées (terminées ou supprimées) depuis ce moment, de la
+plus ancienne fermeture à la plus récente, avec `closed_at` (posé par le trigger `tasks_closed_at`, 0044) et `outcome` :
+un lecteur qui garde l'historique voit une tâche se fermer au lieu de la voir seulement disparaître (issue #6).
 """
 
 from __future__ import annotations
@@ -130,8 +132,8 @@ def _find_project(conn, wid: str, value: str | None):
 @bp.get("/tasks")
 @require_user_or_token(scopes=READ_TASKS)
 def list_tasks():
-    """Tâches ouvertes de premier niveau d'un projet, nommé ou trouvé par le dépôt. Sans projet : la liste des
-    projets actifs, pour que l'IA demande lequel."""
+    """Tâches ouvertes de premier niveau d'un projet, nommé ou trouvé par le dépôt, ou fermées depuis `closed_since`.
+    Sans projet : la liste des projets actifs, pour que l'IA demande lequel."""
     try:
         f = parse_filters(request.args)
     except ReadError as e:
@@ -149,9 +151,16 @@ def list_tasks():
                                 (wid, _MAX_PROJECTS)).fetchall()
             return jsonify(project=None, projects=[_project_json(r) for r in rows], tasks=[], truncated=False)
 
-        where = ["t.workspace_id = %(wid)s", "t.project_id = %(pid)s", "t.parent_id is null", "t.deleted_at is null",
-                 "t.status = 'active'"]
+        where = ["t.workspace_id = %(wid)s", "t.project_id = %(pid)s", "t.parent_id is null"]
         params = {"wid": wid, "pid": project["id"], "me": uid, "limit": f.limit + 1}
+        if f.closed_since:
+            # Ordre de fermeture : une liste tronquée se poursuit en repartant du `closed_at` de sa dernière tâche.
+            where.append("t.closed_at >= %(since)s")
+            params["since"] = f.closed_since
+            order = "t.closed_at, t.id"
+        else:
+            where += ["t.deleted_at is null", "t.status = 'active'"]
+            order = _ORDER
         if f.stage:
             where.append("coalesce(t.stage, 'todo') = %(stage)s")
             params["stage"] = f.stage
@@ -178,21 +187,27 @@ def list_tasks():
             params["tags"] = tags
         rows = conn.execute(
             f"""
-            select {_TASK_COLUMNS},
+            select {_TASK_COLUMNS}, t.closed_at, t.deleted_at,
                    (select count(*) from public.tasks s where s.parent_id = t.id and s.deleted_at is null) as subtasks,
                    (select count(*) from public.tasks s
                      where s.parent_id = t.id and s.deleted_at is null and s.status = 'active') as open_subtasks
               from public.tasks t {_ASSIGNEE}
              where {" and ".join(where)}
-             order by {_ORDER}
+             order by {order}
              limit %(limit)s
             """,
             params,
         ).fetchall()
         prefix = _prefix(conn, wid)
-    tasks = [{**_task_json(r, prefix), "subtasks": {"open": r["open_subtasks"], "total": r["subtasks"]}}
+    tasks = [{**_task_json(r, prefix), "subtasks": {"open": r["open_subtasks"], "total": r["subtasks"]},
+              **(_closure(r) if f.closed_since else {})}
              for r in rows[:f.limit]]
     return jsonify(project=_project_json(project), tasks=tasks, truncated=len(rows) > f.limit)
+
+
+def _closure(row) -> dict:
+    """Moment et issue de la fermeture : `deleted` l'emporte sur `done` (une tâche terminée puis supprimée)."""
+    return {"closed_at": row["closed_at"].isoformat(), "outcome": "deleted" if row["deleted_at"] else "done"}
 
 
 @bp.get("/tasks/<ref>")

@@ -3,6 +3,8 @@ d'une tâche, sans base."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
 from app.services.task_reads import (
@@ -12,6 +14,7 @@ from app.services.task_reads import (
     ReadError,
     as_uuid,
     parse_filters,
+    parse_moment,
     parse_ref,
 )
 
@@ -21,6 +24,30 @@ TASK_ID = "6f1c2b8e-9d3a-4e5f-8a7b-0c1d2e3f4a5b"
 def test_no_filter_gives_the_defaults():
     assert parse_filters({}) == Filters(project=None, remote_key=None, cwd=None, assignee=None, tag=None, stage=None,
                                         limit=LIMIT_DEFAULT)
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("2026-12-01", datetime(2026, 12, 1, tzinfo=UTC)),
+    ("2026-12-01T08:30:00", datetime(2026, 12, 1, 8, 30, tzinfo=UTC)),
+    ("2026-12-01T08:30:00Z", datetime(2026, 12, 1, 8, 30, tzinfo=UTC)),
+    ("2026-12-01T08:30:00+01:00", datetime(2026, 12, 1, 7, 30, tzinfo=UTC)),
+    ("2026-12-01T08:30:00.123456+00:00", datetime(2026, 12, 1, 8, 30, 0, 123456, tzinfo=UTC)),
+])
+def test_closed_since_is_an_iso_moment_in_utc(raw, expected):
+    assert parse_moment(raw) == expected
+    assert parse_filters({"closed_since": f" {raw} "}).closed_since == expected
+
+
+@pytest.mark.parametrize("raw", ["hier", "2026-13-01", "01/12/2026", "2026-12-01T25:00"])
+def test_other_moments_are_refused(raw):
+    with pytest.raises(ReadError, match="closed_since"):
+        parse_filters({"closed_since": raw})
+
+
+def test_closed_tasks_have_no_stage_filter():
+    assert parse_filters({"closed_since": ""}).closed_since is None
+    with pytest.raises(ReadError, match="open tasks"):
+        parse_filters({"closed_since": "2026-12-01", "stage": "todo"})
 
 
 def test_filters_are_trimmed_and_blank_ones_ignored():

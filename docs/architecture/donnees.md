@@ -120,6 +120,7 @@ erDiagram
     uuid assignee_id FK "un humain du workspace, jamais un agent (0038)"
     text priority "low | medium | high | urgent, nulle : sans priorité (0038)"
     date due_on "échéance (0038)"
+    timestamptz closed_at "fermeture, posée par le serveur, hors app (0044)"
     uuid created_by
   }
   tags {
@@ -509,6 +510,7 @@ non nul) : Flask, connecté en rôle `postgres`, et les triggers internes qui po
 | `activity_rules` | `activity_rules_guard` | avec un JWT, seul `deleted_at` change |
 | `tasks` | `tasks_guard` (0038) | hors managers : création d'une tâche active sans estimation, puis renommage seulement (ni projet, ni parent, ni statut) ; sur une tâche dont on n'est pas l'auteur, la description, l'étape, la personne assignée, la priorité et l'échéance seulement (politique `tasks_update_members`, 0038). Pour tous, serveur compris : la personne assignée est un humain du workspace (`23514`) |
 | `tasks` | `tasks_number` (0032) | numéro de la clé `<task_key_prefix>-<n>`, continu par workspace (`clockifai_private.task_counters`) ; une valeur envoyée par un client est ignorée, un upsert rejoué garde son numéro, et le numéro ne change plus ensuite, pour personne |
+| `tasks` | `tasks_closed_at` (0044) | `closed_at` : nulle pour une tâche ouverte ; l'heure du serveur quand elle est terminée ou supprimée (et quand elle est restaurée encore terminée) ; une valeur envoyée par un client est ignorée. Lue par `GET /api/tasks?closed_since=…` (issue #6) ; absente du schéma de l'app. Tâches fermées avant 0044 : date de suppression, ou fin de leur dernière entrée de temps (sous-tâches comprises) |
 | `tasks` | `tasks_parent_guard` (0022), `tasks_cascade_children` (0021) | sous-tâche : parent du même projet, sans parent lui-même, et une tâche qui a des sous-tâches n'en devient pas une ; créée sous une tâche déjà supprimée (hors ligne), elle est supprimée avec elle ; supprimer ou restaurer une tâche emporte ses sous-tâches, la déplacer d'un projet aussi |
 | `timesheet_submissions` | `timesheet_submissions_guard` | une feuille commence `submitted` ; période et propriétaire immuables ; sans `manages()`, seulement `submitted` / `withdrawn` et pas de retour sur une feuille approuvée ; `decided_by` / `decided_at` posés |
 | `budget_credits` | `budget_credits_guard` (0035) | une recharge reste sur un projet de son workspace et ne change ni de workspace ni de projet. RLS : managers seulement, en lecture comme en écriture |

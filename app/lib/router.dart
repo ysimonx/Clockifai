@@ -24,6 +24,11 @@ import 'features/time_entries/time_entries_page.dart';
 import 'features/timesheet/timesheet_page.dart';
 import 'features/today/today_page.dart';
 
+/// Adresse reprise après la connexion : le lien d'un poste (plans/21-installation-simple-du-plugin.md) ou la fiche
+/// d'une tâche (issue #5 : `url` rendue par l'API des tâches). Un chemin interne seulement, jamais une autre adresse.
+bool resumesAfterLogin(String path) =>
+    !path.startsWith('//') && !path.contains('://') && (path.startsWith('/connect/') || path.startsWith('/tasks/'));
+
 GoRouter buildRouter(SessionController session) {
   Page<void> page(Widget child) => NoTransitionPage(child: child);
 
@@ -35,15 +40,14 @@ GoRouter buildRouter(SessionController session) {
       final atLogin = state.matchedLocation == '/login';
       // Le mode kiosque fonctionne sans compte utilisateur (jeton d'appareil).
       if (state.matchedLocation == '/kiosk') return null;
-      // Le lien d'un poste (plans/21-installation-simple-du-plugin.md) reprend après la connexion.
-      final link = state.matchedLocation.startsWith('/connect/') ? state.matchedLocation : null;
+      final link = resumesAfterLogin(state.matchedLocation) ? state.matchedLocation : null;
       if (!session.isSignedIn) {
         if (atLogin) return null;
         return link == null ? '/login' : Uri(path: '/login', queryParameters: {'next': link}).toString();
       }
       if (atLogin || state.matchedLocation == '/auth/callback') {
         final next = state.uri.queryParameters['next'];
-        return next != null && next.startsWith('/connect/') ? next : '/today';
+        return next != null && resumesAfterLogin(next) ? next : '/today';
       }
       return null;
     },

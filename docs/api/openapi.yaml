@@ -1850,10 +1850,17 @@ components:
         client: { type: [string, "null"] }
     TaskSummary:
       type: object
-      required: [id, key, title, stage, priority, due_on, assignee, tags, ticket, by_claude]
+      required: [id, key, url, title, stage, priority, due_on, assignee, tags, ticket, by_claude]
       properties:
         id: { type: string, format: uuid }
         key: { type: [string, "null"], examples: ["CLK-42"] }
+        url:
+          type: string
+          format: uri
+          examples: ["https://clockifai.example.fr/tasks/7d0c5a1e-2f3b-4c59-9a43-0b6f1d2e8c11"]
+          description: |
+            Fiche de la tâche dans l'app web (`<APP_PUBLIC_URL>/tasks/<id>`) ; sans session, l'app demande la connexion
+            puis l'ouvre.
         title: { type: string }
         stage: { type: string, enum: [todo, in_progress, done] }
         priority: { type: [string, "null"], enum: [low, medium, high, urgent, null] }
@@ -1884,16 +1891,18 @@ components:
                   properties:
                     key: { type: [string, "null"] }
                     title: { type: string }
+                    url: { type: string, format: uri }
                 - { type: "null" }
             subtasks:
               type: array
               items:
                 type: object
-                required: [key, title, stage]
+                required: [key, title, stage, url]
                 properties:
                   key: { type: [string, "null"] }
                   title: { type: string }
                   stage: { type: string, enum: [todo, in_progress, done] }
+                  url: { type: string, format: uri }
             description: { type: string, description: "Markdown, vide s'il n'y en a pas." }
     SavedReportInput:
       type: object

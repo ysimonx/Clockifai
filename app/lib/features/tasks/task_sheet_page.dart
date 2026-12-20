@@ -129,7 +129,11 @@ class _TaskSheetPageState extends State<TaskSheetPage> {
           padding: const EdgeInsets.all(8),
           child: IconButton(tooltip: MaterialLocalizations.of(context).backButtonTooltip, icon: const Icon(Icons.arrow_back), onPressed: () => _back(context)),
         ),
-        Expanded(child: EmptyState(icon: Icons.task_alt, title: l.taskNotFound, message: l.taskNotFoundMessage)),
+        // Lien ouvert juste après la connexion (issue #5) : la tâche est peut-être encore en route.
+        Expanded(
+            child: session.hasSynced
+                ? EmptyState(icon: Icons.task_alt, title: l.taskNotFound, message: l.taskNotFoundMessage)
+                : const Center(child: CircularProgressIndicator())),
       ]);
     }
     final subtasks = task.parentId == null ? CatalogController.byStatus(catalog.tasks.where((s) => s.parentId == task.id)) : const <Task>[];

@@ -827,7 +827,7 @@ paths:
     get:
       tags: [tâches]
       operationId: listTasks
-      summary: Tâches ouvertes d'un projet, pour une IA (plan 28)
+      summary: Tâches ouvertes (ou fermées depuis une date) d'un projet, pour une IA (plan 28)
       description: |
         Lu par l'outil `list_tasks` du serveur MCP du plugin Claude Code, avec le jeton du poste. Tâches de premier
         niveau, actives et non supprimées, du projet nommé (`project`, nom sans casse parmi les projets actifs, ou
@@ -836,6 +836,13 @@ paths:
         échéance en dernier), numéro. Sans projet trouvé (aucun, inconnu, ou nom porté par plusieurs projets) :
         `project` nul et la liste des projets actifs (100 au plus), pour choisir. Tout membre lit toutes les tâches
         de son workspace, comme `tasks_select` ; pas de description dans la liste (`GET /api/tasks/{ref}`).
+
+        Avec `closed_since` (issue #6) : à la place des ouvertes, les tâches de premier niveau fermées depuis ce
+        moment (borne comprise), terminées ou supprimées, de la plus ancienne fermeture à la plus récente, avec
+        `closed_at` et `outcome`. Une tâche rouverte quitte cette liste et revient dans les ouvertes ; refermée,
+        elle y reparaît à sa nouvelle date. Liste tronquée (`truncated`) : rappeler avec le `closed_at` de la
+        dernière tâche reçue, qui revient en tête (dédoublonner par `id`). Les tâches fermées avant le 20 décembre
+        2026 sont datées par la fin de leur dernière entrée de temps (ou leur suppression).
       security:
         - apiToken: []
         - supabaseJwt: []
@@ -848,6 +855,11 @@ paths:
         - { name: tag, in: query, required: false, schema: { type: string, maxLength: 200 }, description: "Nom d'un tag (sans casse)." }
         - { name: stage, in: query, required: false, schema: { type: string, enum: [todo, in_progress] }, description: "`todo` comprend l'étape vide." }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - name: closed_since
+          in: query
+          required: false
+          schema: { type: string, examples: ["2026-12-01", "2026-12-01T08:00:00+01:00"] }
+          description: "Date ISO (minuit UTC) ou date et heure ISO (UTC sans décalage) : les tâches fermées depuis ce moment au lieu des ouvertes. Pas avec `stage`."
       responses:
         "200":
           description: Tâches du projet, ou projets à choisir.
@@ -879,9 +891,17 @@ paths:
                               properties:
                                 open: { type: integer }
                                 total: { type: integer }
+                            closed_at:
+                              type: string
+                              format: date-time
+                              description: "Avec `closed_since` seulement : moment de la fermeture (trigger `tasks_closed_at`)."
+                            outcome:
+                              type: string
+                              enum: [done, deleted]
+                              description: "Avec `closed_since` seulement : terminée, ou supprimée (terminée puis supprimée compris)."
                   truncated: { type: boolean, description: "D'autres tâches au-delà de `limit`." }
         "400":
-          description: "Filtre refusé (`stage must be todo or in_progress`, `limit must be between 1 and 100`, `… too long`), personne ou tag inconnus (`no member named …`, `no tag named …`), ou `workspace_id is required` avec un JWT."
+          description: "Filtre refusé (`stage must be todo or in_progress`, `limit must be between 1 and 100`, `… too long`, `closed_since must be an ISO date or date-time`, `stage only applies to open tasks`), personne ou tag inconnus (`no member named …`, `no tag named …`), ou `workspace_id is required` avec un JWT."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

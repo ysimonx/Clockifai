@@ -12,6 +12,10 @@ la date d'arrivée de chaque évolution.
 
 ### Ajouté
 
+- **Tâches fermées depuis une date** : la lecture des tâches par un outil (`GET /api/tasks?closed_since=…`) rend
+  aussi les tâches terminées ou supprimées depuis une date, avec le moment et l'issue de leur fermeture : un outil
+  qui garde l'historique voit une tâche se fermer au lieu de la voir seulement disparaître. Les tâches déjà
+  terminées sont datées par la fin de leur dernière entrée de temps (20 décembre 2026, ticket #6).
 - **Jeton en lecture des tâches seulement** : Paramètres › Intégrations › « Lecture des tâches par un outil » crée
   un jeton pour un outil externe (tableau de bord, autre IA…), qui lit les tâches de l'entreprise et rien d'autre ;
   il est affiché une seule fois, la liste montre sa dernière utilisation, la corbeille le révoque. La fenêtre

@@ -17,6 +17,7 @@ import '../../core/session.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/teammates.dart';
 import '../../data/drift/database.dart';
+import 'task_tokens.dart' show tokensOfScope;
 
 /// Installation du plugin Claude Code sur un poste (plans/21-installation-simple-du-plugin.md). Le poste se connecte
 /// ensuite seul : sa première session donne un lien, ouvert dans l'app (`ConnectComputerPage`).
@@ -142,7 +143,8 @@ class _ClaudeCodeDialogState extends State<ClaudeCodeDialog> {
       final today = await ServicesApi.get('/api/activity/today', query);
       if (mounted) {
         setState(() {
-          _tokens = (res['tokens'] as List).cast<Map<String, dynamic>>();
+          // Les postes seulement : les jetons d'un outil de lecture des tâches ont leur fenêtre (task_tokens.dart).
+          _tokens = tokensOfScope((res['tokens'] as List).cast<Map<String, dynamic>>(), 'full');
           _agentActive = today['agent_id'] != null;
           _error = null;
           final known = _known;
@@ -289,10 +291,10 @@ class _Steps extends StatelessWidget {
             const SizedBox(height: 8),
             Text(l.claudeCodeOrTerminal),
           ],
-          _CommandBox(setup.install),
+          CommandBox(setup.install),
           if (setup.local) Text(l.claudeCodeLocalInstance, style: theme.textTheme.bodySmall),
           Text(l.claudeCodeStepCli, style: theme.textTheme.bodySmall),
-          _CommandBox(setup.installCli),
+          CommandBox(setup.installCli),
           const SizedBox(height: 12),
           Text(l.claudeCodeStepStart),
           const SizedBox(height: 8),
@@ -305,8 +307,9 @@ class _Steps extends StatelessWidget {
   }
 }
 
-class _CommandBox extends StatelessWidget {
-  const _CommandBox(this.text);
+/// Une commande ou un jeton à copier, en police à chasse fixe.
+class CommandBox extends StatelessWidget {
+  const CommandBox(this.text, {super.key});
   final String text;
 
   @override

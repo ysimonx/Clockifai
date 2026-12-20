@@ -25,7 +25,7 @@ import uuid
 
 from flask import Blueprint, abort, current_app, g, jsonify, request
 
-from ..auth import MANAGER_ROLES, require_user, require_user_or_token, workspace_role
+from ..auth import MANAGER_ROLES, READ_TASKS, require_user, require_user_or_token, workspace_role
 from ..db import connection, fetch_all, fetch_one
 from ..services.activity import repo_project
 from ..services.code_links import commit_url
@@ -128,7 +128,7 @@ def _find_project(conn, wid: str, value: str | None):
 
 
 @bp.get("/tasks")
-@require_user_or_token
+@require_user_or_token(scopes=READ_TASKS)
 def list_tasks():
     """Tâches ouvertes de premier niveau d'un projet, nommé ou trouvé par le dépôt. Sans projet : la liste des
     projets actifs, pour que l'IA demande lequel."""
@@ -196,7 +196,7 @@ def list_tasks():
 
 
 @bp.get("/tasks/<ref>")
-@require_user_or_token
+@require_user_or_token(scopes=READ_TASKS)
 def read_task(ref: str):
     """Une tâche du workspace par sa clé « CLK-42 » ou son id, avec sa description, sa tâche parente et ses
     sous-tâches ; 404 sinon, sans distinguer."""

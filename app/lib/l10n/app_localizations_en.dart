@@ -2793,6 +2793,56 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get taskTokens => 'Task reading by a tool';
+
+  @override
+  String get taskTokensHelp =>
+      'A token that can only read tasks, for an external tool';
+
+  @override
+  String get taskTokensIntro =>
+      'An external tool (dashboard, another AI…) reads the company\'s tasks with one of these tokens: all tasks, like a member, but nothing else (no time, no activity, no settings). It cannot change anything.';
+
+  @override
+  String get taskTokenUsage =>
+      'Send it in the Authorization header; a task is read by its key, …/api/tasks/CLK-42.';
+
+  @override
+  String get taskTokenCreated =>
+      'Copy this token now: it won\'t be shown again.';
+
+  @override
+  String get noTaskTokens => 'No reading token yet.';
+
+  @override
+  String get newTaskToken => 'New token';
+
+  @override
+  String get createTaskToken => 'Create the token';
+
+  @override
+  String get taskTokenName => 'Tool name';
+
+  @override
+  String get taskTokenNameHint => 'Dashboard, n8n…';
+
+  @override
+  String get taskTokenReadOnly => 'Task reading only';
+
+  @override
+  String get tokenNeverUsed => 'Never used';
+
+  @override
+  String tokenUsedOn(Object date) {
+    return 'Last used on $date';
+  }
+
+  @override
+  String revokeTaskTokenConfirm(Object name) {
+    return 'Revoke the token “$name”? This tool will no longer read tasks.';
+  }
+
+  @override
   String get role => 'Role';
 
   @override

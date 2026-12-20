@@ -2814,6 +2814,56 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get taskTokens => 'Lecture des tâches par un outil';
+
+  @override
+  String get taskTokensHelp =>
+      'Un jeton qui ne fait que lire les tâches, pour un outil externe';
+
+  @override
+  String get taskTokensIntro =>
+      'Un outil externe (tableau de bord, autre IA…) lit les tâches de l\'entreprise avec l\'un de ces jetons : toutes les tâches, comme un membre, mais rien d\'autre (ni temps, ni activité, ni réglages). Il ne peut rien modifier.';
+
+  @override
+  String get taskTokenUsage =>
+      'À envoyer dans l\'en-tête Authorization ; une tâche se lit par sa clé, …/api/tasks/CLK-42.';
+
+  @override
+  String get taskTokenCreated =>
+      'Copiez ce jeton maintenant : il ne sera plus affiché.';
+
+  @override
+  String get noTaskTokens => 'Aucun jeton de lecture pour l\'instant.';
+
+  @override
+  String get newTaskToken => 'Nouveau jeton';
+
+  @override
+  String get createTaskToken => 'Créer le jeton';
+
+  @override
+  String get taskTokenName => 'Nom de l\'outil';
+
+  @override
+  String get taskTokenNameHint => 'Tableau de bord, n8n…';
+
+  @override
+  String get taskTokenReadOnly => 'Lecture des tâches seulement';
+
+  @override
+  String get tokenNeverUsed => 'Jamais utilisé';
+
+  @override
+  String tokenUsedOn(Object date) {
+    return 'Dernière utilisation le $date';
+  }
+
+  @override
+  String revokeTaskTokenConfirm(Object name) {
+    return 'Révoquer le jeton « $name » ? Cet outil ne pourra plus lire les tâches.';
+  }
+
+  @override
   String get role => 'Rôle';
 
   @override

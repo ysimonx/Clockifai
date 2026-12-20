@@ -2,7 +2,8 @@
 
 Claude Code lit, en lecture seule, les tâches ouvertes d'un projet et le contenu d'une tâche. Il passe par les outils
 `list_tasks` et `read_task` du serveur MCP local du plugin, avec le jeton du poste. L'accès suit les droits de la
-personne qui a connecté le poste : tout membre lit toutes les tâches de son workspace, comme dans l'app. Plan :
+personne qui a connecté le poste : tout membre lit toutes les tâches de son workspace, comme dans l'app. Un outil
+externe fait de même avec un jeton aux portées `["tasks:read"]` (ticket #4), refusé partout ailleurs. Plan :
 [28-lecture-des-taches-par-une-ia.md](../../../plans/28-lecture-des-taches-par-une-ia.md).
 
 ```mermaid

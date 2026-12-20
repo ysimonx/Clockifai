@@ -12,6 +12,10 @@ la date d'arrivée de chaque évolution.
 
 ### Ajouté
 
+- **Jeton en lecture des tâches seulement** : Paramètres › Intégrations › « Lecture des tâches par un outil » crée
+  un jeton pour un outil externe (tableau de bord, autre IA…), qui lit les tâches de l'entreprise et rien d'autre ;
+  il est affiché une seule fois, la liste montre sa dernière utilisation, la corbeille le révoque. La fenêtre
+  Claude Code ne liste plus que les postes (20 décembre 2026, ticket #4).
 - **Adresse de chaque tâche** : la lecture des tâches par une IA (et le serveur MCP du plugin) donne pour chaque
   tâche l'adresse de sa fiche dans l'application web. Ouverte sans session, cette adresse demande la connexion puis
   ouvre la fiche, au lieu de retomber sur « Aujourd'hui » ; juste après la connexion, la fiche attend la tâche au lieu

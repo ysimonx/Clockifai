@@ -5,7 +5,8 @@ On vérifie la signature (HS256 secret partagé, ou JWKS si clés asymétriques)
 puis l'appartenance active au workspace visé via workspace_members.
 
 Les hooks Claude Code, l'extension VSCode et le MCP envoient à la place un jeton personnel
-`Authorization: Bearer clk_…` (plan 10, D5), lié à un utilisateur et un workspace.
+`Authorization: Bearer clk_…` (plan 10, D5), lié à un utilisateur et un workspace. Ses portées (`api_tokens.scopes`,
+ticket #4) : `{full}` pour un poste, `{tasks:read}` pour un outil qui ne fait que lire les tâches.
 """
 
 from __future__ import annotations
@@ -21,6 +22,23 @@ from flask import abort, current_app, g, request
 from .db import connection, fetch_one
 
 API_TOKEN_PREFIX = "clk_"
+
+# Portées d'un jeton personnel (ticket #4), une liste par jeton : en ajouter une (`tasks:write`…) ne touche ni la base
+# ni les jetons existants. `full`, le jeton d'un poste, ne se combine avec aucune autre. Une route n'accepte que
+# `full`, sauf si elle en admet d'autres.
+TOKEN_SCOPES = ("full", "tasks:read")
+READ_TASKS = ("full", "tasks:read")
+
+
+def clean_scopes(value) -> list[str] | None:
+    """Portées demandées pour un nouveau jeton, ou None si invalides : une liste non vide de portées connues, sans
+    doublon ; `full` seule."""
+    if not isinstance(value, list) or not value or not all(isinstance(s, str) and s in TOKEN_SCOPES for s in value):
+        return None
+    scopes = sorted(set(value))
+    if "full" in scopes and len(scopes) > 1:
+        return None
+    return scopes
 
 MANAGER_ROLES = ("owner", "admin", "manager")
 ADMIN_ROLES = ("owner", "admin")
@@ -96,11 +114,16 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def require_user_or_token(fn):
+def require_user_or_token(fn=None, *, scopes: tuple[str, ...] = ("full",)):
     """JWT Supabase (l'app) ou jeton personnel `clk_…` (hooks, extension, MCP). Expose g.user et g.workspace_id.
 
     Avec un JWT, le workspace vient du paramètre `workspace_id` (query ou JSON), dont l'utilisateur doit être
-    membre actif. Avec un jeton, c'est celui du jeton, et son propriétaire doit en être encore membre actif."""
+    membre actif. Avec un jeton, c'est celui du jeton, et son propriétaire doit en être encore membre actif ; sa
+    portée doit être dans [scopes] (`full` seulement par défaut : une route nouvelle est fermée aux jetons restreints),
+    sinon 403 avant toute lecture, sans dire si la ressource existe : il passe si l'une de ses portées est admise.
+    `@require_user_or_token` ou `@require_user_or_token(scopes=READ_TASKS)`."""
+    if fn is None:
+        return lambda f: require_user_or_token(f, scopes=scopes)
 
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -113,18 +136,20 @@ def require_user_or_token(fn):
             with connection() as conn:
                 row = conn.execute(
                     """
-                    update clockifai_private.api_tokens t set last_used_at = now()
-                      from public.workspace_members m
+                    select t.id, t.user_id, t.workspace_id, t.scopes, m.role
+                      from clockifai_private.api_tokens t
+                      join public.workspace_members m on m.workspace_id = t.workspace_id and m.user_id = t.user_id
                      where t.token_hash = %s and t.revoked_at is null
-                       and m.workspace_id = t.workspace_id and m.user_id = t.user_id
                        and m.status = 'active' and m.deleted_at is null and m.kind = 'human'
-                    returning t.id, t.user_id, t.workspace_id, m.role
                     """,
                     (hash_token(token),),
                 ).fetchone()
+                if row is None:
+                    abort(401, "invalid or revoked token")
+                if not set(row["scopes"]) & set(scopes):
+                    abort(403, "token scope does not allow this")
+                conn.execute("update clockifai_private.api_tokens set last_used_at = now() where id = %s", (row["id"],))
                 conn.commit()
-            if row is None:
-                abort(401, "invalid or revoked token")
             g.user = CurrentUser(id=str(row["user_id"]), email=None, role="api_token")
             g.workspace_id, g.workspace_role, g.token_id = str(row["workspace_id"]), row["role"], str(row["id"])
             return fn(*args, **kwargs)
